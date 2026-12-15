@@ -75,7 +75,7 @@ class FinanceDoesNotChooseTests(NewOrderMixin, TestCase):
                                     allocation={self.khan.id: 10}, supplier=self.supplier, inbound_order=self.order)
 
     def test_finance_shows_the_terms_and_where_to_change_them(self):
-        page = self.client.get(reverse("finance_payables"))
+        page = self.client.get(reverse("finance_payment_panel", args=[self.order.pk]))
         self.assertNotContains(page, "Save terms")
         self.assertContains(page, reverse("inbound_order_edit", args=[self.order.pk]))
 

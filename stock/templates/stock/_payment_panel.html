@@ -1,0 +1,51 @@
+{% load submissions %}
+{# Side panel parts: pay an inbound order. finance_views.payment_panel. #}
+<div data-part="title">Pay #{{ order.id }} &middot; {{ order.supplier.name|default:"No supplier" }}</div>
+<div data-part="body">
+  <style>
+    .pay-form{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.6rem .7rem; align-items:end; }
+    .pay-form label{ display:grid; gap:.2rem; margin:0; min-width:0; font-size:.85rem; font-weight:700; color:var(--app-muted); }
+    .pay-form .form-control, .pay-form .form-select{ min-height:42px; }
+    .pay-form .wide{ grid-column:1 / -1; }
+    .pay-form .quick{ display:flex; flex-wrap:wrap; gap:.4rem; }
+  </style>
+  <div class="sp-kpis">
+    <div class="sp-kpi"><span>Cost</span><b>&euro;{{ bill.due|floatformat:2 }}</b></div>
+    <div class="sp-kpi"><span>Paid</span><b>&euro;{{ bill.paid|floatformat:2 }}</b></div>
+    <div class="sp-kpi{% if bill.unpaid %} neg{% endif %}"><span>Owing</span><b>&euro;{{ bill.owed|floatformat:2 }}</b></div>
+  </div>
+  {% if bill.unpaid %}
+  <form method="post" action="{% url 'finance_payment_add' order.id %}" class="pay-form mt-3" id="pay-form">
+    {% csrf_token %}{% submit_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Amount &euro;<input type="text" inputmode="decimal" name="amount" class="form-control" value="{{ bill.ask|floatformat:'2u' }}" required></label>
+    <label>Paid on<input type="date" name="paid_on" class="form-control" value="{{ today|date:'Y-m-d' }}" required></label>
+    {% if bill.ask != bill.owed %}
+      <div class="wide quick">
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="this.form.amount.value='{{ bill.ask|floatformat:'2u' }}'">This instalment &euro;{{ bill.ask|floatformat:2 }}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="this.form.amount.value='{{ bill.owed|floatformat:'2u' }}'">All &euro;{{ bill.owed|floatformat:2 }}</button>
+      </div>
+    {% endif %}
+    <label>Paid by
+      <select name="store" class="form-select" required>{% for s in shops %}<option value="{{ s.id }}"{% if s.id == payer_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+    <label>How
+      <select name="method" class="form-select">{% for v, l in methods %}<option value="{{ v }}"{% if v == last_method %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="wide">Note<input type="text" name="note" class="form-control" maxlength="200"></label>
+  </form>
+  {% endif %}
+  <section class="sp-sec mt-3"><h6>Due</h6>
+    {% for part in bill.schedule %}<div class="sp-row"><span class="sp-row-main">{{ part.on|date:"j M Y" }}{% if part.left and part.on < today %} &middot; <b class="text-danger">overdue</b>{% endif %}</span><span class="sp-row-fig">{% if part.left and bill.unpaid %}&euro;{{ part.left|floatformat:2 }}{% else %}Paid{% endif %}</span></div>{% endfor %}
+  </section>
+  {% with done=order.payments.all %}{% if done %}
+  <section class="sp-sec mt-3"><h6>Payments</h6>
+    {% for p in done %}<div class="sp-row"><span class="sp-row-main">{{ p.paid_on|date:"j M Y" }} &middot; {{ p.store.name }} &middot; {{ p.get_method_display }}{% if p.note %} &middot; {{ p.note }}{% endif %}</span><span class="sp-row-fig">&euro;{{ p.amount|floatformat:2 }}</span></div>{% endfor %}
+  </section>
+  {% endif %}{% endwith %}
+  <section class="sp-sec mt-3"><h6>Goods</h6>
+    {% for s in order_shops %}<div class="sp-row"><span class="sp-row-main">{{ s.label }} &middot; {{ s.units }} pcs</span><span class="sp-row-fig">&euro;{{ s.cost|floatformat:2 }}</span></div>{% endfor %}
+  </section>
+</div>
+<div data-part="foot">
+  {% if order.status == 'pending_receipt' %}<a class="btn btn-outline-secondary" href="{% url 'inbound' %}">Change terms</a>{% else %}<a class="btn btn-outline-secondary" href="{% url 'inbound_order_edit' order.id %}{% if next %}?next={{ next|urlencode }}{% endif %}">Change terms</a>{% endif %}
+  {% if bill.unpaid %}<button type="submit" form="pay-form" class="btn btn-primary">Save payment</button>{% endif %}
+</div>

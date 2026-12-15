@@ -17,7 +17,7 @@ from .models import (BusinessSettings, Expense, ExpenseCategory, ExpenseTemplate
                      SupplierPayment)
 from .models.expenses import PAID_METHODS, SHOP_METHODS
 from .permissions import admin_required
-from .services import finance, submissions
+from .services import finance, finance_trend, submissions
 from .services.dashboard import resolve_dashboard_month
 from .services.store_stock import active_stores
 from .stores import resolve_active_store
@@ -78,6 +78,14 @@ def overview_view(request):
     shops = active_stores()
     columns = [] if shop is not None or len(shops) < 2 else [
         {'shop': s, 'profit': finance.month_profit(start, end, s)} for s in shops]
+    today = timezone.localdate()
+    groups = finance.payables()
+    forecast = finance.supplier_forecast(today, groups)
+    unpaid = finance.unpaid(shop, groups)
+    trend = finance_trend.month_trend(end, shop)
+    most_spent = max((row['amount'] for row in profit['by_category']), default=finance.ZERO)
+    for row in profit['by_category']:
+        row['pct'] = f"{row['amount'] / most_spent * 100:.1f}" if most_spent > 0 else '0'
     return render(request, 'stock/finance.html', {
         'tab': 'overview',
         'month': month,
@@ -85,14 +93,24 @@ def overview_view(request):
         'profit': profit,
         'prior': prior,
         'cash': finance.month_cash(start, end, shop),
-        'forecast': [] if shop is not None else finance.supplier_forecast(timezone.localdate()),
+        'forecast': finance_trend.forecast_bars(forecast),
+        'bills': finance_trend.next_bills(groups, today),
+        'owed': sum((g['owed'] for g in groups), finance.ZERO),
+        'overdue': sum((row['amount'] for row in forecast if row['late']), finance.ZERO),
         'received': finance.received_by_shop(start, end, shop),
-        'unpaid': finance.unpaid(shop),
+        'unpaid': unpaid,
+        'trend': trend,
+        'profit_chart': finance_trend.columns(trend, ('gross', 'Gross profit'), ('expenses', 'Expenses'), 'net'),
+        'cash_chart': finance_trend.columns(trend, ('cash_in', 'In'), ('cash_out', 'Out'), 'cash_net'),
+        'stock_chart': finance_trend.columns(trend, ('goods', 'Goods sold'), ('received', 'Goods received')),
+        'split': finance_trend.sales_split(trend[-1]),
+        'stock': finance_trend.stock_money(trend, shop, today),
+        'receivable': finance_trend.receivable(shop),
         'columns': columns,
         'rows': finance.profit_rows(profit, columns),
         'owner': finance.owner_summary(month['month_end'], shop),
         'profit_to_date': finance.profit_to_date(month['month_end'], shop),
-        'value': None if shop is not None else finance.business_value(),
+        'value': None if shop is not None else finance.business_value(unpaid),
         'due': finance.due_templates(start, shop),
         'methods': PAID_METHODS,
         'last_method': request.session.get('finance_method', 'bank'),
@@ -310,16 +328,30 @@ def payables_view(request):
         'tab': 'payables',
         'groups': groups,
         'owed': sum((g['owed'] for g in groups), finance.ZERO),
-        'forecast': forecast,
+        'forecast': finance_trend.forecast_bars(forecast),
         'overdue': sum((row['amount'] for row in forecast if row['late']), finance.ZERO),
-        'max_instalments': finance.MAX_INSTALMENTS,
         'recent': finance.recent_payments(),
-        'shops': active_stores(),
         'shop': _shop(request),
+    })
+
+
+@login_required
+@admin_required
+def payment_panel(request, order_id):
+    """Side panel: what an inbound order owes and the form that records a
+    payment. Opened from Finance, the inbound records and Inbound."""
+    order = get_object_or_404(InboundOrder.objects.select_related('supplier')
+                              .prefetch_related('items', 'pending_items', 'payments__store'), pk=order_id)
+    return render(request, 'stock/_payment_panel.html', {
+        'order': order,
+        'bill': finance.bill(order),
+        'order_shops': finance.order_shops(order),
+        'shops': active_stores(),
         'payer_id': BusinessSettings.get().purchasing_store_id,
         'methods': PAID_METHODS,
         'last_method': request.session.get('finance_method', 'bank'),
         'today': timezone.localdate(),
+        'next': request.GET.get('next') or '',
     })
 
 
@@ -329,7 +361,7 @@ def payables_view(request):
 def payment_add(request, order_id):
     order = get_object_or_404(InboundOrder, pk=order_id)
     if _sent_before(request):
-        return redirect('finance_payables')
+        return _back(request, 'finance_payables')
     by_id = {s.id: s for s in active_stores()}
     method = (request.POST.get('method') or '').strip()
     try:
@@ -338,10 +370,12 @@ def payment_add(request, order_id):
                             paid_on=parse_date(request.POST.get('paid_on') or ''), method=method,
                             note=request.POST.get('note'), user=request.user)
         request.session['finance_method'] = method
-        messages.success(request, f'Payment saved on inbound #{order.id}.')
+        left = finance.bill(InboundOrder.objects.get(pk=order.pk))
+        messages.success(request, f'Payment saved on inbound #{order.id}: '
+                         + (f"€{left['owed']:,.2f} still to pay." if left['unpaid'] else 'paid in full.'))
     except ValidationError as e:
         messages.error(request, '; '.join(e.messages))
-    return redirect('finance_payables')
+    return _back(request, 'finance_payables')
 
 
 @login_required

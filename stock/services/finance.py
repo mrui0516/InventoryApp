@@ -134,6 +134,23 @@ def order_share(order, store):
     return due, ((order_paid(order) * due / total).quantize(CENT) if total > 0 else ZERO)
 
 
+def owing(due, paid):
+    """Still owed; a few cents of rounding are not a debt."""
+    return due - paid >= ROUNDING
+
+
+def bill(order, today=None):
+    """Everything about paying one order: ``{order, due, paid, owed, unpaid, ask,
+    ...order_terms}``. ``ask`` is what a payment now would be: the instalment
+    due next, or all that is owed."""
+    due, paid = order_due(order), order_paid(order)
+    terms = order_terms(order, due, paid, today)
+    unpaid_now = owing(due, paid)
+    ask = min(terms['next_left'], due - paid) if order.pay_instalments > 1 else due - paid
+    return {'order': order, 'due': due, 'paid': paid, 'owed': due - paid, 'unpaid': unpaid_now,
+            'ask': ask if unpaid_now else ZERO, **terms}
+
+
 def tracks_payment(order):
     """Orders from before ``payables_from`` have no record of what was paid."""
     cut_off = BusinessSettings.get().payables_from
@@ -537,11 +554,13 @@ def month_cash(start, end, store=None):
     return {'cash': cash, 'bank': bank, 'net': cash['net'] + bank['net'], 'owner_paid': owner_paid, 'lines': lines}
 
 
-def unpaid(store=None):
+def unpaid(store=None, groups=None):
     """``{expenses, suppliers, total}``. Suppliers are the company's debt, so
-    they count under All stores only."""
+    they count under All stores only. ``groups``: payables(), when already read."""
     expenses = _sum(_in_shop(Expense.objects.filter(paid_on__isnull=True), store))
-    suppliers = sum((g['owed'] for g in payables()), ZERO) if store is None else ZERO
+    suppliers = ZERO
+    if store is None:
+        suppliers = sum((g['owed'] for g in (payables() if groups is None else groups)), ZERO)
     return {'expenses': expenses, 'suppliers': suppliers, 'total': expenses + suppliers}
 
 
@@ -599,7 +618,7 @@ def owner_summary(until, store=None):
     return {'in': put_in, 'out': taken, 'paid_by_owner': paid, 'invested': invested, 'net': invested - taken}
 
 
-def business_value():
+def business_value(owed=None):
     """What the business holds and owes now, for all shops:
     ``{stock, on_the_way, receivable, owed_suppliers, unpaid_expenses, value}``.
     Stock is at cost. Goods on the way count, at cost: what is owed for them is
@@ -612,7 +631,7 @@ def business_value():
     pending = InboundOrder.objects.filter(status='pending_receipt').prefetch_related('items', 'pending_items')
     on_the_way = sum((order_due(order) for order in pending), ZERO)
     receivable = sum((i.total_amount - i.amount_paid for i in ARInvoice.objects.exclude(status='paid')), ZERO)
-    owed = unpaid()
+    owed = unpaid() if owed is None else owed
     value = stock + on_the_way + receivable - owed['suppliers'] - owed['expenses']
     return {'stock': stock, 'on_the_way': on_the_way, 'receivable': receivable, 'owed_suppliers': owed['suppliers'],
             'unpaid_expenses': owed['expenses'], 'value': value}

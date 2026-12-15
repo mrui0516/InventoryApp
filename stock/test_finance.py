@@ -677,9 +677,10 @@ class ReviewFindingsTests(FinanceMixin, TestCase):
         self.assertEqual(OwnerFunding.objects.count(), 1)
 
     def test_the_forms_carry_a_token(self):
-        self.pending({})
-        for name in ("finance_expenses", "finance_payables", "finance_owner"):
-            self.assertContains(self.client.get(reverse(name)), 'name="submit_token"')
+        order = self.pending({})
+        panel = reverse("finance_payment_panel", args=[order.pk])
+        for url in (reverse("finance_expenses"), panel, reverse("finance_owner")):
+            self.assertContains(self.client.get(url), 'name="submit_token"')
 
     def test_value_counts_goods_on_the_way(self):
         self.pending({}, qty=10, cost="500")

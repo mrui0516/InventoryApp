@@ -40,9 +40,11 @@
             {{ pr.order.invoice_no|default:"No invoice" }}{% if pr.order.invoice_date %} · {{ pr.order.invoice_date|date:"Y-m-d" }}{% endif %}
             · {{ pr.lines|length }} product{{ pr.lines|length|pluralize }}
             · {{ pr.order.created_at|date:"Y-m-d H:i" }}
+            {% if can_pay and pr.bill and pr.bill.due %}· {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% else %}Paid{% endif %}{% endif %}
           </div>
         </div>
         <div class="pend-fig">&euro;{{ pr.order.total_amount|floatformat:2 }}</div>
+        {% if can_pay and pr.bill.unpaid %}<button type="button" class="btn btn-sm btn-outline-primary" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}
         <a class="btn btn-sm btn-outline-secondary" href="{% url 'inbound_checklist' pr.order.id %}">Check list</a>
         <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#receive-modal-{{ pr.order.id }}">Receive</button>
       </article>
@@ -626,6 +628,7 @@
   .pend-no{ font-weight:800; color:var(--app-text); }
   .pend-supplier{ margin-left:.45rem; font-weight:700; color:var(--app-text); }
   .pend-meta{ color:var(--app-muted); font-size:.78rem; margin-top:.1rem; }
+  .pend-owe{ color:var(--app-danger); white-space:nowrap; }
   .pend-fig{ font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; margin-left:auto; }
   /* Inbound: shipping is a column only while there is shipping */
   .ship-col{ display:none; }

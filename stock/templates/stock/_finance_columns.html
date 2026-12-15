@@ -1,0 +1,20 @@
+{# Two bars a month: chart from finance_trend.columns #}
+{% if chart.empty %}<p class="fin-empty">No figures yet.</p>{% else %}
+<div class="fin-legend"><span><i class="s1"></i>{{ chart.names.0 }}</span><span><i class="s2"></i>{{ chart.names.1 }}</span></div>
+<div class="fin-cols">
+  <div class="axis" aria-hidden="true"><span>{{ chart.top|floatformat:"0g" }}</span><span>{{ chart.half|floatformat:"0g" }}</span><span>0</span></div>
+  <div class="plot">
+    {% for r in chart.rows %}
+    <div class="col" tabindex="0" aria-label="{{ r.month|date:'M Y' }}: {{ chart.names.0 }} {% if r.a.pct %}€{{ r.a.value|floatformat:'2g' }}{% else %}not recorded{% endif %}, {{ chart.names.1 }} {% if r.b.pct %}€{{ r.b.value|floatformat:'2g' }}{% else %}not recorded{% endif %}">
+      <div class="bars">{% if r.a.pct %}<i class="s1" style="height:{{ r.a.pct }}%"></i>{% endif %}{% if r.b.pct %}<i class="s2" style="height:{{ r.b.pct }}%"></i>{% endif %}</div>
+      <div class="tip"><b>{{ r.month|date:"M Y" }}</b>
+        <span><i class="s1"></i>{{ chart.names.0 }}<em>{% if r.a.pct %}&euro;{{ r.a.value|floatformat:"2g" }}{% else %}&ndash;{% endif %}</em></span>
+        <span><i class="s2"></i>{{ chart.names.1 }}<em>{% if r.b.pct %}&euro;{{ r.b.value|floatformat:"2g" }}{% else %}&ndash;{% endif %}</em></span>
+        {% if r.net is not None %}<span>Net<em>&euro;{{ r.net|floatformat:"2g" }}</em></span>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="netk" aria-hidden="true">{% if show_net %}Net{% endif %}</div>
+  <div class="months" aria-hidden="true">{% for r in chart.rows %}<span>{{ r.label }}{% if show_net %}<b class="{% if r.net is not None and r.net < 0 %}neg{% endif %}">{% if r.net is None %}&ndash;{% else %}{{ r.net|floatformat:"0g" }}{% endif %}</b>{% endif %}</span>{% endfor %}</div>
+</div>
+{% endif %}

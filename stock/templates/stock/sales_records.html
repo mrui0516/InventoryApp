@@ -118,6 +118,7 @@
   .op-print{ flex:0 0 4.4rem; display:grid; place-items:center; font-size:.86rem; font-weight:700;
              color:var(--acc-ink); text-decoration:none; border-left:1px solid var(--line); }
   .op-print:hover{ background:var(--app-accent-soft); }
+  .op-pay{ border-width:0 0 0 1px; border-radius:0; background:none; }
   .op-headrow{ background:var(--app-surface-2); }
   .op-headrow .op-open{ cursor:default; font-size:.74rem; font-weight:800; text-transform:uppercase;
                         letter-spacing:.05em; color:var(--muted); }
@@ -374,7 +375,7 @@
             <span class="c-amt">EUR {{ group.cost|floatformat:2 }}</span>
             <span class="c-pay">{{ group.invoice_no }}</span>
           </button>
-          {% if group.edit_url %}<a class="op-print" href="{{ group.edit_url }}">Adjust</a>{% else %}<span class="op-print"></span>{% endif %}
+          {% if group.pay_url %}<button type="button" class="op-print op-pay" data-panel="{{ group.pay_url }}" aria-label="Pay {{ group.ref }}">Pay</button>{% elif group.edit_url %}<a class="op-print" href="{{ group.edit_url }}">Adjust</a>{% else %}<span class="op-print"></span>{% endif %}
         </div>
         <template id="pl-{{ group.key }}">
           <div data-part="title">{{ group.ref }} &middot; {{ group.created_at|date:"Y-m-d H:i" }}{% if group.pending %} <span class="ch-tag">On the way</span>{% endif %}</div>
@@ -414,7 +415,8 @@
                 <span class="pl-why">{{ group.rollback_reason }}</span>
               {% endif %}
             {% endif %}
-            {% if group.edit_url %}<a class="btn btn-primary" href="{{ group.edit_url }}">Adjust record</a>{% endif %}
+            {% if group.edit_url %}<a class="btn {% if group.pay_url %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{{ group.edit_url }}">Adjust record</a>{% endif %}
+            {% if group.pay_url %}<button type="button" class="btn btn-primary" data-panel="{{ group.pay_url }}">Record payment</button>{% endif %}
           </div>
         </template>
       {% empty %}

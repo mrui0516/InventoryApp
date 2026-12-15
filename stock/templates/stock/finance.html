@@ -11,11 +11,20 @@
 
 <div class="fin-kpis">
   <div class="fin-kpi hi"><span class="k">Net profit</span><span class="v{% if profit.net < 0 %} neg{% endif %}">&euro;{{ profit.net|floatformat:"2g" }}</span><span class="s">last month &euro;{{ prior.net|floatformat:"2g" }}</span></div>
-  <div class="fin-kpi"><span class="k">Gross profit</span><span class="v">&euro;{{ profit.gross|floatformat:"2g" }}</span></div>
-  <div class="fin-kpi"><span class="k">Expenses</span><span class="v">&euro;{{ profit.expenses|floatformat:"2g" }}</span><span class="s">last month &euro;{{ prior.expenses|floatformat:"2g" }}</span></div>
   <div class="fin-kpi"><span class="k">Net cash</span><span class="v{% if cash.net < 0 %} neg{% endif %}">&euro;{{ cash.net|floatformat:"2g" }}</span></div>
-  <a class="fin-kpi" href="{% url 'finance_expenses' %}?status=unpaid&amp;scope=all" style="text-decoration:none;color:inherit"><span class="k">Unpaid</span><span class="v">&euro;{{ unpaid.total|floatformat:"2g" }}</span>{% if unpaid.suppliers %}<span class="s">suppliers &euro;{{ unpaid.suppliers|floatformat:"2g" }}</span>{% endif %}</a>
+  <a class="fin-kpi" href="{% url 'finance_payables' %}"><span class="k">Owed to suppliers</span><span class="v">&euro;{{ owed|floatformat:"2g" }}</span><span class="s{% if overdue %} neg{% endif %}">{% if overdue %}&euro;{{ overdue|floatformat:"2g" }} overdue{% elif shop %}all stores{% else %}nothing overdue{% endif %}</span></a>
+  <div class="fin-kpi"><span class="k">Stock at cost</span><span class="v">&euro;{{ stock.cost|floatformat:"2g" }}</span><span class="s">{% if stock.months is not None %}{{ stock.months|floatformat:1 }} months of sales{% else %}no sales yet{% endif %}</span></div>
+  <a class="fin-kpi" href="{% url 'ar_list' %}"><span class="k">IOUs owed to us</span><span class="v">&euro;{{ receivable|floatformat:"2g" }}</span></a>
+  <a class="fin-kpi" href="{% url 'finance_expenses' %}?status=unpaid&amp;scope=all"><span class="k">Unpaid expenses</span><span class="v">&euro;{{ unpaid.expenses|floatformat:"2g" }}</span></a>
 </div>
+
+<section class="fin-card" aria-label="Suppliers to pay">
+  <div class="fin-top"><h2>Suppliers to pay{% if shop %} <span class="fin-store">All stores</span>{% endif %}</h2><a href="{% url 'finance_payables' %}">All suppliers</a></div>
+  <div class="fin-two">
+    <div>{% include "stock/_finance_bills.html" %}{% if not bills %}<p class="fin-empty">Nothing due in the next 30 days.</p>{% endif %}</div>
+    {% if forecast %}<div>{% include "stock/_finance_forecast.html" %}</div>{% endif %}
+  </div>
+</section>
 
 {% if due %}
 <section class="fin-card" aria-label="To confirm">
@@ -24,9 +33,37 @@
 </section>
 {% endif %}
 
-<section class="fin-card" aria-label="Profit">
-  <h2>Profit</h2>
-  <div class="fin-scroll">
+<div class="fin-grid">
+  <section class="fin-card" aria-label="Profit by month">
+    <h2>Profit</h2>
+    {% include "stock/_finance_columns.html" with chart=profit_chart show_net=1 %}
+  </section>
+  <section class="fin-card" aria-label="Cash in and out by month">
+    <h2>Cash in and out</h2>
+    {% include "stock/_finance_columns.html" with chart=cash_chart show_net=1 %}
+  </section>
+  <section class="fin-card" aria-label="Goods sold and received by month">
+    <h2>Goods sold and received, at cost</h2>
+    {% include "stock/_finance_columns.html" with chart=stock_chart %}
+  </section>
+  <section class="fin-card" aria-label="Money in stock">
+    <h2>Money in stock</h2>
+    {% for s in stock.shops %}<div class="fin-hbar"><span>{{ s.label }}</span><i><u class="s1" style="width:{{ s.pct }}%"></u></i><b>&euro;{{ s.cost|floatformat:"0g" }}</b></div>{% endfor %}
+    <a class="fin-hbar" href="{% url 'dashboard' %}"><span>Idle {{ stock.idle_days }}+ days<small>{{ stock.idle_products }} product{{ stock.idle_products|pluralize }}</small></span><i><u class="s2" style="width:{{ stock.idle_pct }}%"></u></i><b>&euro;{{ stock.idle|floatformat:"0g" }}</b></a>
+    <table class="fin-table mt-2">
+      <thead><tr><th>Received, {{ month.month_label }}</th><th>Units</th><th>Cost</th></tr></thead>
+      <tbody>{% for r in received %}<tr><td>{{ r.label }}</td><td>{{ r.units }}</td><td>{{ r.cost|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+
+<section class="fin-card" aria-label="Where the sales went">
+  <h2>Where the sales went, {{ month.month_label }}</h2>
+  {% if split.total or profit.expenses %}
+  <div class="fin-split" role="img" aria-label="{% for p in split.parts %}{{ p.label }} {{ p.share }}%{% if not forloop.last %}, {% endif %}{% endfor %}">{% for p in split.parts %}{% if p.amount > 0 %}<i class="{{ p.key }}" style="flex-grow:{{ p.pct }}">{% if p.share >= 12 %}{{ p.share }}%{% endif %}</i>{% endif %}{% endfor %}</div>
+  <div class="fin-legend">{% for p in split.parts %}<span><i class="{{ p.key }}"></i>{{ p.label }} <b class="{% if p.amount < 0 %}neg{% endif %}">&euro;{{ p.amount|floatformat:"2g" }}</b></span>{% endfor %}</div>
+  {% endif %}
+  <div class="fin-scroll mt-2">
     <table class="fin-table">
       <thead><tr><th></th>{% for c in columns %}<th>{{ c.shop.name }}</th>{% endfor %}<th>{% if columns %}Total{% endif %}</th></tr></thead>
       <tbody>
@@ -38,78 +75,75 @@
   </div>
 </section>
 
-<section class="fin-card" aria-label="Spending by category">
-  <h2>Spending by category</h2>
-  {% if profit.by_category %}
+<div class="fin-grid">
+  <section class="fin-card" aria-label="Spending by category">
+    <h2>Spending by category</h2>
+    {% for r in profit.by_category %}
+      <a class="fin-hbar" href="{% url 'finance_expenses' %}?category={{ r.category_id }}&amp;month={{ month.month_value }}"><span>{{ r.category }}<small>last month {{ r.previous|floatformat:"0g" }}</small></span><i><u class="s2" style="width:{{ r.pct }}%"></u></i><b>&euro;{{ r.amount|floatformat:"2g" }}</b></a>
+    {% empty %}
+      <p class="fin-empty">No expenses for {{ month.month_label }}.</p>
+    {% endfor %}
+  </section>
+
+  <section class="fin-card" aria-label="Cash in and out">
+    <h2>Cash and bank, {{ month.month_label }}</h2>
     <table class="fin-table">
-      <thead><tr><th></th><th>{{ month.month_label }}</th><th>Last month</th></tr></thead>
-      <tbody>{% for r in profit.by_category %}<tr><td><a href="{% url 'finance_expenses' %}?category={{ r.category_id }}&amp;month={{ month.month_value }}">{{ r.category }}</a></td><td>{{ r.amount|floatformat:"2g" }}</td><td>{{ r.previous|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th></th><th>Cash</th><th>Bank</th></tr></thead>
+      <tbody>
+        {% for l in cash.lines %}<tr><td>{{ l.label }}</td><td class="{% if l.cash < 0 %}neg{% endif %}">{{ l.cash|floatformat:"2g" }}</td><td class="{% if l.bank < 0 %}neg{% endif %}">{{ l.bank|floatformat:"2g" }}</td></tr>{% endfor %}
+        <tr class="total"><td>Net</td><td class="{% if cash.cash.net < 0 %}neg{% endif %}">{{ cash.cash.net|floatformat:"2g" }}</td><td class="{% if cash.bank.net < 0 %}neg{% endif %}">{{ cash.bank.net|floatformat:"2g" }}</td></tr>
+      </tbody>
     </table>
-  {% else %}
-    <p class="fin-empty">No expenses for {{ month.month_label }}.</p>
+    {% if cash.owner_paid %}<p class="fin-empty">Paid by the owner: &euro;{{ cash.owner_paid|floatformat:"2g" }}</p>{% endif %}
+  </section>
+
+  <section class="fin-card" aria-label="Owner's money">
+    <h2>Owner's money</h2>
+    <table class="fin-table">
+      <tbody>
+        <tr><td>Put in</td><td>{{ owner.in|floatformat:"2g" }}</td></tr>
+        {% if owner.paid_by_owner %}<tr><td>Paid from own pocket</td><td>{{ owner.paid_by_owner|floatformat:"2g" }}</td></tr>{% endif %}
+        <tr><td>Taken out</td><td class="{% if owner.out %}neg{% endif %}">{% if owner.out %}-{% endif %}{{ owner.out|floatformat:"2g" }}</td></tr>
+        <tr class="total"><td>Still invested</td><td>{{ owner.net|floatformat:"2g" }}</td></tr>
+        <tr><td>Net profit since Finance started</td><td class="{% if profit_to_date < 0 %}neg{% endif %}">{{ profit_to_date|floatformat:"2g" }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  {% if value %}
+  <section class="fin-card" aria-label="Business value">
+    <h2>What the business is worth today</h2>
+    <table class="fin-table">
+      <tbody>
+        <tr><td>Stock at cost</td><td>{{ value.stock|floatformat:"2g" }}</td></tr>
+        {% if value.on_the_way %}<tr><td>Goods on the way</td><td>{{ value.on_the_way|floatformat:"2g" }}</td></tr>{% endif %}
+        <tr><td>IOUs owed to us</td><td>{{ value.receivable|floatformat:"2g" }}</td></tr>
+        <tr><td>Owed to suppliers</td><td class="{% if value.owed_suppliers %}neg{% endif %}">{% if value.owed_suppliers %}-{% endif %}{{ value.owed_suppliers|floatformat:"2g" }}</td></tr>
+        <tr><td>Unpaid expenses</td><td class="{% if value.unpaid_expenses %}neg{% endif %}">{% if value.unpaid_expenses %}-{% endif %}{{ value.unpaid_expenses|floatformat:"2g" }}</td></tr>
+        <tr class="total"><td>Total</td><td>{{ value.value|floatformat:"2g" }}</td></tr>
+      </tbody>
+    </table>
+    <p class="fin-empty">Leaves out cash in hand and in the bank.</p>
+  </section>
   {% endif %}
-</section>
+</div>
 
-<section class="fin-card" aria-label="Cash in and out">
-  <h2>Cash in and out</h2>
-  <table class="fin-table">
-    <thead><tr><th></th><th>Cash</th><th>Bank</th></tr></thead>
-    <tbody>
-      {% for l in cash.lines %}<tr><td>{{ l.label }}</td><td class="{% if l.cash < 0 %}neg{% endif %}">{{ l.cash|floatformat:"2g" }}</td><td class="{% if l.bank < 0 %}neg{% endif %}">{{ l.bank|floatformat:"2g" }}</td></tr>{% endfor %}
-      <tr class="total"><td>Net</td><td class="{% if cash.cash.net < 0 %}neg{% endif %}">{{ cash.cash.net|floatformat:"2g" }}</td><td class="{% if cash.bank.net < 0 %}neg{% endif %}">{{ cash.bank.net|floatformat:"2g" }}</td></tr>
-    </tbody>
-  </table>
-  {% if cash.owner_paid %}<p class="fin-empty">Paid by the owner: &euro;{{ cash.owner_paid|floatformat:"2g" }}</p>{% endif %}
-</section>
-
-{% if forecast %}
-<section class="fin-card" aria-label="Supplier payments due">
-  <h2>Supplier payments due</h2>
-  <table class="fin-table">
-    <tbody>
-      {% for f in forecast %}<tr><td class="{% if f.late %}neg{% endif %}">{{ f.label }}</td><td class="{% if f.late %}neg{% endif %}">{{ f.amount|floatformat:"2g" }}</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</section>
-{% endif %}
-
-<section class="fin-card" aria-label="Goods received">
-  <h2>Goods received</h2>
-  <table class="fin-table">
-    <thead><tr><th></th><th>Units</th><th>Cost</th></tr></thead>
-    <tbody>
-      {% for r in received %}<tr><td>{{ r.label }}</td><td>{{ r.units }}</td><td>{{ r.cost|floatformat:"2g" }}</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<section class="fin-card" aria-label="Owner's money">
-  <h2>Owner's money</h2>
-  <table class="fin-table">
-    <tbody>
-      <tr><td>Put in</td><td>{{ owner.in|floatformat:"2g" }}</td></tr>
-      {% if owner.paid_by_owner %}<tr><td>Paid from own pocket</td><td>{{ owner.paid_by_owner|floatformat:"2g" }}</td></tr>{% endif %}
-      <tr><td>Taken out</td><td class="{% if owner.out %}neg{% endif %}">{% if owner.out %}-{% endif %}{{ owner.out|floatformat:"2g" }}</td></tr>
-      <tr class="total"><td>Still invested</td><td>{{ owner.net|floatformat:"2g" }}</td></tr>
-      <tr><td>Net profit since Finance started</td><td class="{% if profit_to_date < 0 %}neg{% endif %}">{{ profit_to_date|floatformat:"2g" }}</td></tr>
-    </tbody>
-  </table>
-</section>
-
-{% if value %}
-<section class="fin-card" aria-label="Business value">
-  <h2>What the business is worth today</h2>
-  <table class="fin-table">
-    <tbody>
-      <tr><td>Stock at cost</td><td>{{ value.stock|floatformat:"2g" }}</td></tr>
-      {% if value.on_the_way %}<tr><td>Goods on the way</td><td>{{ value.on_the_way|floatformat:"2g" }}</td></tr>{% endif %}
-      <tr><td>IOUs owed to us</td><td>{{ value.receivable|floatformat:"2g" }}</td></tr>
-      <tr><td>Owed to suppliers</td><td class="{% if value.owed_suppliers %}neg{% endif %}">{% if value.owed_suppliers %}-{% endif %}{{ value.owed_suppliers|floatformat:"2g" }}</td></tr>
-      <tr><td>Unpaid expenses</td><td class="{% if value.unpaid_expenses %}neg{% endif %}">{% if value.unpaid_expenses %}-{% endif %}{{ value.unpaid_expenses|floatformat:"2g" }}</td></tr>
-      <tr class="total"><td>Total</td><td>{{ value.value|floatformat:"2g" }}</td></tr>
-    </tbody>
-  </table>
-  <p class="fin-empty">Leaves out cash in hand and in the bank.</p>
-</section>
-{% endif %}
+<details class="fin-card">
+  <summary><b>Last 6 months, figures</b></summary>
+  <div class="fin-scroll mt-2">
+    <table class="fin-table">
+      <thead><tr><th></th>{% for r in trend %}<th>{{ r.month|date:"M Y" }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr><td>Sales</td>{% for r in trend %}<td>{{ r.sales|floatformat:"2g" }}</td>{% endfor %}</tr>
+        <tr><td>Goods sold</td>{% for r in trend %}<td>{{ r.goods|floatformat:"2g" }}</td>{% endfor %}</tr>
+        <tr><td>Gross profit</td>{% for r in trend %}<td>{{ r.gross|floatformat:"2g" }}</td>{% endfor %}</tr>
+        <tr><td>Expenses</td>{% for r in trend %}<td>{% if r.tracked %}{{ r.expenses|floatformat:"2g" }}{% else %}&ndash;{% endif %}</td>{% endfor %}</tr>
+        <tr class="total"><td>Net profit</td>{% for r in trend %}<td class="{% if r.net is not None and r.net < 0 %}neg{% endif %}">{% if r.net is None %}&ndash;{% else %}{{ r.net|floatformat:"2g" }}{% endif %}</td>{% endfor %}</tr>
+        <tr><td>Cash in</td>{% for r in trend %}<td>{% if r.cash_in is None %}&ndash;{% else %}{{ r.cash_in|floatformat:"2g" }}{% endif %}</td>{% endfor %}</tr>
+        <tr><td>Cash out</td>{% for r in trend %}<td>{% if r.cash_out is None %}&ndash;{% else %}{{ r.cash_out|floatformat:"2g" }}{% endif %}</td>{% endfor %}</tr>
+        <tr><td>Goods received</td>{% for r in trend %}<td>{{ r.received|floatformat:"2g" }}</td>{% endfor %}</tr>
+      </tbody>
+    </table>
+  </div>
+</details>
 {% endblock %}

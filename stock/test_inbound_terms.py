@@ -96,10 +96,10 @@ class PaymentTermsTests(FinanceMixin, TestCase):
 
     def test_the_pages_show_it(self):
         page = self.client.get(reverse("finance_payables"))
-        self.assertContains(page, "change on the inbound record")
         self.assertContains(page, "Khan")
+        self.assertContains(self.client.get(reverse("finance_payment_panel", args=[self.order.pk])), "Change terms")
         overview = self.client.get(reverse("finance"))
-        self.assertContains(overview, "Supplier payments due")
+        self.assertContains(overview, "Suppliers to pay")
         self.assertContains(overview, "Goods received")
 
     def test_terms_can_be_changed_later(self):

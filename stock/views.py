@@ -566,6 +566,7 @@ def _build_pending_reviews():
             'formset': formset,
             'lines': lines,
             'pay': finance.terms_form(order),
+            'bill': finance.bill(order) if finance.tracks_payment(order) else None,
         })
     return reviews
 
@@ -4496,6 +4497,7 @@ def inbound_order_edit_view(request, order_id):
 
     return render(request, 'stock/inbound_order_edit.html', {
         'pay': pay_terms,
+        'bill': finance.bill(order) if pay_terms else None,
         'pay_shops': finance.active_shops() if pay_terms else [],
         'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
         'pay_methods': PAID_METHODS,

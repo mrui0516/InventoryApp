@@ -69,6 +69,7 @@ InventoryApp/
     ├── services/                     # 业务逻辑（视图之外可复用、可单测的部分）
     │   ├── profit.py                 # FIFO 利润重放 sale_profit_map_for_sale_ids（扣除刷卡手续费）
     │   ├── stock_ops.py              # FIFO 库存原子条件更新：consume_stock_fifo / restore_stock_fifo（按店）
+    │   ├── finance_trend.py          # Finance 总览的图：6 个月趋势、库存占用、待付供应商
     │   ├── finance.py                # Finance 的数字：费用、月费模板、供应商欠款、两店分配、月度利润、现金流、老板资金、现值
     │   ├── wholesale_discount.py     # discount_applies（哪些产品能打折）、last_discount（客人比批发价便宜多少：手动值 Customer.wholesale_discount 与上次成交谁新用谁）
     │   ├── store_stock.py            # 按店库存：各店数量、拆批调货、收银自动调货、收货分配、两店余额与结账
@@ -359,6 +360,10 @@ Orders → Purchases（`orders_views.load_purchases`）、供应商页、产品�
 不读看板快照，因为看板默认只筛香水。现金流按实际日期：`SaleOrderPayment`（旧订单用 `Sale.payment_method`）、`ARPayment`、
 `SaleOrder.card_fee`、`OwnerFunding`、`Expense.paid_on`、`SupplierPayment.paid_on`、`StoreSettlement`（只在单店时）。
 `method='owner'` 不进现金和银行，算进 `owner_summary`。
+
+**总览的图（2026-12-15）**：数字在 `services/finance_trend.py`，用 HTML/CSS 画（`_finance_columns.html`、`.fin-hbar`），不用外部图表库。`month_trend` 一次读完 6 个月的销售再按月分，结果必须和 `month_profit`、`month_cash` 一致（`test_finance_overview.TrendTests`）；`payables_from` 之前的月份 `tracked=False`，`net` 和现金是 None。总览只读一次 `payables()`，传给 `unpaid`、`business_value`、预测和待付列表。
+
+**付款面板**：`finance_views.payment_panel`（`finance/suppliers/<id>/panel/?next=`）返回侧边面板，付款单状态统一来自 `finance.bill(order)`；是否还欠用 `finance.owing()`（差额 ≥ €1），Purchases 也用它。`payment_add` 按 `next` 回到原页。
 
 **进货款分配不存表**：`purchase_shares(payment)` 按批次的 `received_store`（待收货按 `allocation`）的成本比例现算，
 最后一家店拿余数，保证加起来等于付款；有一行没分配时返回空。`share_debts()` 并入 `store_stock.balances()`（返回 `parts`），

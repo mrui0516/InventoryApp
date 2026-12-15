@@ -476,7 +476,7 @@ def _owing_order_ids(cut_off):
         tracked |= Q(created_at__date__gte=cut_off)
     orders = (InboundOrder.objects.filter(tracked).distinct()
               .prefetch_related('items', 'pending_items', 'payments'))
-    return [order.id for order in orders if finance.order_due(order) - finance.order_paid(order) > 0]
+    return [order.id for order in orders if finance.owing(finance.order_due(order), finance.order_paid(order))]
 
 
 def load_purchases(start, end, q, next_url, store=None, by='received', with_payments=False, unpaid_only=False):
@@ -540,7 +540,7 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
         if with_payments and (cut_off and order.created_at.date() >= cut_off or order.payments.exists()):
             whole_due, whole_paid = finance.order_due(order), finance.order_paid(order)
             terms = finance.order_terms(order, whole_due, whole_paid)
-            pay_state = 'unpaid' if whole_due - whole_paid > 0 else 'paid'
+            pay_state = 'unpaid' if finance.owing(whole_due, whole_paid) else 'paid'
             last_paid_on = max((p.paid_on for p in order.payments.all()), default=None)
             due, paid_so_far = ((whole_due, whole_paid) if store is None
                                 else finance.order_share(order, store))
@@ -560,6 +560,8 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
             'next_due': terms.get('next_due'),
             'overdue': terms.get('overdue'),
             'pay_state': pay_state,
+            'pay_url': (f"{reverse('finance_payment_panel', args=[order.id])}?{urlencode({'next': next_url})}"
+                        if pay_state == 'unpaid' else ''),
             'last_paid_on': last_paid_on,
             'ordered_on': ordered.date(),
             'received_on': arrived.date() if arrived else None,

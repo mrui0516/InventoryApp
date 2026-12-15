@@ -1,0 +1,10 @@
+{# Supplier orders to pay: {order, supplier, on, amount, owed, overdue, days} #}
+{% for b in bills %}
+  <div class="fin-bill{% if b.overdue %} late{% endif %}" data-panel="{% url 'finance_payment_panel' b.order.id %}?next={{ request.get_full_path|urlencode }}">
+    <span class="fin-day"><b>{{ b.on|date:"j" }}</b>{{ b.on|date:"M" }}</span>
+    <span class="what"><b>{{ b.supplier }}</b>
+      <small>#{{ b.order.id }}{% if b.order.invoice_no %} &middot; {{ b.order.invoice_no }}{% endif %} &middot; <span class="{% if b.overdue %}neg{% endif %}">{% if b.overdue %}{{ b.days }} day{{ b.days|pluralize }} late{% elif b.days == 0 %}due today{% else %}in {{ b.days }} day{{ b.days|pluralize }}{% endif %}</span></small></span>
+    <span class="fig">&euro;{{ b.amount|floatformat:"2g" }}</span>
+    <button type="button" class="btn btn-sm btn-primary" data-panel="{% url 'finance_payment_panel' b.order.id %}?next={{ request.get_full_path|urlencode }}" aria-label="Pay #{{ b.order.id }}">Pay</button>
+  </div>
+{% endfor %}
