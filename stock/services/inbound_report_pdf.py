@@ -51,7 +51,8 @@ def _lines_table(style, items, shops):
     rows = []
     for item in items:
         product = item.product
-        rows.append([(product.barcode or '') if product else '', item.display_name, str(item.quantity)]
+        rows.append([(product.barcode or '') if product else '', item.display_name + (' (still to come)' if getattr(item, 'coming', False) else ''),
+                     str(item.quantity)]
                     + [str(item.by_shop.get(shop_id, 0) or '') for shop_id, _label in shops]
                     + [eur(item.cost_price), eur(item.line_total)])
     rows.append(['', 'Total', str(sum(item.quantity for item in items))]

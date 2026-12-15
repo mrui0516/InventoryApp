@@ -131,7 +131,7 @@ class ReceivePaymentTests(FinanceMixin, TestCase):
             f"alloc-{self.line.pk}-{self.scentory.pk}": 4, **fields})
 
     def _page(self):
-        return self.client.get(reverse("inbound"))
+        return self.client.get(reverse("inbound_pending_edit", args=[self.order.pk]))
 
     def _manager(self):
         user = get_user_model().objects.create_user("mgr", password="pw")

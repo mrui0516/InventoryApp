@@ -23,6 +23,7 @@ are worth knowing before changing it:
 * Profit here is revenue minus the FIFO cost of the goods sold - gross
   profit. Part of the page used to call the same number "Net Profit".
 """
+import copy
 from calendar import Calendar, monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -43,7 +44,7 @@ from .permissions import (has_admin_access, has_manager_access,
                           has_sales_sensitive_access, manager_required)
 from .services import finance
 from .services.store_stock import merge_batches
-from .services.inbound_rollback import can_roll_back
+from .services.inbound_rollback import can_roll_back, last_delivery
 from .services.dashboard import (build_yearly_sales_overview,
                                  order_tender_amounts, resolve_year)
 from .services.profit import sale_profit_map_for_sale_ids
@@ -454,14 +455,14 @@ def _pending_lines(order, store):
     """An order still on the way: its lines as they were ordered, each shop's
     part from the split saved on the line (none yet: all shops only)."""
     lines = []
-    for item in order.pending_items.all():
+    for item in map(copy.copy, order.pending_items.all()):       # the bill is worked out from the originals
         by_shop = {int(k): v for k, v in (item.allocation or {}).items() if str(k).isdigit() and v}
         if store is not None:
             if not by_shop.get(store.id):
                 continue
             item.quantity, by_shop = by_shop[store.id], {store.id: by_shop[store.id]}
         item.cost_price = item.unit_cost    # for this list: what it comes to with IVA and shipping
-        item.by_shop, item.shops, item.parts = by_shop, [], []
+        item.by_shop, item.shops, item.parts, item.coming = by_shop, [], [], True
         item.supplier, item.supplier_id = order.supplier, order.supplier_id
         item.edit_url, item.edit_links = '', []
         lines.append(item)
@@ -528,9 +529,14 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
     for order in inbound:
         batches = list(order.items.all())
         pending = not batches and order.status == 'pending_receipt'
-        if pending and by != 'paid' and not unpaid_only:
+        whole = by == 'paid' or unpaid_only
+        if pending and not whole:
             continue
-        items = _annotate_purchase_items(_pending_lines(order, store) if pending else lines_of(batches))
+        # By the day received, an order that came in parts shows the part that
+        # came in these days; as ordered, all of it, what is still coming too.
+        came = batches if whole else [b for b in batches if start <= timezone.localtime(b.date).date() <= end]
+        coming = _pending_lines(order, store) if order.status == 'pending_receipt' else []
+        items = _annotate_purchase_items(lines_of(came) + (coming if whole else []))
         if not items:
             continue
         supplier = order.supplier or next((i.supplier for i in items if i.supplier_id), None)
@@ -547,10 +553,14 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
         if unpaid_only and pay_state != 'unpaid':
             continue
         ordered = timezone.localtime(order.created_at)
-        arrived = timezone.localtime(min(b.date for b in batches)) if batches else None
+        arrived = timezone.localtime(min(b.date for b in came)) if came else None
+        last = last_delivery(batches)
+        parts = max((b.delivery for b in batches), default=0)
         created = ordered if by == 'paid' or arrived is None else arrived
         groups.append({
             'pending': pending,
+            'coming': sum(i.quantity for i in coming),
+            'received_days': sorted({timezone.localtime(b.date).date() for b in came}),
             'iva_rate': order.iva_rate,
             'shipping': order.shipping,
             'invoice_url': reverse('inbound_invoice', args=[order.id]) if order.invoice_file else '',
@@ -580,7 +590,9 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
             'edit_url': (f"{reverse('inbound_order_edit', args=[order.id])}"
                          f"?{urlencode({'next': next_url})}"),
             'rollback_url': (reverse('inbound_order_rollback', args=[order.id])
-                             if order.status == 'received' and batches else ''),
+                             if batches else ''),
+            'rollback_what': f'delivery {parts} of Inbound #{order.id}' if parts > 1 else f'Inbound #{order.id}',
+            'rollback_units': sum(b.quantity for b in last),
             'can_rollback': rollback_ok if batches else False,
             'rollback_reason': rollback_reason if batches else '',
         })
@@ -613,6 +625,8 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
             'key': f'direct-{purchases[0].id}',
             'ref': 'Stock-in without supplier',
             'short_ref': 'Direct',
+            'rollback_what': 'this stock-in',
+            'rollback_units': sum(b.quantity for b in purchases),
             'rollback_ids': ','.join(str(b.id) for b in purchases),
             'pdf_url': f"{reverse('direct_purchase_pdf')}?{urlencode({'ids': ','.join(str(b.id) for b in purchases)})}",
             'can_rollback': rollback_ok,
@@ -993,7 +1007,9 @@ def inbound_order_pdf(request, order_id):
         merged = merge_batches(batches, by='received')
         items = _scope_to_shop(merged, store) if store is not None else merged
     else:
-        items = _pending_lines(order, store)
+        items = []
+    coming = _pending_lines(order, store)
+    items = items + coming
     if not items:
         raise Http404('Nothing of this delivery went to this shop.')
     items = _annotate_purchase_items(items)
@@ -1013,7 +1029,8 @@ def inbound_order_pdf(request, order_id):
         profile=PrintProfile.get_for_store(store),
         title=f'INBOUND #{order.id}',
         right_lines=[timezone.localtime(order.created_at).strftime('%d/%m/%Y'),
-                     'On the way' if not batches else 'Received', store.name if store else 'All stores'],
+                     ('On the way' if not batches else f'{sum(i.quantity for i in coming)} still to come' if coming else 'Received'),
+                     store.name if store else 'All stores'],
         party=[('Supplier', order.supplier.name if order.supplier else ''), ('Invoice', order.invoice_no or ''),
                ('Invoice date', order.invoice_date.strftime('%d/%m/%Y') if order.invoice_date else ''),
                ('Received', timezone.localtime(received).strftime('%d/%m/%Y') if received else ''),

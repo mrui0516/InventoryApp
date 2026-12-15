@@ -115,6 +115,7 @@ urlpatterns = [
     path('suppliers/<int:supplier_id>/edit/', views.supplier_edit_view, name='supplier_edit'),
     path('suppliers/<int:supplier_id>/delete/', views.supplier_delete_view, name='supplier_delete'),
     path('inbound/<int:order_id>/receive/', views.inbound_receive_view, name='inbound_receive'),
+    path('inbound/<int:order_id>/order/', views.inbound_pending_edit_view, name='inbound_pending_edit'),
     path('inbound/check/', views.inbound_checklists_view, name='inbound_checklists'),
     path('inbound/<int:order_id>/check/', views.inbound_checklist_view, name='inbound_checklist'),
     path('api/suppliers_autocomplete/', views.suppliers_autocomplete, name='suppliers_autocomplete'),

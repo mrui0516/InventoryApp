@@ -165,7 +165,7 @@ def _split(batch, used, to_store, line):
     moved = Purchase.objects.create(
         product=product, supplier_id=batch.supplier_id, inbound_order_id=batch.inbound_order_id,
         store=to_store, received_store_id=batch.received_store_id, net_cost=batch.net_cost,
-        iva_rate=batch.iva_rate, quantity=used, remaining=used, cost_price=batch.cost_price, transfer_line=line)
+        iva_rate=batch.iva_rate, delivery=batch.delivery, quantity=used, remaining=used, cost_price=batch.cost_price, transfer_line=line)
     # date is auto_now_add: the moved units keep the day they were bought
     Purchase.objects.filter(pk=moved.pk).update(date=batch.date)
     return Decimal(used) * (batch.cost_price or Decimal('0.00'))
@@ -333,14 +333,14 @@ def split_for_receipt(raw, quantity, stores, label=''):
 
 @transaction.atomic
 def receive_batches(*, product, quantity, cost_price, allocation, supplier=None, inbound_order=None,
-                    net_cost=None, iva_rate=Decimal('0.00')):
+                    net_cost=None, iva_rate=Decimal('0.00'), delivery=1):
     """One batch per shop for a received line."""
     from .shopify_catalog_queue import enabled, receipt_recorded
     tracking = enabled()
     before_stock = product.total_stock() if tracking else 0
     had_history = product.purchase_set.exists() if tracking else False
     costs = {'cost_price': cost_price, 'net_cost': cost_price if net_cost is None else net_cost,
-             'iva_rate': iva_rate}
+             'iva_rate': iva_rate, 'delivery': delivery}
     stores = {s.id: s for s in Store.objects.filter(id__in=list(allocation))}
     made = []
     for store_id, units in allocation.items():

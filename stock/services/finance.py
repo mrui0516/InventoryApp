@@ -98,12 +98,15 @@ FORECAST_MONTHS = 6
 
 def _order_lines(order):
     """``[(shop_id, units, cost)]``: what was received, by the shop it was
-    delivered to, or what is on its way, by the split saved on each line
-    (a line whose split is missing or does not add up gives no shop: the
-    Receive page saves a split as typed, and it is checked on receipt)."""
-    batches = list(order.items.all())
-    if batches:
-        return [(b.received_store_id, b.quantity, (b.cost_price or ZERO) * b.quantity) for b in batches]
+    delivered to, and what is still on its way."""
+    return [(b.received_store_id, b.quantity, (b.cost_price or ZERO) * b.quantity)
+            for b in order.items.all()] + _coming_lines(order)
+
+
+def _coming_lines(order):
+    """The part still on its way, by the split saved on each line (a line whose
+    split is missing or does not add up gives no shop: it is saved as typed,
+    and checked on receipt)."""
     lines = []
     for item in order.pending_items.all():
         split = {int(k): v for k, v in (item.allocation or {}).items() if str(k).isdigit() and v}
@@ -117,6 +120,11 @@ def _order_lines(order):
 
 def order_due(order):
     return sum((cost for _shop, _units, cost in _order_lines(order)), ZERO)
+
+
+def order_coming(order):
+    """What the units still on their way cost."""
+    return sum((cost for _shop, _units, cost in _coming_lines(order)), ZERO)
 
 
 def order_paid(order):
@@ -628,8 +636,8 @@ def business_value(owed=None):
                                   output_field=DecimalField(max_digits=14, decimal_places=2))
     stock = (Purchase.objects.filter(remaining__gt=0, product__archived_at__isnull=True)
              .aggregate(total=Sum(line_cost))['total'] or ZERO)
-    pending = InboundOrder.objects.filter(status='pending_receipt').prefetch_related('items', 'pending_items')
-    on_the_way = sum((order_due(order) for order in pending), ZERO)
+    pending = InboundOrder.objects.filter(status='pending_receipt').prefetch_related('pending_items')
+    on_the_way = sum((order_coming(order) for order in pending), ZERO)
     receivable = sum((i.total_amount - i.amount_paid for i in ARInvoice.objects.exclude(status='paid')), ZERO)
     owed = unpaid() if owed is None else owed
     value = stock + on_the_way + receivable - owed['suppliers'] - owed['expenses']

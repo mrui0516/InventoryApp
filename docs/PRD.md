@@ -166,13 +166,18 @@
   - **有供应商 → 暂定订单（pending）**：因为只是向供应商下单、收到发票，货物运输需要时间。提交后创建 `InboundOrder(status='pending_receipt')`，行项目存为 **`InboundPendingItem`**（**不创建 `Purchase`、不产生库存**），`invoice_date` 缺省取当天。
   - **供应商必填（2026-11-02 起）**：以前不选供应商会直接入库（"散单"`Purchase`，`inbound_order=None`），点错了没地方撤销。现在 Inbound 页的 Supplier 标为必填，没选时确认弹窗里提示 "Choose the supplier" 并拦下，后端也拒绝。所有进货都走暂定单 → 确认收货。
   - **回滚（2026-11-02）**：Orders → Purchases 点开一条记录，底部 **Roll back**（经理，先弹确认）。已收货的进货单回到待收货（待收货明细按产品和单价合并、保留各店分配，重新收货不用再分）；以前不带供应商的直接入库（一次入库 = 同一次保存的那几批，10 秒内）整条删除。只要有一件卖掉了或调到了另一家店，就不能回滚，记录里写明原因。供应商页的 Undo receipt 照旧。
-- **F2.3.3 待收货列表（展示在 Inbound 页面）**：Inbound 页面顶部列出所有 `pending_receipt` 订单（供应商/发票/行数/总额/创建时间 + "Review & Receive" 入口）。
+- **F2.3.3 待收货列表（展示在 Inbound 页面）**：Inbound 页面顶部列出所有 `pending_receipt` 订单（供应商/发票/下单日/到货进度/总额/付款状态）。主按钮 **Receive**，Edit order、Check list 在 ⋯ 菜单；Pay 在电脑上直接显示，手机上在菜单里。
 - **F2.3.3a 对货单(2026-10-28)**:每张待收货订单有一份对货单,给员工在手机上核对到货:只显示**产品图、产品名、EAN、数量**(加总品种数/件数和下单日期),**不显示供应商、发票、进价、金额**。经理在 Inbound 待收货卡片点 "Check list" 打开;员工(进不了 Inbound)在侧栏 Products 组的 **Deliveries**(`inbound_checklists`,`/inbound/check/`)看到在途订单列表,点进 `/inbound/<id>/check/`(`inbound_checklist`)。只读,不打印;订单收货后对货单消失(404)。
 - **F2.3.3b 待收货合计(2026-11-05)**:Awaiting receipt 标题旁显示所有待收货订单的总金额(含 IVA 和运费)。
-- **F2.3.4 复核 / 编辑 / 确认收货 / 取消（弹窗）**：在 Inbound 页面点击某暂定单的"Review & Receive"打开**该订单的弹窗**（每张暂定单一个 modal，含小尺寸产品缩略图，不再跳转独立页面），**再次确认所有信息**，可改供应商（模糊搜索）/发票号/发票日期/备注、可改各行数量与进价、可删行；表单提交到 `inbound_receive_view`（`/inbound/<id>/receive/`，仅处理 POST：receive/save/cancel；GET 重定向回 Inbound）。
-  - **Confirm receipt（确认收货）**：把每条 `InboundPendingItem` 转为 `Purchase`（`remaining=quantity`，`date=now`），订单置为 `received` 并记录 `received_at`，删除已转换的 pending 行 → **此时才正式入库产生库存**。
-  - **Save changes**：仅保存编辑、保持 pending。**Cancel order**：删除该暂定单（货未到/订单取消）。
-  - 删除全部行项目时自动移除空订单。
+- **F2.3.4 分批收货（2026-12-15 起，取代整单收货弹窗）**：一张单一份发票一笔欠款，可以分几次到货，每次只把到的入库。
+  - **Receive 页**（`/inbound/<id>/receive/`）只点数量：每行一个"这次到了几件"（−/＋/All）和各店分配；顶部可扫码（扫一次加一件）、搜索、选默认入哪家店（Into）、**All arrived** 全部到齐。数量从 0 开始；已存的分店计划会自动带出。点到一半刷新或锁屏不丢（存在本机浏览器）。
+  - 点 **Receive** 后，到的立即成为库存（每次到货有自己的编号和日期），没到的仍算在途（低库存、Shopify 预告照常认得）。全部到齐时订单才变 `received`。
+  - 点的数量不能超过未到数量；供应商多发了，先在 Edit order 改数量。首次收货前运费必须分完。
+  - **Close order（剩下的不来了）**：取消未到的行，欠款减去这部分（含它分到的运费），订单完成，`received_at` = 最后一次到货时间；付多了会提示管理员。
+  - **Edit order 页**（`/inbound/<id>/order/`）：供应商、发票、数量、报价、IVA、运费、分店计划、付款条件（仅管理员）、备注。**已有到货后 IVA 和运费固定**，保证每批单件成本相同、整单金额不变。删掉最后的未到行等于完成订单。
+  - **Cancel order**：只有一件都没到的单能取消；有付款的单要管理员处理。
+  - 撤回收货（Roll back / Undo receipt）一次撤一批，从最后一批开始；早先批次卖掉了不影响撤后面的。
+  - 进货记录：按到货日看时，只显示那几天到的部分；按下单日或 Unpaid 看时显示整单，未到的行标 "Still to come"。编辑进货记录不再改动各批到货日期，除非改了 Recorded at。
 - **F2.3.5** **幂等性保护**：对提交内容（含商品明细、供应商、发票号等）计算 SHA256 摘要，使用 `cache.add()` 设置 8 秒幂等窗口；窗口内的重复提交会被识别并拒绝，避免重复创建订单。
 - **F2.3.6** `InboundOrder.total_amount` 在创建暂定单与确认收货/编辑时均按 `Σ(quantity × 单位成本)` 自动回写(单位成本见 F2.3.8)。
 - **F2.3.8 IVA 与运费(2026-11-04)**:
@@ -722,7 +727,8 @@
 
 - [ ] **AC-2.3.1** Given 已登录用户填写进货购物车（含供应商、发票号、≥1 个商品行）并提交，When 提交成功，Then 创建一条 `InboundOrder(status='pending_receipt')` 且 `total_amount = Σ(quantity × cost_price)`，行项目存为 `InboundPendingItem`，**不创建任何 `Purchase`、产品库存不变**。
 - [ ] **AC-2.3.2** Given 未选择供应商提交进货购物车，When 提交成功，Then 为每个商品立即创建 `Purchase`（`inbound_order` 与 `supplier` 均为空、`remaining==quantity`），不创建 `InboundOrder`。
-- [ ] **AC-2.3.3** Given 一张暂定订单，When 在确认收货页提交 `action=receive`，Then 每条 `InboundPendingItem` 转为 `Purchase`（`remaining==quantity`），订单 `status` 变为 `received` 且 `received_at` 被设置，产品库存增加对应数量，pending 行被清空。
+- [ ] **AC-2.3.3** Given 一张 10 件的暂定订单，When 在 Receive 页点 6 件并提交（`action=arrive`），Then 只为这 6 件创建 `Purchase`（`delivery=1`），待收行剩 4 件，订单仍是 `pending_receipt`，应付总额不变；When 再收 4 件，Then 订单变为 `received`，`received_at` 被设置，待收行清空。
+- [ ] **AC-2.3.3a** Given 收了 6 件、剩 4 件，When 提交 `action=close`，Then 4 件被取消，`total_amount` 和应付只剩 6 件，订单变为 `received`。
 - [ ] **AC-2.3.4** Given 一张暂定订单，When 提交 `action=cancel`，Then 该 `InboundOrder` 及其 `InboundPendingItem` 被删除，且未产生任何库存。
 - [ ] **AC-2.3.5** Given 同一份进货表单数据在 8 秒内被提交两次，When 第二次请求到达，Then 不创建第二份重复订单（幂等命中）。
 - [ ] **AC-2.3.6** Given 访问 `/inbound/`，Then 页面列出全部 `pending_receipt` 订单，且 Invoice Date 输入默认填充为当天。

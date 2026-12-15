@@ -424,6 +424,12 @@ class InboundReceiveForm(_InvoiceChecked, forms.ModelForm):
     # Empty means none: the line and the order then carry no shipping.
     shipping = forms.DecimalField(required=False, min_value=0, max_digits=10, decimal_places=2)
 
+    def __init__(self, *args, locked=False, **kwargs):
+        # locked: part of the order has arrived, so its shipping is fixed
+        super().__init__(*args, **kwargs)
+        self.fields['supplier'].required = True
+        self.fields['shipping'].disabled = locked
+
     def clean_shipping(self):
         return self.cleaned_data.get('shipping') or Decimal('0.00')
 
@@ -437,15 +443,15 @@ class InboundReceiveForm(_InvoiceChecked, forms.ModelForm):
             'note': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Optional note'}),
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['supplier'].required = True
-
 
 class InboundPendingLineForm(forms.ModelForm):
     shipping_share = forms.DecimalField(required=False, min_value=0, max_digits=10, decimal_places=2,
                                         widget=forms.NumberInput(attrs={'class': 'form-control form-control-sm',
                                                                         'step': '0.01', 'min': '0'}))
+
+    def __init__(self, *args, locked=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['shipping_share'].disabled = locked
 
     def clean_shipping_share(self):
         return self.cleaned_data.get('shipping_share') or Decimal('0.00')

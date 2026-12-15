@@ -30,6 +30,7 @@
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a href="{{ next_url }}" class="btn btn-outline-secondary">Back</a>
+        {% if units_coming %}<a class="btn btn-outline-primary" href="{% url 'inbound_receive' order.id %}">Receive the rest &middot; {{ units_coming }}</a>{% endif %}
         {% if bill.unpaid %}<button type="button" class="btn btn-primary" data-panel="{% url 'finance_payment_panel' order.id %}?next={{ request.get_full_path|urlencode }}">Record payment &middot; &euro;{{ bill.owed|floatformat:2 }}</button>{% endif %}
       </div>
     </div>

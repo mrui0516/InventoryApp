@@ -95,6 +95,7 @@ class InboundOrder(models.Model):
 class InboundPendingItem(models.Model):
     inbound_order = models.ForeignKey('InboundOrder', on_delete=models.CASCADE, related_name='pending_items')
     product = models.ForeignKey('Product', on_delete=models.CASCADE, db_index=True)
+    # Units still to come: what arrives leaves this line (services/inbound_receipt).
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     cost_price = models.DecimalField(max_digits=10, decimal_places=2)
     # How the line is split between the shops: {"<store id>": units}. Set
@@ -103,6 +104,9 @@ class InboundPendingItem(models.Model):
     # This line's part of the order's shipping, for the whole line.
     shipping_share = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'),
                                          validators=[MinValueValidator(Decimal('0.00'))])
+    # The units that shipping is spread over, once part of the line has arrived
+    # (``quantity`` then no longer says). Empty: nothing has arrived yet.
+    shipping_units = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -115,7 +119,8 @@ class InboundPendingItem(models.Model):
     def unit_cost(self):
         """What one unit will cost in stock: ``cost_price`` is the price as quoted."""
         from ..services.inbound_costs import unit_cost
-        return unit_cost(self.cost_price, self.inbound_order.iva_rate, self.shipping_share, self.quantity)
+        return unit_cost(self.cost_price, self.inbound_order.iva_rate, self.shipping_share,
+                         self.shipping_units or self.quantity)
 
 
 
@@ -142,6 +147,8 @@ class Purchase(models.Model):
     # inbound record stays what it received.
     received_store = models.ForeignKey('Store', on_delete=models.PROTECT, null=True, blank=True,
                                        related_name='received_batches')
+    # Which delivery of the inbound order brought it: 1, 2, ... as they arrived.
+    delivery = models.PositiveSmallIntegerField(default=1)
     # What cost_price was built from: the price as quoted, and the IVA put on it.
     net_cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     iva_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('0.00'))

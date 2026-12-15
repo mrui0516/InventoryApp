@@ -186,7 +186,7 @@
             {% if row.rollback_url %}
               {% if row.can_rollback %}
                 <form method="post" action="{{ row.rollback_url }}" class="d-inline"
-                      onsubmit="return confirm('Undo this receipt?
+                      onsubmit="return confirm('Undo the last delivery of this order?
 
 The stock it added will be removed and the lines go back to awaiting receipt.');">
                   {% csrf_token %}

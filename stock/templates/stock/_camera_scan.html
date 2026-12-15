@@ -1,0 +1,135 @@
+{% load static %}
+{# The camera scanner dialog. window.cameraScan(onCode, hint): onCode(code) for every barcode read, the camera stays open. #}
+<div class="modal fade" id="cameraScanModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Scan barcode</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="camera-scan-view" class="camera-view"></div>
+        <div class="cam-tools">
+          <label class="cam-zoom d-none" id="camera-zoom-wrap">
+            <span>Zoom</span>
+            <input type="range" class="form-range" id="camera-zoom" min="1" max="5" step="0.1" value="1">
+          </label>
+          <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="camera-torch">Light</button>
+        </div>
+        <div class="small text-muted mt-2" id="camera-scan-msg" aria-live="polite">Hold the barcode inside the frame.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  /* capped so the dialog never outgrows the screen */
+  .camera-view{ width:100%; max-height:38vh; border-radius:var(--app-radius-sm); overflow:hidden; background:#1c1917; }
+  .camera-view video{ width:100%!important; height:auto!important; max-height:38vh; object-fit:contain; display:block; margin:0 auto; }
+  .camera-view canvas{ display:none; }
+  .cam-tools{ display:flex; align-items:center; gap:.75rem; margin-top:.6rem; }
+  .cam-zoom{ flex:1 1 auto; display:flex; align-items:center; gap:.55rem; font-size:.85rem; font-weight:700; color:var(--app-muted); margin:0; }
+  .cam-zoom .form-range{ flex:1 1 auto; }
+  #camera-torch.active{ background:var(--app-accent-soft); border-color:var(--app-accent); color:var(--app-accent-ink); }
+  .scan-cam-btn{ flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:48px; }
+</style>
+<script>
+(function () {
+  const modal = document.getElementById('cameraScanModal');
+  const msg = document.getElementById('camera-scan-msg');
+  let scanner = null, libPromise = null, busy = false, onCode = null, hint = '';
+
+  // The library is fetched on first use.
+  function loadLib() {
+    if (window.__Html5QrcodeLibrary__) return Promise.resolve(window.__Html5QrcodeLibrary__);
+    if (!libPromise) {
+      libPromise = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = "{% static 'js/html5-qrcode.min.js' %}";
+        el.onload = () => resolve(window.__Html5QrcodeLibrary__);
+        el.onerror = () => { libPromise = null; reject(new Error('scanner failed to load')); };
+        document.head.appendChild(el);
+      });
+    }
+    return libPromise;
+  }
+  async function start() {
+    msg.textContent = 'Starting camera…';
+    busy = false;
+    let lib;
+    try { lib = await loadLib(); }
+    catch (e) { msg.textContent = 'Scanner could not load. Type the barcode instead.'; return; }
+    const F = lib.Html5QrcodeSupportedFormats;
+    scanner = new lib.Html5Qrcode('camera-scan-view', {
+      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF],
+      verbose: false,
+    });
+    try {
+      await scanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: (w, h) => ({ width: Math.floor(w * 0.92), height: Math.floor(h * 0.6) }),
+          videoConstraints: {
+            facingMode: 'environment',
+            width: { ideal: 1280 }, height: { ideal: 720 },
+            advanced: [{ focusMode: 'continuous' }],
+          },
+        },
+        (text) => {
+          if (busy) return;
+          const code = String(text || '').trim();
+          if (code.length < 6) return;
+          busy = true;
+          Promise.resolve(onCode && onCode(code)).then((said) => {
+            if (typeof said === 'string') msg.textContent = said;
+            setTimeout(() => { busy = false; }, 1200);
+          });
+        },
+        () => {}
+      );
+      msg.textContent = hint;
+      controls();
+    } catch (e) {
+      scanner = null;
+      msg.textContent = 'Cannot open the camera. Allow camera access in the browser, then try again.';
+    }
+  }
+  function controls() {
+    const zoomWrap = document.getElementById('camera-zoom-wrap');
+    const zoom = document.getElementById('camera-zoom');
+    const torch = document.getElementById('camera-torch');
+    zoomWrap.classList.add('d-none'); torch.classList.add('d-none');
+    let caps = null;
+    try { caps = scanner.getRunningTrackCapabilities(); } catch (e) { return; }
+    if (!caps) return;
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      zoom.min = caps.zoom.min; zoom.max = caps.zoom.max;
+      zoom.step = caps.zoom.step || 0.1;
+      const first = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 2));
+      zoom.value = first; apply({ zoom: first });
+      zoomWrap.classList.remove('d-none');
+      zoom.oninput = () => apply({ zoom: Number(zoom.value) });
+    }
+    if (caps.torch) {
+      let on = false;
+      torch.classList.remove('d-none');
+      torch.onclick = () => { on = !on; apply({ torch: on }); torch.classList.toggle('active', on); };
+    }
+  }
+  function apply(advanced) {
+    if (!scanner) return;
+    try { scanner.applyVideoConstraints({ advanced: [advanced] }); } catch (e) {}
+  }
+  async function stop() {
+    if (!scanner) return;
+    const sc = scanner; scanner = null;
+    try { await sc.stop(); sc.clear(); } catch (e) {}
+  }
+  modal.addEventListener('shown.bs.modal', start);
+  modal.addEventListener('hidden.bs.modal', stop);
+  window.cameraScan = function (callback, text) {
+    onCode = callback; hint = text || 'Keep ~15cm away and zoom in.';
+    bootstrap.Modal.getOrCreateInstance(modal).show();
+  };
+})();
+</script>

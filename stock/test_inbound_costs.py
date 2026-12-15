@@ -277,16 +277,14 @@ class PendingListTests(InboundCostsMixin):
 class WithIvaColumnTests(InboundCostsMixin):
     def test_the_dialog_has_the_column_and_opens_it_for_an_iva_order(self):
         order = self.order((self.a, 1, "10", "0"), iva="23")
-        html = self.client.get(reverse("inbound")).content.decode()
-        table = html[html.index(f'id="receive-modal-{order.id}"'):]
+        table = self.client.get(reverse("inbound_pending_edit", args=[order.id])).content.decode()
         self.assertIn("With IVA", table)
         self.assertIn("rcv-table has-iva", table)
         self.assertIn("data-rcv-with-iva", table)
 
     def test_the_dialog_keeps_it_closed_without_iva(self):
         order = self.order((self.a, 1, "10", "0"))
-        html = self.client.get(reverse("inbound")).content.decode()
-        table = html[html.index(f'id="receive-modal-{order.id}"'):]
+        table = self.client.get(reverse("inbound_pending_edit", args=[order.id])).content.decode()
         self.assertNotIn("rcv-table has-iva", table)
 
     def test_the_cart_has_the_column(self):

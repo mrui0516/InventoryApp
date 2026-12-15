@@ -79,7 +79,8 @@ InventoryApp/
     │   ├── low_stock.py              # 低库存清单（Dashboard 摘要与提醒侧栏共用，缓存 5 分钟）
     │   ├── pricing.py                # 香水自动定价：按当前 FIFO 成本得出批发/零售价
     │   ├── lead_time.py              # 供应商到货时效（下单 → 收货）
-    │   ├── inbound_rollback.py       # 撤销一次误收货
+    │   ├── inbound_receipt.py        # 分批收货、关闭剩余、到货进度
+    │   ├── inbound_rollback.py       # 撤销最后一次到货
     │   ├── catalog_prune.py          # 没有产品的品牌、系列自动删除
     │   ├── barcodes.py               # 无条码商品的内部条码
     │   ├── order_corrections.py      # 历史订单修正/删除 + SaleOrderChangeLog
@@ -265,7 +266,14 @@ has_admin_access(user)          → is_superuser only
 
 ### 5.8b 进货暂定→确认收货（Inbound pending receipt）
 - **有供应商的入库 = 暂定订单**：`inbound_view` 对选了供应商的提交创建 `InboundOrder(status='pending_receipt')` + `InboundPendingItem` 行（**不建 `Purchase`、不产生库存**，`invoice_date` 缺省取当天）；无供应商则维持即时 `Purchase` 入库。
-- **确认收货（弹窗）**：复核/编辑在 Inbound 页面的**每订单 modal** 中完成（`inbound_view` 用 `_build_pending_reviews()` 为每张暂定单预渲染 `InboundReceiveForm` + `InboundPendingFormSet`，含小缩略图）。modal 表单 POST 到 `inbound_receive_view`（`/inbound/<id>/receive/`，仅处理 POST）：`action=receive` 时在单一 `transaction.atomic` 内把 pending 行转为 `Purchase`（`remaining=quantity`，`date=now`）、置 `status='received'`/`received_at`、清空 pending 行；`action=save` 仅保存仍 pending；`action=cancel` 删除暂定单；GET 与校验失败均 `redirect('inbound')`。
+- **分批收货（2026-12-15，迁移 0098，只加字段）**：`services/inbound_receipt.py`。
+  - `InboundPendingItem.quantity` **永远是未到的件数**，所以只读待收行的代码（在途、低库存、Shopify 预告）不用改；到齐的行被删除。`Purchase.delivery` 是第几次到货（调货拆批时照抄）。
+  - 运费按首次到货前的数量分摊：部分到货后把原数量存进 `shipping_units`，`unit_cost` 用它做除数，每批成本一致。IVA、运费在表单里以 `locked=True` 禁用（Django `disabled`，忽略提交值）。
+  - `finance._order_lines` = 已到批次 + 未到行，所以 `order_due` 始终是整张发票；`business_value` 的在途只算 `order_coming`，不和库存重复。
+  - `receive()` 在事务里重读行并校验；页面带 `submit_token`，重复提交不会收两次。
+  - `inbound_receive_view`：`arrive` / `close`，以及 Edit order 表单的 `save` / `cancel` / `receive`（最后一个给部署前打开的旧页面用）。`inbound_pending_edit_view` 只渲染。
+  - `_pending_lines` 复制待收行再改成本；以前直接改原对象，带 IVA 的在途单在 Purchases 里欠款被多算一次 IVA。
+  - 相机扫码抽成 `_camera_scan.html`（`window.cameraScan(onCode, hint)`），Inbound 和 Receive 共用。
 - **待收货列表 + modal 均展示在 Inbound 页面**；供应商搜索（创建页与各 modal）由 `suppliers_autocomplete` API 驱动。缩略图统一用 app.css 的 `.cart-product*` 类（48–56px），避免无内联样式时图片占满全屏。
 
 ### 5.8 收银（Outbound POS）交互与支付模型

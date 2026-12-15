@@ -1,0 +1,419 @@
+{% extends 'stock/base.html' %}
+{% block title %}Edit order #{{ order.id }}{% endblock %}
+{% block content %}
+<style>
+  .po-head{ margin-bottom:.7rem; }
+  .po-head h1{ margin:0; font-size:1.3rem; font-weight:800; color:var(--app-text); }
+  .rcv-left{ font-size:.88rem; font-weight:700; color:#0f766e; }
+  .rcv-left.bad{ color:#b42318; }
+  .rcv-fixed{ font-size:.88rem; color:var(--app-muted); }
+  .rcv-iva{ display:flex; align-items:center; gap:.5rem; margin:0; font-weight:700; cursor:pointer; }
+  .rcv-iva input{ width:1.2rem; height:1.2rem; }
+  .rcv-table:not(.has-iva) .rcv-iva-col{ display:none !important; }
+  .rcv-iva-col{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  /* Who and which invoice, then the costs, then the lines;
+     the total and the buttons stay in view */
+  .rcv-sub{ font-size:.88rem; color:var(--app-muted); }
+  .rcv-inv summary{ display:none; }
+  .rcv-seg{ display:inline-grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); max-width:100%; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
+  .rcv-seg span{ display:block; min-height:38px; padding:.45rem .7rem; font-size:.9rem; font-weight:700; text-align:center; color:var(--app-muted); white-space:nowrap; }
+  .rcv-seg input:checked + span{ color:var(--app-surface); background:var(--app-text); }
+  .rcv-seg input:focus-visible + span{ outline:2px solid var(--app-accent); outline-offset:-2px; }
+  .rcv-pay-fields{ display:grid; grid-template-columns:repeat(3, minmax(0,12rem)); gap:.5rem .7rem; align-items:end; margin-top:.55rem; }
+  .rcv-pay-fields label{ margin:0; }
+  .rcv-month{ align-self:center; font-weight:700; font-variant-numeric:tabular-nums; }
+  .rcv-danger{ margin-top:.6rem; text-align:right; }
+  .rcv-danger .btn{ padding-right:0; }
+  .rcv-total small{ font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .rcv-fields{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr); gap:.5rem .7rem; margin-bottom:.8rem; }
+  .rcv-costs{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1.2rem; padding:.55rem .75rem; margin-bottom:.8rem;
+    background:var(--app-surface-2); border-radius:var(--app-radius-sm); }
+  .rcv-ship{ display:inline-flex; align-items:center; gap:.45rem; margin:0; font-weight:700; }
+  .rcv-ship input{ width:6.5rem; padding:.3rem .45rem; text-align:right; border:1px solid var(--app-border); border-radius:var(--app-radius-xs); }
+  .rcv-n{ text-align:center; width:6rem; font-size:.85rem; }
+  .rcv-del-h{ width:2.4rem; }
+  .rcv-table thead th{ font-size:.85rem; font-weight:700; color:var(--app-muted); background:none; }
+  .rcv-final{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .rcv-final b{ display:block; }
+  .rcv-final small{ color:var(--app-muted); font-size:.85rem; }
+  .rcv-gone{ opacity:.4; }
+  .rcv-gone .rcv-final b, .rcv-gone .rcv-final small{ visibility:hidden; }
+  .rcv-del-x{ display:inline-grid; place-items:center; width:32px; height:32px; margin:0; border-radius:999px; cursor:pointer;
+    color:var(--app-muted); font-size:1.15rem; }
+  .rcv-del-x:hover{ background:var(--app-surface-2); }
+  .rcv-del-x input{ position:absolute; opacity:0; width:0; height:0; }
+  .rcv-gone .rcv-del-x{ color:#b42318; }
+  .rcv-more{ margin-top:.6rem; }
+  .rcv-more summary{ font-size:.88rem; font-weight:700; color:var(--app-muted); cursor:pointer; }
+  .rcv-more textarea, .rcv-more input{ width:100%; margin-top:.3rem; padding:.35rem .55rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .rcv-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+  .rcv-total{ margin-right:auto; display:flex; align-items:baseline; gap:.5rem; }
+  .rcv-total span{ font-size:.88rem; font-weight:700; color:var(--app-muted); }
+  .rcv-total b{ font-size:1.3rem; font-variant-numeric:tabular-nums; }
+  .rcv-foot .btn{ min-height:40px; }
+  .rcv-label{ display:block; font-size:.85rem; font-weight:700; color:var(--app-muted); margin-bottom:.15rem; }
+  .rcv-fields .form-control,.rcv-fields .form-select,.rcv-fields input,.rcv-fields textarea{
+    width:100%; padding:.35rem .55rem; font-size:.9rem;
+    border:1px solid var(--app-border); border-radius:var(--app-radius-sm);
+  }
+  .rcv-fields textarea{ min-height:2.2rem; }
+  .rcv-table td,.rcv-table th{ padding:.35rem .45rem; }
+  .alloc-th{ font-size:.74rem; line-height:1.15; white-space:normal; }
+  /* Phone: a line is a card - the product across, then one row of fields
+     (qty, each shop, unit cost, subtotal), each with its label above. */
+  .alloc-all{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0 0 .5rem; font-size:.88rem;
+    font-weight:600; color:var(--app-muted); }
+  .alloc-in.alloc-bad{ border-color:#dc2626 !important; background:#fef2f2; }
+  .rcv-table .alloc-in{ text-align:center; }
+  .rcv-table .cart-product-thumb-wrap,.rcv-table .cart-product-thumb-empty{ width:34px; height:34px; }
+  .rcv-table .cart-product{ grid-template-columns:34px minmax(0,1fr); gap:.5rem; }
+  .rcv-table input{ width:100%; padding:.3rem .45rem; font-size:.9rem; border:1px solid var(--app-border); border-radius:var(--app-radius-xs); }
+  .rcv-foot{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; margin-top:1rem; padding:.6rem .8rem;
+    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+  .rcv-table td[hidden], .rcv-table th[hidden]{ display:none !important; }
+  @media (max-width:575.98px){
+    .rcv-fields{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .rcv-file{ grid-column:1 / -1; }
+    .rcv input, .rcv select, .rcv textarea{ font-size:16px !important; }   /* below 16px an iPhone zooms the page */
+    .rcv-inv{ margin-bottom:.5rem; border-bottom:1px solid var(--app-border); padding-bottom:.45rem; }
+    .rcv-inv summary{ display:list-item; font-size:.9rem; font-weight:700; color:var(--app-muted); cursor:pointer; overflow-wrap:anywhere; }
+    .rcv-inv[open] summary{ margin-bottom:.45rem; }
+    .rcv-fields{ margin-bottom:.3rem; }
+    .rcv-costs{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.35rem .75rem; padding:.45rem .6rem; margin-bottom:.45rem; }
+    .rcv-ship{ justify-self:end; }
+    .rcv-ship input{ width:5.5rem; }
+    .rcv-costs .btn, .rcv-left{ grid-column:1 / -1; justify-self:start; }
+    .rcv-costs .btn[hidden], .rcv-left:empty{ display:none; }
+    .alloc-all{ margin-bottom:.25rem; }
+    .alloc-all .btn{ padding:.2rem .55rem; font-size:.85rem; }
+    .rcv .table-responsive{ overflow:visible; }
+    .rcv-table thead{ display:none; }
+    .rcv-table tbody tr{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.3rem .4rem;
+      padding:.5rem .1rem; border-bottom:1px solid var(--app-border); position:relative; }
+    .rcv-table.has-iva tbody tr{ grid-template-columns:repeat(4, minmax(0,1fr)); }
+    .rcv-table.has-iva tbody td.rcv-final{ grid-column:-3 / -1; }
+    .rcv-pay-fields{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .rcv-seg{ display:grid; }
+    .rcv-seg span{ padding:.45rem .3rem; }
+    .rcv-foot{ padding:.45rem .75rem; flex-wrap:nowrap; }
+    .rcv-foot .rcv-total{ flex:1 1 auto; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 .4rem; align-items:baseline; }
+    .rcv-foot .rcv-total small{ grid-column:1 / -1; line-height:1.15; }
+    .rcv-foot .rcv-total b{ font-size:1.1rem; }
+    .rcv-foot .btn{ flex:none; padding-left:.7rem; padding-right:.7rem; }
+    .rcv-table tbody td{ display:block; padding:0 !important; border:0; min-width:0; }
+    .rcv-table tbody td:first-child{ grid-column:1 / -1; padding-right:2.6rem !important; }
+    .rcv-table tbody td[data-label]::before{ content:attr(data-label); display:block; font-size:.85rem; font-weight:700;
+      color:var(--app-muted); margin-bottom:.15rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rcv-table tbody td input{ min-height:38px; padding:.2rem .3rem; }
+    .rcv-table tbody td.rcv-del{ position:absolute; top:.45rem; right:.2rem; text-align:center; }
+    .rcv-table tbody td.rcv-del::before{ margin-bottom:0; }
+    .rcv-table tbody td.rcv-final{ align-self:end; }
+    .rcv-table tbody td.rcv-final b{ display:inline; }
+    .rcv-table tbody td.rcv-final small{ display:inline; margin-left:.3rem; }
+    .rcv-table tbody td.rcv-final::before{ text-align:right; }
+  }
+</style>
+<div class="po-head">
+  <h1>Edit order #{{ order.id }}</h1>
+  <div class="rcv-sub">{{ order.supplier.name }}{% if locked %} &middot; {{ progress.arrived }} of {{ progress.ordered }} units in{% endif %}</div>
+</div>
+{% include 'stock/_pay_terms_assets.html' %}
+<form method="post" enctype="multipart/form-data" action="{% url 'inbound_receive' order.id %}" class="rcv" data-rcv data-arrived-cost="{{ arrived_cost|stringformat:'s' }}">
+  {% csrf_token %}
+  {{ form.supplier }}
+    <details class="rcv-inv" data-rcv-inv open>
+      <summary>{{ order.supplier.name }} &middot; {{ order.invoice_no|default:"No invoice" }}{% if order.invoice_date %} &middot; {{ order.invoice_date|date:"Y-m-d" }}{% endif %}</summary>
+    <div class="rcv-fields">
+      <div class="position-relative">
+        <label class="rcv-label">Supplier</label>
+        <input type="text" class="form-control form-control-sm js-supplier-search" value="{{ order.supplier.name }}" autocomplete="off" aria-label="Supplier">
+        <div class="list-group position-absolute w-100 shadow-sm d-none js-supplier-suggestions" style="z-index:1080;"></div>
+      </div>
+      <div><label class="rcv-label">Invoice no.</label>{{ form.invoice_no }}</div>
+      <div><label class="rcv-label">Invoice date</label>{{ form.invoice_date }}</div>
+      <div class="rcv-file">
+        <label class="rcv-label">Invoice file{% if order.invoice_file %} &middot; <a href="{% url 'inbound_invoice' order.id %}" target="_blank" rel="noopener">open</a>{% endif %}</label>
+        <input type="file" name="invoice_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" aria-label="Invoice file">
+      </div>
+    </div>
+    </details>
+
+    {% if locked %}
+    <div class="rcv-costs"><b>{% if order.iva_rate %}IVA {{ order.iva_rate|floatformat:'-2' }}% added{% else %}No IVA added{% endif %}</b><b>Shipping &euro;{{ order.shipping|floatformat:2 }}</b><span class="rcv-fixed">Fixed: part of it has arrived</span></div>
+    {% else %}
+    <div class="rcv-costs">
+      <label class="rcv-iva"><input type="checkbox" name="add_iva" value="1" data-rcv-iva{% if order.iva_rate %} checked{% endif %}> Add IVA {{ iva_rate|floatformat:'-2' }}%</label>
+      <label class="rcv-ship"><span>Shipping &euro;</span>{{ form.shipping }}</label>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-rcv-split>Split by quantity</button>
+      <span class="rcv-left" data-rcv-left></span>
+    </div>
+    {% endif %}
+
+    {{ formset.management_form }}
+    {% if alloc_stores %}
+    <div class="alloc-all">Put everything in
+      {% for s in alloc_stores %}<button type="button" class="btn btn-sm btn-outline-secondary" data-alloc-all="{{ forloop.counter0 }}">{{ s.name }}</button>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 rcv-table{% if order.iva_rate %} has-iva{% endif %}">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th class="rcv-n">{% if locked %}To come{% else %}Qty{% endif %}</th>
+            <th class="rcv-n">Price &euro;</th>
+            <th class="rcv-n rcv-iva-col">With IVA</th>
+            {% if not locked %}<th class="rcv-n">Shipping&nbsp;&euro;</th>{% else %}<th hidden></th>{% endif %}
+            {% for s in alloc_stores %}<th class="rcv-n">{{ s.name }}</th>{% endfor %}
+            <th class="text-end">Unit cost</th>
+            <th class="rcv-del-h"><span class="visually-hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+            <tr>
+              <td>
+                {{ line.form.id }}
+                <div class="cart-product">
+                  {% if line.item.image_url %}
+                    <div class="cart-product-thumb-wrap"><img src="{{ line.item.image_url }}" class="cart-product-thumb" alt=""></div>
+                  {% else %}
+                    <div class="cart-product-thumb-empty">&mdash;</div>
+                  {% endif %}
+                  <div class="cart-product-main">
+                    <div class="fw-semibold">{{ line.item.display_name }}</div>
+                    <div class="small text-muted">{{ line.item.product.barcode }}{% if line.arrived %} &middot; {{ line.arrived }} in{% endif %}</div>
+                  </div>
+                </div>
+              </td>
+              <td data-label="{% if locked %}To come{% else %}Qty{% endif %}">{{ line.form.quantity }}</td>
+              <td data-label="Price &euro;">{{ line.form.cost_price }}</td>
+              <td class="rcv-iva-col" data-label="With IVA"><span data-rcv-with-iva></span></td>
+              {% if not locked %}<td data-label="Shipping &euro;">{{ line.form.shipping_share }}</td>{% else %}<td hidden><input type="hidden" data-rcv-ship-unit value="{{ line.ship_unit }}"></td>{% endif %}
+              {% for a in line.alloc %}<td data-label="{{ a.short }}"><input type="number" min="0" step="1" inputmode="numeric" class="alloc-in" data-rcv-shop="{{ a.short }}" name="alloc-{{ line.item.pk }}-{{ a.store.id }}" value="{{ a.value }}" aria-label="{{ a.store.name }}"></td>{% endfor %}
+              <td class="rcv-final" data-label="Unit cost"><b data-rcv-unit></b><small data-rcv-line></small></td>
+              <td class="rcv-del"><label class="rcv-del-x" title="Remove this line">{{ line.form.DELETE }}<span aria-hidden="true">&times;</span><span class="visually-hidden">Remove</span></label></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if can_pay and pay %}{% include "stock/_pay_terms.html" with pay=pay %}{% endif %}
+
+    <details class="rcv-more"{% if order.note %} open{% endif %}>
+      <summary>Note</summary>
+      {{ form.note }}
+    </details>
+    {% if not locked %}
+    <div class="rcv-danger">
+      <button type="submit" name="action" value="cancel" class="btn btn-link text-danger" formnovalidate
+              onclick="return confirm('Cancel this pending order? This cannot be undone.');">Cancel order</button>
+    </div>
+    {% endif %}
+  <div class="rcv-foot">
+    <div class="rcv-total"><span>{% if locked %}To come{% else %}Total{% endif %}</span><b data-rcv-total></b><small data-rcv-shops></small></div>
+    <button type="submit" name="action" value="save" class="btn btn-primary">Save order</button>
+  </div>
+</form>
+
+<script>const IVA = {{ iva_rate|stringformat:'s' }} / 100, RATE = {{ order.iva_rate|stringformat:'s' }} / 100;</script>
+<script>
+(function () {
+  // Splitting a line between the shops. With two shops, typing one quantity
+  // fills the other with the rest of Qty. A row whose split does not add up
+  // is marked; it is checked when the goods are received.
+  function rowQty(row) {
+    const q = row.querySelector('input[name$="-quantity"], input.qty');
+    return Number((q && q.value) || 0);
+  }
+  function mark(row) {
+    const ins = Array.from(row.querySelectorAll('.alloc-in'));
+    if (!ins.length) return true;
+    const sum = ins.reduce((t, i) => t + Number(i.value || 0), 0);
+    const ok = sum === rowQty(row);
+    const shown = ins.some((i) => i.value !== '');
+    ins.forEach((i) => i.classList.toggle('alloc-bad', !ok && shown));
+    return ok;
+  }
+  function fill(row, typed) {
+    const ins = Array.from(row.querySelectorAll('.alloc-in'));
+    if (ins.length === 2 && typed && typed.value !== '') {
+      const other = ins[0] === typed ? ins[1] : ins[0];
+      other.value = Math.max(rowQty(row) - Number(typed.value || 0), 0);
+    }
+    mark(row);
+  }
+  window.allocWire = function (row) {
+    row.querySelectorAll('.alloc-in').forEach((i) => i.addEventListener('input', () => {
+      row.dataset.allocLast = Array.from(row.querySelectorAll('.alloc-in')).indexOf(i);
+      fill(row, i);
+    }));
+    const q = row.querySelector('input[name$="-quantity"], input.qty');
+    if (q) q.addEventListener('input', () => {
+      const ins = row.querySelectorAll('.alloc-in');
+      fill(row, ins[Number(row.dataset.allocLast || 0)] || null);
+    });
+    mark(row);
+  };
+  // "Put everything in <shop>": each line's whole quantity to that shop
+  window.allocAll = function (scope, index) {
+    scope.querySelectorAll('tr').forEach((row) => {
+      const ins = row.querySelectorAll('.alloc-in');
+      if (!ins.length) return;
+      ins.forEach((i, n) => { i.value = n === index ? rowQty(row) : 0; });
+      row.dataset.allocLast = index;
+      mark(row);
+    });
+  };
+  document.querySelectorAll('.rcv-table tbody tr').forEach(window.allocWire);
+  document.querySelectorAll('.rcv [data-alloc-all]').forEach((b) => b.addEventListener('click', () => {
+    const lines = b.closest('.rcv').querySelector('.rcv-table tbody');
+    window.allocAll(lines, Number(b.dataset.allocAll));
+    lines.dispatchEvent(new Event('input', { bubbles: true }));     // the footer's figures follow
+  }));
+})();
+
+(function () {
+  // The figures, live: a line's unit cost is its price, plus
+  // IVA, plus its shipping over its quantity (as services/inbound_costs).
+  const cents = (v) => Math.round(v * 100);
+  const num = (input) => {
+    const v = Number(String((input && input.value) || '').replace(',', '.'));
+    return isFinite(v) ? v : 0;
+  };
+  const num2 = (v) => Number(v) || 0;
+  const money = (v) => '€' + v.toFixed(2);
+  document.querySelectorAll('form[data-rcv]').forEach((form) => {
+    const iva = form.querySelector('[data-rcv-iva]');
+    const ship = form.querySelector('input[name="shipping"]');
+    const left = form.querySelector('[data-rcv-left]');
+    const perUnit = (row) => num(row.querySelector('[data-rcv-ship-unit]'));
+    const locked = !iva;
+    const rows = () => Array.from(form.querySelectorAll('.rcv-table tbody tr'))
+      .filter((r) => !r.querySelector('input[name$="-DELETE"]').checked);
+    const field = (row, name) => row.querySelector(`input[name$="-${name}"]`);
+    function update() {
+      const rate = locked ? (form.querySelector('.rcv-table.has-iva') ? RATE : 0) : (iva.checked ? IVA : 0);
+      if (!locked) form.querySelector('.rcv-table').classList.toggle('has-iva', iva.checked);
+      let total = 0, allocated = 0;
+      const shops = new Map();
+      let unsplit = 0;
+      form.querySelectorAll('.rcv-table tbody tr').forEach((row) => {
+        const gone = field(row, 'DELETE').checked;
+        row.classList.toggle('rcv-gone', gone);
+        if (gone) return;
+        const qty = num(field(row, 'quantity'));
+        const share = num(field(row, 'shipping_share'));
+        const unit = Math.round((num(field(row, 'cost_price')) * (1 + rate) + (locked ? perUnit(row) : (qty ? share / qty : 0))) * 100) / 100;
+        row.querySelector('[data-rcv-with-iva]').textContent = money(num(field(row, 'cost_price')) * (1 + (locked ? RATE : IVA)));
+        row.querySelector('[data-rcv-unit]').textContent = money(unit);
+        row.querySelector('[data-rcv-line]').textContent = money(unit * qty);
+        total += unit * qty;
+        allocated += share;
+        let split = 0;
+        row.querySelectorAll('[data-rcv-shop]').forEach((input) => {
+          const units = num(input);
+          split += units;
+          shops.set(input.dataset.rcvShop, (shops.get(input.dataset.rcvShop) || 0) + unit * units);
+        });
+        unsplit += unit * Math.max(qty - split, 0);
+      });
+      const parts = Array.from(shops, ([name, value]) => `${name} ${money(value)}`).filter((_, n) => Array.from(shops.values())[n] > 0);
+      if (shops.size && cents(unsplit)) parts.push(`${money(unsplit)} not split`);
+      form.querySelector('[data-rcv-shops]').textContent = parts.join(' · ');
+      if (!locked) {
+        const rest = cents(num(ship)) - cents(allocated);
+        form.dataset.shipLeft = String(rest);
+        left.textContent = rest ? `€${(rest / 100).toFixed(2)} still to allocate` : '';
+        left.classList.toggle('bad', rest !== 0);
+      }
+      form.querySelector('[data-rcv-total]').textContent = money(total);
+      if (!locked) form.querySelector('[data-rcv-split]').hidden = !num(ship);
+      const pay = form.querySelector('[data-rcv-pay]');
+      if (pay) {
+        const mode = (pay.querySelector('[name="pay_mode"]:checked') || {}).value;
+        pay.querySelectorAll('[data-pay-for]').forEach((e) => { e.hidden = !e.dataset.payFor.split(' ').includes(mode); });
+        const months = num(pay.querySelector('[name="pay_instalments"]'));
+        pay.querySelector('[data-rcv-month]').textContent = months ? `${money((total + num2(form.dataset.arrivedCost)) / months)} a month` : '';
+      }
+    }
+    // A phone starts on the lines: the invoice is a tap away.
+    const invoice = form.querySelector('[data-rcv-inv]');
+    if (invoice && window.matchMedia('(max-width:575.98px)').matches) invoice.open = false;
+    if (!locked) form.querySelector('[data-rcv-split]').addEventListener('click', () => {
+      const lines = rows();
+      const units = lines.reduce((t, r) => t + num(field(r, 'quantity')), 0);
+      let rest = cents(num(ship));
+      lines.forEach((row, n) => {
+        const part = n === lines.length - 1 ? rest : Math.min(rest, Math.round(cents(num(ship)) * num(field(row, 'quantity')) / units));
+        rest -= part;
+        field(row, 'shipping_share').value = (part / 100).toFixed(2);
+      });
+      update();
+    });
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    update();
+  });
+})();
+
+(function () {
+  // Guard against a double submit.
+  //
+  // The disabling MUST be deferred: a disabled button is not serialised, so
+  // disabling inside the submit handler dropped name="action" from the payload
+  // and the view fell back to its 'save' default. setTimeout lets the
+  // browser build the payload first, then locks the buttons.
+  document.querySelectorAll('form[action*="/receive/"]').forEach(function (f) {
+    f.addEventListener('submit', function () {
+      if (f.dataset.sent === '1') return;
+      f.dataset.sent = '1';
+      setTimeout(function () {
+        f.querySelectorAll('button[type="submit"]').forEach(function (b) {
+          b.disabled = true;
+        });
+      }, 0);
+    });
+  });
+
+  function wireSupplier(search) {
+    const form = search.closest('form');
+    const hidden = form ? form.querySelector('input[name="supplier"]') : null;
+    const box = search.parentElement.querySelector('.js-supplier-suggestions');
+    if (!hidden || !box) return;
+    let t = null;
+    search.addEventListener('input', function () {
+      const q = this.value.trim();
+      clearTimeout(t);
+      if (q.length < 1) { box.classList.add('d-none'); return; }
+      t = setTimeout(() => {
+        fetch(`/api/suppliers_autocomplete/?q=${encodeURIComponent(q)}`)
+          .then(r => r.json())
+          .then(d => {
+            box.innerHTML = '';
+            (d.results || []).forEach(s => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'list-group-item list-group-item-action';
+              b.textContent = s.name;
+              b.onclick = () => {
+                search.value = s.name; hidden.value = s.id; box.classList.add('d-none');
+                const iva = form.querySelector('[data-rcv-iva]');
+                if (iva) { iva.checked = !!s.adds_iva; iva.dispatchEvent(new Event('change', { bubbles: true })); }
+              };
+              box.appendChild(b);
+            });
+            box.classList.toggle('d-none', (d.results || []).length === 0);
+          });
+      }, 200);
+    });
+    document.addEventListener('click', (e) => {
+      if (!box.contains(e.target) && e.target !== search) box.classList.add('d-none');
+    });
+  }
+  document.querySelectorAll('.js-supplier-search').forEach(wireSupplier);
+})();
+</script>
+{% endblock %}

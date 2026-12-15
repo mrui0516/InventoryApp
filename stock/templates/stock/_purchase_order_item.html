@@ -12,6 +12,7 @@
       {% if item.edit_url %}<a href="{{ item.edit_url }}">Adjust</a>{% endif %}
       {% for link in item.edit_links %} <a href="{{ link.url }}">Adjust {{ link.label }}</a>{% if not forloop.last %} &middot;{% endif %}{% endfor %}
     </div>
+    {% if item.coming and not group.pending %}<div class="ord-shops">Still to come</div>{% endif %}
     {% if item.shops %}<div class="ord-shops">{% for s in item.shops %}{{ s.label }} <b>{{ s.quantity }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
   </div>
   <div class="ord-fig">

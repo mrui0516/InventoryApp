@@ -36,351 +36,36 @@
             <span class="pend-no">#{{ pr.order.id }}</span>
             <span class="pend-supplier">{{ pr.order.supplier.name }}</span>
           </div>
-          <div class="pend-meta">
-            {{ pr.order.invoice_no|default:"No invoice" }}{% if pr.order.invoice_date %} · {{ pr.order.invoice_date|date:"Y-m-d" }}{% endif %}
-            · {{ pr.lines|length }} product{{ pr.lines|length|pluralize }}
-            · {{ pr.order.created_at|date:"Y-m-d H:i" }}
-            {% if can_pay and pr.bill and pr.bill.due %}· {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% else %}Paid{% endif %}{% endif %}
-          </div>
+          <div class="pend-meta">{{ pr.order.invoice_no|default:"No invoice" }} &middot; {{ pr.order.created_at|date:"j M Y" }}{% if can_pay and pr.bill and pr.bill.due %} &middot; {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% else %}Paid{% endif %}{% endif %}</div>
         </div>
+        <div class="pend-prog"><span>{% if pr.progress.arrived %}{{ pr.progress.arrived }} of {{ pr.progress.ordered }} units in{% else %}{{ pr.progress.ordered }} unit{{ pr.progress.ordered|pluralize }} on the way{% endif %}</span><span class="track"><i style="width:{{ pr.progress.percent }}%"></i></span></div>
         <div class="pend-fig">&euro;{{ pr.order.total_amount|floatformat:2 }}</div>
-        {% if can_pay and pr.bill.unpaid %}<button type="button" class="btn btn-sm btn-outline-primary" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}
-        <a class="btn btn-sm btn-outline-secondary" href="{% url 'inbound_checklist' pr.order.id %}">Check list</a>
-        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#receive-modal-{{ pr.order.id }}">Receive</button>
+        <div class="pend-acts">
+          <span class="pend-pay">{% if can_pay and pr.bill.unpaid %}<button type="button" class="btn btn-outline-primary" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}</span>
+          <a class="btn btn-success" href="{% url 'inbound_receive' pr.order.id %}">Receive</a>
+          <details class="pend-more">
+            <summary class="btn btn-outline-secondary" aria-label="More for order #{{ pr.order.id }}">&#8943;</summary>
+            <div class="pend-menu">
+              {% if can_pay and pr.bill.unpaid %}<button type="button" class="pend-pay-menu" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}
+              <a href="{% url 'inbound_pending_edit' pr.order.id %}">Edit order</a>
+              <a href="{% url 'inbound_checklist' pr.order.id %}">Check list</a>
+            </div>
+          </details>
+        </div>
       </article>
     {% endfor %}
   </div>
 </div>
 
-{% for pr in pending_reviews %}
-  <div class="modal fade" id="receive-modal-{{ pr.order.id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-sm-down">
-      <form method="post" enctype="multipart/form-data" action="{% url 'inbound_receive' pr.order.id %}" class="modal-content rcv" data-rcv>
-        {% csrf_token %}
-        {{ pr.form.supplier }}
-        <div class="modal-header">
-          <div>
-            <h5 class="modal-title">Receive #{{ pr.order.id }}</h5>
-            <div class="rcv-sub">{{ pr.order.supplier.name }} &middot; {{ pr.lines|length }} product{{ pr.lines|length|pluralize }}</div>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <details class="rcv-inv" data-rcv-inv open>
-            <summary>{{ pr.order.supplier.name }} &middot; {{ pr.order.invoice_no|default:"No invoice" }}{% if pr.order.invoice_date %} &middot; {{ pr.order.invoice_date|date:"Y-m-d" }}{% endif %}</summary>
-          <div class="rcv-fields">
-            <div class="position-relative">
-              <label class="rcv-label">Supplier</label>
-              <input type="text" class="form-control form-control-sm js-supplier-search" value="{{ pr.order.supplier.name }}" autocomplete="off" aria-label="Supplier">
-              <div class="list-group position-absolute w-100 shadow-sm d-none js-supplier-suggestions" style="z-index:1080;"></div>
-            </div>
-            <div><label class="rcv-label">Invoice no.</label>{{ pr.form.invoice_no }}</div>
-            <div><label class="rcv-label">Invoice date</label>{{ pr.form.invoice_date }}</div>
-            <div class="rcv-file">
-              <label class="rcv-label">Invoice file{% if pr.order.invoice_file %} &middot; <a href="{% url 'inbound_invoice' pr.order.id %}" target="_blank" rel="noopener">open</a>{% endif %}</label>
-              <input type="file" name="invoice_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" aria-label="Invoice file">
-            </div>
-          </div>
-          </details>
-
-          <div class="rcv-costs">
-            <label class="rcv-iva"><input type="checkbox" name="add_iva" value="1" data-rcv-iva{% if pr.order.iva_rate %} checked{% endif %}> Add IVA {{ iva_rate|floatformat:'-2' }}%</label>
-            <label class="rcv-ship"><span>Shipping &euro;</span>{{ pr.form.shipping }}</label>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-rcv-split>Split by quantity</button>
-            <span class="rcv-left" data-rcv-left></span>
-          </div>
-
-          {{ pr.formset.management_form }}
-          {% if alloc_stores %}
-          <div class="alloc-all">Put everything in
-            {% for s in alloc_stores %}<button type="button" class="btn btn-sm btn-outline-secondary" data-alloc-all="{{ forloop.counter0 }}">{{ s.name }}</button>{% endfor %}
-          </div>
-          {% endif %}
-
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0 rcv-table{% if pr.order.iva_rate %} has-iva{% endif %}">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th class="rcv-n">Qty</th>
-                  <th class="rcv-n">Price &euro;</th>
-                  <th class="rcv-n rcv-iva-col">With IVA</th>
-                  <th class="rcv-n">Shipping&nbsp;&euro;</th>
-                  {% for s in alloc_stores %}<th class="rcv-n">{{ s.name }}</th>{% endfor %}
-                  <th class="text-end">Unit cost</th>
-                  <th class="rcv-del-h"><span class="visually-hidden">Remove</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for line in pr.lines %}
-                  <tr>
-                    <td>
-                      {{ line.form.id }}
-                      <div class="cart-product">
-                        {% if line.item.image_url %}
-                          <div class="cart-product-thumb-wrap"><img src="{{ line.item.image_url }}" class="cart-product-thumb" alt=""></div>
-                        {% else %}
-                          <div class="cart-product-thumb-empty">&mdash;</div>
-                        {% endif %}
-                        <div class="cart-product-main">
-                          <div class="fw-semibold">{{ line.item.display_name }}</div>
-                          <div class="small text-muted">{{ line.item.product.barcode }}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td data-label="Qty">{{ line.form.quantity }}</td>
-                    <td data-label="Price &euro;">{{ line.form.cost_price }}</td>
-                    <td class="rcv-iva-col" data-label="With IVA"><span data-rcv-with-iva></span></td>
-                    <td data-label="Shipping &euro;">{{ line.form.shipping_share }}</td>
-                    {% for a in line.alloc %}<td data-label="{{ a.short }}"><input type="number" min="0" step="1" inputmode="numeric" class="alloc-in" data-rcv-shop="{{ a.short }}" name="alloc-{{ line.item.pk }}-{{ a.store.id }}" value="{{ a.value }}" aria-label="{{ a.store.name }}"></td>{% endfor %}
-                    <td class="rcv-final" data-label="Unit cost"><b data-rcv-unit></b><small data-rcv-line></small></td>
-                    <td class="rcv-del"><label class="rcv-del-x" title="Remove this line">{{ line.form.DELETE }}<span aria-hidden="true">&times;</span><span class="visually-hidden">Remove</span></label></td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-
-          {% if can_pay and pr.pay %}{% include "stock/_pay_terms.html" with pay=pr.pay %}{% endif %}
-
-          <details class="rcv-more"{% if pr.order.note %} open{% endif %}>
-            <summary>Note</summary>
-            {{ pr.form.note }}
-          </details>
-          <div class="rcv-danger">
-            <button type="submit" name="action" value="cancel" class="btn btn-link text-danger"
-                    onclick="return confirm('Cancel this pending order? This cannot be undone.');">Cancel order</button>
-          </div>
-        </div>
-        <div class="modal-footer rcv-foot">
-          <div class="rcv-total"><span>Total</span><b data-rcv-total></b><small data-rcv-shops></small></div>
-          <button type="submit" name="action" value="save" class="btn btn-outline-primary">Save</button>
-          <button type="submit" name="action" value="receive" class="btn btn-primary">Confirm receipt</button>
-        </div>
-      </form>
-    </div>
-  </div>
-{% endfor %}
-
-<script>const IVA = {{ iva_rate|stringformat:'s' }} / 100;</script>
-<script>
-(function () {
-  // Splitting a line between the shops. With two shops, typing one quantity
-  // fills the other with the rest of Qty. A row whose split does not add up
-  // is marked; receiving is refused until none is.
-  function rowQty(row) {
-    const q = row.querySelector('input[name$="-quantity"], input.qty');
-    return Number((q && q.value) || 0);
-  }
-  function mark(row) {
-    const ins = Array.from(row.querySelectorAll('.alloc-in'));
-    if (!ins.length) return true;
-    const sum = ins.reduce((t, i) => t + Number(i.value || 0), 0);
-    const ok = sum === rowQty(row);
-    const shown = row.dataset.allocSeen === '1' || ins.some((i) => i.value !== '');
-    ins.forEach((i) => i.classList.toggle('alloc-bad', !ok && shown));
-    return ok;
-  }
-  function fill(row, typed) {
-    const ins = Array.from(row.querySelectorAll('.alloc-in'));
-    if (ins.length === 2 && typed && typed.value !== '') {
-      const other = ins[0] === typed ? ins[1] : ins[0];
-      other.value = Math.max(rowQty(row) - Number(typed.value || 0), 0);
-    }
-    mark(row);
-  }
-  window.allocWire = function (row) {
-    row.querySelectorAll('.alloc-in').forEach((i) => i.addEventListener('input', () => {
-      row.dataset.allocLast = Array.from(row.querySelectorAll('.alloc-in')).indexOf(i);
-      fill(row, i);
-    }));
-    const q = row.querySelector('input[name$="-quantity"], input.qty');
-    if (q) q.addEventListener('input', () => {
-      const ins = row.querySelectorAll('.alloc-in');
-      fill(row, ins[Number(row.dataset.allocLast || 0)] || null);
-    });
-    mark(row);
-  };
-  window.allocReady = function (scope, quiet) {
-    let ok = true;
-    scope.querySelectorAll('tr').forEach((row) => {
-      if (!row.querySelector('.alloc-in')) return;
-      if (!quiet) row.dataset.allocSeen = '1';
-      if (!mark(row)) ok = false;
-    });
-    return ok;
-  };
-  // "Put everything in <shop>": each line's whole quantity to that shop
-  window.allocAll = function (scope, index) {
-    scope.querySelectorAll('tr').forEach((row) => {
-      const ins = row.querySelectorAll('.alloc-in');
-      if (!ins.length) return;
-      ins.forEach((i, n) => { i.value = n === index ? rowQty(row) : 0; });
-      row.dataset.allocLast = index;
-      mark(row);
-    });
-  };
-  document.querySelectorAll('.rcv-table tbody tr').forEach(window.allocWire);
-  document.querySelectorAll('.modal [data-alloc-all]').forEach((b) => b.addEventListener('click', () => {
-    const lines = b.closest('.modal').querySelector('.rcv-table tbody');
-    window.allocAll(lines, Number(b.dataset.allocAll));
-    lines.dispatchEvent(new Event('input', { bubbles: true }));     // the footer's figures follow
-  }));
-})();
-
-(function () {
-  // The Receive dialog's figures, live: a line's unit cost is its price, plus
-  // IVA, plus its shipping over its quantity (as services/inbound_costs).
-  const cents = (v) => Math.round(v * 100);
-  const num = (input) => {
-    const v = Number(String((input && input.value) || '').replace(',', '.'));
-    return isFinite(v) ? v : 0;
-  };
-  const money = (v) => '€' + v.toFixed(2);
-  document.querySelectorAll('form[data-rcv]').forEach((form) => {
-    const iva = form.querySelector('[data-rcv-iva]');
-    const ship = form.querySelector('input[name="shipping"]');
-    const left = form.querySelector('[data-rcv-left]');
-    const rows = () => Array.from(form.querySelectorAll('.rcv-table tbody tr'))
-      .filter((r) => !r.querySelector('input[name$="-DELETE"]').checked);
-    const field = (row, name) => row.querySelector(`input[name$="-${name}"]`);
-    function update() {
-      const rate = iva.checked ? IVA : 0;
-      form.querySelector('.rcv-table').classList.toggle('has-iva', iva.checked);
-      let total = 0, allocated = 0;
-      const shops = new Map();
-      let unsplit = 0;
-      form.querySelectorAll('.rcv-table tbody tr').forEach((row) => {
-        const gone = field(row, 'DELETE').checked;
-        row.classList.toggle('rcv-gone', gone);
-        if (gone) return;
-        const qty = num(field(row, 'quantity'));
-        const share = num(field(row, 'shipping_share'));
-        const unit = Math.round((num(field(row, 'cost_price')) * (1 + rate) + (qty ? share / qty : 0)) * 100) / 100;
-        row.querySelector('[data-rcv-with-iva]').textContent = money(num(field(row, 'cost_price')) * (1 + IVA));
-        row.querySelector('[data-rcv-unit]').textContent = money(unit);
-        row.querySelector('[data-rcv-line]').textContent = money(unit * qty);
-        total += unit * qty;
-        allocated += share;
-        let split = 0;
-        row.querySelectorAll('[data-rcv-shop]').forEach((input) => {
-          const units = num(input);
-          split += units;
-          shops.set(input.dataset.rcvShop, (shops.get(input.dataset.rcvShop) || 0) + unit * units);
-        });
-        unsplit += unit * Math.max(qty - split, 0);
-      });
-      const parts = Array.from(shops, ([name, value]) => `${name} ${money(value)}`).filter((_, n) => Array.from(shops.values())[n] > 0);
-      if (shops.size && cents(unsplit)) parts.push(`${money(unsplit)} not split`);
-      form.querySelector('[data-rcv-shops]').textContent = parts.join(' · ');
-      const rest = cents(num(ship)) - cents(allocated);
-      form.dataset.shipLeft = String(rest);
-      left.textContent = rest ? `€${(rest / 100).toFixed(2)} still to allocate` : '';
-      left.classList.toggle('bad', rest !== 0);
-      form.querySelector('[data-rcv-total]').textContent = money(total);
-      form.querySelector('[data-rcv-split]').hidden = !num(ship);
-      const pay = form.querySelector('[data-rcv-pay]');
-      if (pay) {
-        const mode = (pay.querySelector('[name="pay_mode"]:checked') || {}).value;
-        pay.querySelectorAll('[data-pay-for]').forEach((e) => { e.hidden = !e.dataset.payFor.split(' ').includes(mode); });
-        const months = num(pay.querySelector('[name="pay_instalments"]'));
-        pay.querySelector('[data-rcv-month]').textContent = months ? `${money(total / months)} a month` : '';
-      }
-    }
-    // A phone starts on the lines: the invoice is a tap away.
-    const invoice = form.querySelector('[data-rcv-inv]');
-    if (invoice && window.matchMedia('(max-width:575.98px)').matches) invoice.open = false;
-    form.querySelector('[data-rcv-split]').addEventListener('click', () => {
-      const lines = rows();
-      const units = lines.reduce((t, r) => t + num(field(r, 'quantity')), 0);
-      let rest = cents(num(ship));
-      lines.forEach((row, n) => {
-        const part = n === lines.length - 1 ? rest : Math.min(rest, Math.round(cents(num(ship)) * num(field(row, 'quantity')) / units));
-        rest -= part;
-        field(row, 'shipping_share').value = (part / 100).toFixed(2);
-      });
-      update();
-    });
-    form.addEventListener('input', update);
-    form.addEventListener('change', update);
-    update();
-  });
-})();
-
-(function () {
-  // Guard against a double submit, which used to 404 on an order the first
-  // request had already received.
-  //
-  // The disabling MUST be deferred: a disabled button is not serialised, so
-  // disabling inside the submit handler dropped name="action" from the payload
-  // and the view fell back to its 'save' default - the receipt appeared to
-  // succeed ("saved") while the order stayed pending. setTimeout lets the
-  // browser build the payload first, then locks the dialog.
-  document.querySelectorAll('form[action*="/receive/"]').forEach(function (f) {
-    f.addEventListener('submit', function (e) {
-      // Receiving stocks the shops, so every line must be split first.
-      if (e.submitter && e.submitter.value === 'receive' && !window.allocReady(f)) {
-        e.preventDefault();
-        alert('Split every line between the shops before receiving: the shop quantities must add up to Qty.');
-        return;
-      }
-      if (e.submitter && e.submitter.value === 'receive' && f.dataset.shipLeft !== '0') {
-        e.preventDefault();
-        alert('Allocate the whole shipping to the lines before receiving.');
-        return;
-      }
-      if (f.dataset.sent === '1') return;
-      f.dataset.sent = '1';
-      setTimeout(function () {
-        f.querySelectorAll('button[type="submit"]').forEach(function (b) {
-          b.disabled = true;
-          if (b.value === 'receive') b.textContent = 'Receiving…';
-        });
-      }, 0);
-    });
-  });
-
-  function wireSupplier(search) {
-    const form = search.closest('form');
-    const hidden = form ? form.querySelector('input[name="supplier"]') : null;
-    const box = search.parentElement.querySelector('.js-supplier-suggestions');
-    if (!hidden || !box) return;
-    let t = null;
-    search.addEventListener('input', function () {
-      const q = this.value.trim();
-      clearTimeout(t);
-      if (q.length < 1) { box.classList.add('d-none'); return; }
-      t = setTimeout(() => {
-        fetch(`/api/suppliers_autocomplete/?q=${encodeURIComponent(q)}`)
-          .then(r => r.json())
-          .then(d => {
-            box.innerHTML = '';
-            (d.results || []).forEach(s => {
-              const b = document.createElement('button');
-              b.type = 'button';
-              b.className = 'list-group-item list-group-item-action';
-              b.textContent = s.name;
-              b.onclick = () => {
-                search.value = s.name; hidden.value = s.id; box.classList.add('d-none');
-                const iva = form.querySelector('[data-rcv-iva]');
-                if (iva) { iva.checked = !!s.adds_iva; iva.dispatchEvent(new Event('change', { bubbles: true })); }
-              };
-              box.appendChild(b);
-            });
-            box.classList.toggle('d-none', (d.results || []).length === 0);
-          });
-      }, 200);
-    });
-    document.addEventListener('click', (e) => {
-      if (!box.contains(e.target) && e.target !== search) box.classList.add('d-none');
-    });
-  }
-  document.querySelectorAll('.js-supplier-search').forEach(wireSupplier);
-})();
-</script>
 {% endif %}
 
 <!-- Scan / Search (with autocomplete dropdown) -->
+<script>
+  // One card's menu at a time; a tap elsewhere closes it.
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.pend-more[open]').forEach((m) => { if (!m.contains(e.target) || e.target.closest('.pend-menu')) m.open = false; });
+  });
+</script>
 <form id="scan-form" class="mb-3 position-relative">
   <div class="qi-label-row">
     <label for="barcode" class="form-label">Scan or Search Product</label>
@@ -404,27 +89,7 @@
        style="z-index: 1000; max-height: 320px; overflow:auto;"></div>
 </form>
 
-<div class="modal fade" id="cameraScanModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Scan barcode</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <div id="camera-scan-view" class="camera-view"></div>
-        <div class="cam-tools">
-          <label class="cam-zoom d-none" id="camera-zoom-wrap">
-            <span>Zoom</span>
-            <input type="range" class="form-range" id="camera-zoom" min="1" max="5" step="0.1" value="1">
-          </label>
-          <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="camera-torch">Light</button>
-        </div>
-        <div class="small text-muted mt-2" id="camera-scan-msg">Hold the barcode inside the frame.</div>
-      </div>
-    </div>
-  </div>
-</div>
+{% include 'stock/_camera_scan.html' %}
 
 <div id="product-image-preview" class="product-image-preview" aria-hidden="true">
   <img id="product-image-preview-img" src="" alt="">
@@ -608,135 +273,48 @@
   /* Single column: the lines table gets the full width and the running totals
      live in the sticky bar, so confirming never needs a scroll to the end. */
   .operation-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; align-items:start; }
-  /* camera scanner — capped so the dialog never outgrows the screen */
-  .camera-view{ width:100%; max-height:38vh; border-radius:var(--app-radius-sm); overflow:hidden; background:#1c1917; }
-  .camera-view video{ width:100%!important; height:auto!important; max-height:38vh; object-fit:contain; display:block; margin:0 auto; }
-  .camera-view canvas{ display:none; }
-  .cam-tools{ display:flex; align-items:center; gap:.75rem; margin-top:.6rem; }
-  .cam-zoom{ flex:1 1 auto; display:flex; align-items:center; gap:.55rem; font-size:.78rem; font-weight:700; color:var(--app-muted); margin:0; }
-  .cam-zoom .form-range{ flex:1 1 auto; }
-  #camera-torch.active{ background:var(--app-accent-soft); border-color:var(--app-accent); color:var(--app-accent-ink); }
-  .scan-cam-btn{ flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:48px; }
   /* Awaiting receipt: compact cards instead of a wide scrolling table */
-  .pend-list{ display:grid; gap:.5rem; }
-  .pend-card{
-    display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
-    padding:.55rem .7rem; border:1px solid var(--app-border);
-    border-radius:var(--app-radius-sm); background:var(--app-surface);
-  }
-  .pend-main{ flex:1 1 14rem; min-width:0; }
+  .pend-list{ display:grid; gap:.5rem; margin-top:.7rem; }
+  .pend-card{ display:grid; grid-template-columns:minmax(0,1fr) 11rem 7rem auto; align-items:center; gap:.3rem 1rem;
+    padding:.6rem .7rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); }
+  .pend-main{ min-width:0; }
+  .pend-top{ overflow-wrap:anywhere; line-height:1.25; }
   .pend-no{ font-weight:800; color:var(--app-text); }
   .pend-supplier{ margin-left:.45rem; font-weight:700; color:var(--app-text); }
-  .pend-meta{ color:var(--app-muted); font-size:.78rem; margin-top:.1rem; }
+  .pend-meta{ color:var(--app-muted); font-size:.85rem; margin-top:.1rem; overflow-wrap:anywhere; }
   .pend-owe{ color:var(--app-danger); white-space:nowrap; }
-  .pend-fig{ font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; margin-left:auto; }
+  .pend-prog{ font-size:.85rem; font-weight:700; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .pend-prog .track{ display:block; height:6px; margin-top:.25rem; border-radius:999px; background:var(--app-border); overflow:hidden; }
+  .pend-prog .track i{ display:block; height:100%; background:#0f766e; border-radius:999px; }
+  .pend-fig{ font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  .pend-acts{ display:flex; gap:.4rem; }
+  .pend-acts .btn{ min-height:40px; display:inline-flex; align-items:center; justify-content:center; }
+  .pend-pay{ width:3.8rem; }          /* kept when there is nothing to pay, so the buttons line up */
+  .pend-pay .btn{ width:100%; }
+  .pend-menu .pend-pay-menu{ display:none; }
+  .pend-more{ position:relative; }
+  .pend-more summary{ list-style:none; min-width:44px; font-weight:800; }
+  .pend-more summary::-webkit-details-marker{ display:none; }
+  .pend-menu{ position:absolute; right:0; top:calc(100% + .25rem); z-index:20; display:grid; min-width:10rem; padding:.3rem;
+    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); box-shadow:0 8px 24px rgba(16,24,40,.18); }
+  .pend-menu a, .pend-menu button{ display:block; width:100%; min-height:42px; padding:.55rem .7rem; border:0; background:none; text-align:left;
+    font-size:.95rem; font-weight:600; color:var(--app-text); text-decoration:none; border-radius:var(--app-radius-xs); }
+  .pend-menu a:hover, .pend-menu button:hover{ background:var(--app-surface-2); }
   /* Inbound: shipping is a column only while there is shipping */
   .ship-col{ display:none; }
   #cart-table:not(.has-iva) .iva-col{ display:none !important; }
-  .rcv-table:not(.has-iva) .rcv-iva-col{ display:none !important; }
-  .iva-col, .rcv-iva-col{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .iva-col{ font-variant-numeric:tabular-nums; white-space:nowrap; }
   .pend-sum{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.35rem .6rem; }
   .pend-total{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #cart-table.has-ship .ship-col{ display:table-cell; }
   .ship-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin:0 0 .5rem; }
   .ship-bar[hidden]{ display:none; }
-  #ship-left, .rcv-left{ font-size:.88rem; font-weight:700; color:#0f766e; }
-  #ship-left.bad, .rcv-left.bad{ color:#b42318; }
-  .inb-iva, .rcv-iva{ display:flex; align-items:center; gap:.5rem; margin:0; font-weight:700; cursor:pointer; }
+  #ship-left{ font-size:.88rem; font-weight:700; color:#0f766e; }
+  #ship-left.bad{ color:#b42318; }
+  .inb-iva{ display:flex; align-items:center; gap:.5rem; margin:0; font-weight:700; cursor:pointer; }
   .inb-iva{ min-height:38px; }
-  .inb-iva input, .rcv-iva input{ width:1.2rem; height:1.2rem; }
-  /* Receive dialog: who and which invoice, then the costs, then the lines;
-     the total and the buttons stay in view */
-  .rcv-sub{ font-size:.88rem; color:var(--app-muted); }
-  .rcv-inv summary{ display:none; }
-  .rcv-seg{ display:inline-grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); max-width:100%; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
-  .rcv-seg span{ display:block; min-height:38px; padding:.45rem .7rem; font-size:.9rem; font-weight:700; text-align:center; color:var(--app-muted); white-space:nowrap; }
-  .rcv-seg input:checked + span{ color:var(--app-surface); background:var(--app-text); }
-  .rcv-seg input:focus-visible + span{ outline:2px solid var(--app-accent); outline-offset:-2px; }
-  .rcv-pay-fields{ display:grid; grid-template-columns:repeat(3, minmax(0,12rem)); gap:.5rem .7rem; align-items:end; margin-top:.55rem; }
-  .rcv-pay-fields label{ margin:0; }
-  .rcv-month{ align-self:center; font-weight:700; font-variant-numeric:tabular-nums; }
-  .rcv-danger{ margin-top:.6rem; text-align:right; }
-  .rcv-danger .btn{ padding-right:0; }
-  .rcv-total small{ font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
-  .rcv-fields{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr); gap:.5rem .7rem; margin-bottom:.8rem; }
-  .rcv-costs{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1.2rem; padding:.55rem .75rem; margin-bottom:.8rem;
-    background:var(--app-surface-2); border-radius:var(--app-radius-sm); }
-  .rcv-ship{ display:inline-flex; align-items:center; gap:.45rem; margin:0; font-weight:700; }
-  .rcv-ship input{ width:6.5rem; padding:.3rem .45rem; text-align:right; border:1px solid var(--app-border); border-radius:var(--app-radius-xs); }
-  .rcv-n{ text-align:center; width:6rem; font-size:.85rem; }
-  .rcv-del-h{ width:2.4rem; }
-  .rcv-table thead th{ font-size:.85rem; font-weight:700; color:var(--app-muted); background:none; }
-  .rcv-final{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .rcv-final b{ display:block; }
-  .rcv-final small{ color:var(--app-muted); font-size:.85rem; }
-  .rcv-gone{ opacity:.4; }
-  .rcv-gone .rcv-final b, .rcv-gone .rcv-final small{ visibility:hidden; }
-  .rcv-del-x{ display:inline-grid; place-items:center; width:32px; height:32px; margin:0; border-radius:999px; cursor:pointer;
-    color:var(--app-muted); font-size:1.15rem; }
-  .rcv-del-x:hover{ background:var(--app-surface-2); }
-  .rcv-del-x input{ position:absolute; opacity:0; width:0; height:0; }
-  .rcv-gone .rcv-del-x{ color:#b42318; }
-  .rcv-more{ margin-top:.6rem; }
-  .rcv-more summary{ font-size:.88rem; font-weight:700; color:var(--app-muted); cursor:pointer; }
-  .rcv-more textarea, .rcv-more input{ width:100%; margin-top:.3rem; padding:.35rem .55rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
-  .rcv-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
-  .rcv-total{ margin-right:auto; display:flex; align-items:baseline; gap:.5rem; }
-  .rcv-total span{ font-size:.88rem; font-weight:700; color:var(--app-muted); }
-  .rcv-total b{ font-size:1.3rem; font-variant-numeric:tabular-nums; }
-  .rcv-foot .btn{ min-height:40px; }
-  .rcv-label{ display:block; font-size:.85rem; font-weight:700; color:var(--app-muted); margin-bottom:.15rem; }
-  .rcv-fields .form-control,.rcv-fields .form-select,.rcv-fields input,.rcv-fields textarea{
-    width:100%; padding:.35rem .55rem; font-size:.9rem;
-    border:1px solid var(--app-border); border-radius:var(--app-radius-sm);
-  }
-  .rcv-fields textarea{ min-height:2.2rem; }
-  .rcv-table td,.rcv-table th{ padding:.35rem .45rem; }
-  .alloc-th{ font-size:.74rem; line-height:1.15; white-space:normal; }
-  /* Phone: a line is a card - the product across, then one row of fields
-     (qty, each shop, unit cost, subtotal), each with its label above. */
-  .alloc-all{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0 0 .5rem; font-size:.88rem;
-    font-weight:600; color:var(--app-muted); }
+  .inb-iva input{ width:1.2rem; height:1.2rem; }
   @media (max-width:575.98px){
-    .rcv .modal-body{ padding:.6rem .75rem; }
-    .rcv .modal-header{ padding:.5rem .75rem; }
-    .rcv input, .rcv select, .rcv textarea{ font-size:16px !important; }   /* below 16px an iPhone zooms the page */
-    .rcv-inv{ margin-bottom:.5rem; border-bottom:1px solid var(--app-border); padding-bottom:.45rem; }
-    .rcv-inv summary{ display:list-item; font-size:.9rem; font-weight:700; color:var(--app-muted); cursor:pointer; overflow-wrap:anywhere; }
-    .rcv-inv[open] summary{ margin-bottom:.45rem; }
-    .rcv-fields{ margin-bottom:.3rem; }
-    .rcv-costs{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.35rem .75rem; padding:.45rem .6rem; margin-bottom:.45rem; }
-    .rcv-ship{ justify-self:end; }
-    .rcv-ship input{ width:5.5rem; }
-    .rcv-costs .btn, .rcv-left{ grid-column:1 / -1; justify-self:start; }
-    .rcv-costs .btn[hidden], .rcv-left:empty{ display:none; }
-    .alloc-all{ margin-bottom:.25rem; }
-    .alloc-all .btn{ padding:.2rem .55rem; font-size:.85rem; }
-    .rcv .table-responsive{ overflow:visible; }
-    .rcv-table thead{ display:none; }
-    .rcv-table tbody tr{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.3rem .4rem;
-      padding:.5rem .1rem; border-bottom:1px solid var(--app-border); position:relative; }
-    .rcv-table.has-iva tbody tr{ grid-template-columns:repeat(4, minmax(0,1fr)); }
-    .rcv-table.has-iva tbody td.rcv-final{ grid-column:-3 / -1; }
-    .rcv-pay-fields{ grid-template-columns:repeat(2, minmax(0,1fr)); }
-    .rcv-seg{ display:grid; }
-    .rcv-seg span{ padding:.45rem .3rem; }
-    .rcv-foot{ padding:.45rem .75rem; flex-wrap:nowrap; }
-    .rcv-foot .rcv-total{ flex:1 1 auto; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 .4rem; align-items:baseline; }
-    .rcv-foot .rcv-total small{ grid-column:1 / -1; line-height:1.15; }
-    .rcv-foot .rcv-total b{ font-size:1.1rem; }
-    .rcv-foot .btn{ flex:none; padding-left:.7rem; padding-right:.7rem; }
-    .rcv-table tbody td{ display:block; padding:0 !important; border:0; min-width:0; }
-    .rcv-table tbody td:first-child{ grid-column:1 / -1; padding-right:2.6rem !important; }
-    .rcv-table tbody td[data-label]::before{ content:attr(data-label); display:block; font-size:.85rem; font-weight:700;
-      color:var(--app-muted); margin-bottom:.15rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .rcv-table tbody td input{ min-height:38px; padding:.2rem .3rem; }
-    .rcv-table tbody td.rcv-del{ position:absolute; top:.45rem; right:.2rem; text-align:center; }
-    .rcv-table tbody td.rcv-del::before{ margin-bottom:0; }
-    .rcv-table tbody td.rcv-final{ align-self:end; }
-    .rcv-table tbody td.rcv-final b{ display:inline; }
-    .rcv-table tbody td.rcv-final small{ display:inline; margin-left:.3rem; }
-    .rcv-table tbody td.rcv-final::before{ text-align:right; }
     #cart-table thead{ display:none; }
     #cart-table tbody tr{ display:grid; grid-template-columns:repeat(var(--cols, 3), minmax(0,1fr)); gap:.35rem .45rem;
       padding:.6rem .4rem; border-bottom:1px solid var(--ds-border, #e7e5e4); position:relative; }
@@ -750,19 +328,20 @@
     #cart-table tfoot tr{ display:flex; justify-content:flex-end; gap:.5rem; }
     #cart-table tfoot th:empty{ display:none; }
   }
-  .alloc-in.alloc-bad{ border-color:#dc2626 !important; background:#fef2f2; }
-  .rcv-table .alloc-in{ text-align:center; }
-  .rcv-table .cart-product-thumb-wrap,.rcv-table .cart-product-thumb-empty{ width:34px; height:34px; }
-  .rcv-table .cart-product{ grid-template-columns:34px minmax(0,1fr); gap:.5rem; }
-  .rcv-table input{ width:100%; padding:.3rem .45rem; font-size:.9rem; border:1px solid var(--app-border); border-radius:var(--app-radius-xs); }
   @media (max-width:575.98px){
-    .rcv-fields{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-    .rcv-file{ grid-column:1 / -1; }
     #cart-table.has-ship .ship-col{ display:block; }
     #cart-table tbody td.ship-col{ display:none; }
     #cart-table.has-ship tbody td.ship-col{ display:block; }
-    .pend-card{ padding:.5rem .6rem; }
-    .pend-fig{ font-size:.95rem; }
+  }
+  @media (max-width:767.98px){
+    .pend-card{ grid-template-columns:minmax(0,1fr) auto; gap:.45rem .7rem; }
+    .pend-prog, .pend-acts{ grid-column:1 / -1; }
+    .pend-pay{ display:none; }
+    .pend-menu .pend-pay-menu{ display:block; }
+    .pend-main{ grid-area:1 / 1; }
+    .pend-fig{ grid-area:1 / 2; align-self:start; }
+    .pend-acts .btn-success{ flex:1 1 auto; min-height:44px; }
+    .pend-more summary{ min-height:44px; min-width:52px; }
   }
   .checkout-bar{
     position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease;
@@ -1511,103 +1090,10 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch(()=> setInfo('warning', 'Lookup failed. Check the connection.'));
   }
 
-  // ===== Camera scanning (library fetched on first use) =====
-  const cameraModalEl = document.getElementById('cameraScanModal');
-  const cameraMsg = document.getElementById('camera-scan-msg');
-  let scanner = null, scanLibPromise = null, scanBusy = false;
-
-  function loadScanLib(){
-    if (window.__Html5QrcodeLibrary__) return Promise.resolve(window.__Html5QrcodeLibrary__);
-    if (!scanLibPromise) {
-      scanLibPromise = new Promise((resolve, reject) => {
-        const el = document.createElement('script');
-        el.src = "{% static 'js/html5-qrcode.min.js' %}";
-        el.onload = () => resolve(window.__Html5QrcodeLibrary__);
-        el.onerror = () => { scanLibPromise = null; reject(new Error('scanner failed to load')); };
-        document.head.appendChild(el);
-      });
-    }
-    return scanLibPromise;
-  }
-
-  async function startScanner(){
-    cameraMsg.textContent = 'Starting camera…';
-    scanBusy = false;
-    let lib;
-    try { lib = await loadScanLib(); }
-    catch (e) { cameraMsg.textContent = 'Scanner could not load. Type the barcode instead.'; return; }
-    const F = lib.Html5QrcodeSupportedFormats;
-    scanner = new lib.Html5Qrcode('camera-scan-view', {
-      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF],
-      verbose: false,
-    });
-    try {
-      await scanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: (w, h) => ({ width: Math.floor(w * 0.92), height: Math.floor(h * 0.6) }),
-          videoConstraints: {
-            facingMode: 'environment',
-            width: { ideal: 1280 }, height: { ideal: 720 },
-            advanced: [{ focusMode: 'continuous' }],
-          },
-        },
-        (text) => {
-          if (scanBusy) return;
-          const code = String(text || '').trim();
-          if (code.length < 6) return;
-          scanBusy = true;
-          // Receiving is repetitive: keep the camera open and keep adding.
-          lookupBarcode(code).then(() => { setTimeout(() => { scanBusy = false; }, 1200); });
-        },
-        () => {}
-      );
-      cameraMsg.textContent = 'Keep ~15cm away and zoom in — scanned products are added straight to the list.';
-      setupCameraControls();
-    } catch (e) {
-      scanner = null;
-      cameraMsg.textContent = 'Cannot open the camera. Allow camera access in the browser, then try again.';
-    }
-  }
-
-  function setupCameraControls(){
-    const zoomWrap = document.getElementById('camera-zoom-wrap');
-    const zoomInput = document.getElementById('camera-zoom');
-    const torchBtn = document.getElementById('camera-torch');
-    zoomWrap.classList.add('d-none'); torchBtn.classList.add('d-none');
-    let caps = null;
-    try { caps = scanner.getRunningTrackCapabilities(); } catch (e) { return; }
-    if (!caps) return;
-    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-      zoomInput.min = caps.zoom.min; zoomInput.max = caps.zoom.max;
-      zoomInput.step = caps.zoom.step || 0.1;
-      const start = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 2));
-      zoomInput.value = start; applyCamera({ zoom: start });
-      zoomWrap.classList.remove('d-none');
-      zoomInput.oninput = () => applyCamera({ zoom: Number(zoomInput.value) });
-    }
-    if (caps.torch) {
-      let on = false;
-      torchBtn.classList.remove('d-none');
-      torchBtn.onclick = () => { on = !on; applyCamera({ torch: on }); torchBtn.classList.toggle('active', on); };
-    }
-  }
-  function applyCamera(advanced){
-    if (!scanner) return;
-    try { scanner.applyVideoConstraints({ advanced: [advanced] }); } catch (e) {}
-  }
-  async function stopScanner(){
-    if (!scanner) return;
-    const sc = scanner; scanner = null;
-    try { await sc.stop(); sc.clear(); } catch (e) {}
-  }
-
+  // Stocking in is repetitive: the camera stays open and keeps adding.
   document.getElementById('camera-scan-btn').addEventListener('click', () => {
-    bootstrap.Modal.getOrCreateInstance(cameraModalEl).show();
+    window.cameraScan(lookupBarcode, 'Keep ~15cm away and zoom in — scanned products are added straight to the list.');
   });
-  cameraModalEl.addEventListener('shown.bs.modal', startScanner);
-  cameraModalEl.addEventListener('hidden.bs.modal', stopScanner);
 
   // === Autocomplete (same logic as outbound) ===
   function debounce(fn, delay=220){ let timer; return (...args)=>{ clearTimeout(timer); timer=setTimeout(()=>fn(...args), delay); }; }

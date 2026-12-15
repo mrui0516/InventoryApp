@@ -64,7 +64,8 @@ class ChosenOnCreateTests(NewOrderMixin, TestCase):
 
     def test_the_receive_dialog_opens_on_the_choice(self):
         self.create(pay_mode="instalments", pay_instalments="4")
-        self.assertContains(self.client.get(reverse("inbound")), 'value="instalments" checked')
+        page = self.client.get(reverse("inbound_pending_edit", args=[InboundOrder.objects.get().pk]))
+        self.assertContains(page, 'value="instalments" checked')
 
 
 class FinanceDoesNotChooseTests(NewOrderMixin, TestCase):

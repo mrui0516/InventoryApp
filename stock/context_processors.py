@@ -70,6 +70,8 @@ BACK_PARENTS = {
     'ar_detail': ('ar_list', (), 'invoice_id', 'i'),
     'ar_add_payment': ('ar_detail', ('invoice_id',), None, None),
     'ar_add_items': ('ar_detail', ('invoice_id',), None, None),
+    'inbound_receive': ('inbound', (), None, None),
+    'inbound_pending_edit': ('inbound', (), None, None),
     'inbound_checklist': ('inbound_checklists', (), None, None),
 }
 

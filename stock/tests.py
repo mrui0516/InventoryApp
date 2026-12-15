@@ -242,11 +242,8 @@ class WorkflowRegressionTests(TestCase):
         )
         stock_before = self.product.total_stock()
 
-        # The review/confirm UI is a per-order modal on the inbound page now.
         page = self.client.get(reverse("inbound"))
-        self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "Confirm receipt")
-        self.assertContains(page, f"receive-modal-{order.id}")
+        self.assertContains(page, reverse("inbound_receive", args=[order.id]))
 
         response = self.client.post(
             reverse("inbound_receive", args=[order.id]),
@@ -289,10 +286,10 @@ class WorkflowRegressionTests(TestCase):
                                             total_amount=Decimal("0.00"))
         InboundPendingItem.objects.create(inbound_order=order, product=self.product,
                                           quantity=2, cost_price=Decimal("5.00"))
-        html = self.client.get(reverse("inbound")).content.decode()
+        html = self.client.get(reverse("inbound_pending_edit", args=[order.id])).content.decode()
 
         # the action must ride on the button, so a no-JS submit still works
-        self.assertIn('name="action" value="receive"', html)
+        self.assertIn('name="action" value="save"', html)
         # ...and the guard must not disable the buttons before serialisation
         guard = html[html.index('Guard against a double submit'):]
         guard = guard[:guard.index('</script>')]
@@ -5621,7 +5618,7 @@ class SupplierOrderSortingTests(TestCase):
         self.assertEqual(row['display_date'], arrival.date())
         self.assertIn('invoice', row['meta'])      # the invoice date is still shown
 
-    def test_a_pending_order_says_so(self):
+    def test_an_order_partly_in_says_so(self):
         from stock.models import InboundOrder, Purchase
         order = InboundOrder.objects.create(
             supplier=self.supplier, invoice_no="PENDING-1",
@@ -5631,7 +5628,7 @@ class SupplierOrderSortingTests(TestCase):
                                 cost_price=Decimal("10"), date=timezone.now())
         response = self.client.get(reverse('supplier_detail', args=[self.supplier.pk]))
         row = response.context['history_page'][0]
-        self.assertIn('awaiting receipt', row['meta'])
+        self.assertIn('partly received', row['meta'])
 
 
 class CreateCategoryTests(TestCase):

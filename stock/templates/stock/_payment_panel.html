@@ -46,6 +46,6 @@
   </section>
 </div>
 <div data-part="foot">
-  {% if order.status == 'pending_receipt' %}<a class="btn btn-outline-secondary" href="{% url 'inbound' %}">Change terms</a>{% else %}<a class="btn btn-outline-secondary" href="{% url 'inbound_order_edit' order.id %}{% if next %}?next={{ next|urlencode }}{% endif %}">Change terms</a>{% endif %}
+  {% if order.status == 'pending_receipt' %}<a class="btn btn-outline-secondary" href="{% url 'inbound_pending_edit' order.id %}">Change terms</a>{% else %}<a class="btn btn-outline-secondary" href="{% url 'inbound_order_edit' order.id %}{% if next %}?next={{ next|urlencode }}{% endif %}">Change terms</a>{% endif %}
   {% if bill.unpaid %}<button type="submit" form="pay-form" class="btn btn-primary">Save payment</button>{% endif %}
 </div>

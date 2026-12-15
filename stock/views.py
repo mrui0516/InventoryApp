@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from io import BytesIO
 from collections import defaultdict
 from datetime import timedelta, datetime
@@ -531,7 +532,7 @@ def _pending_inbound_orders():
         InboundOrder.objects
         .filter(status='pending_receipt')
         .select_related('supplier')
-        .prefetch_related('pending_items__product__images')
+        .prefetch_related('items', 'payments', 'pending_items__product__images')
         .order_by('-created_at')
     )
 
@@ -543,32 +544,11 @@ def _pending_context():
 
 
 def _build_pending_reviews():
-    """For each pending order build the editable review form + formset rendered
-    inside a per-order modal on the inbound page."""
-    from .services.store_stock import active_stores
-    shops = active_stores()
-    shops = shops if len(shops) > 1 else []
-    reviews = []
-    for order in _pending_inbound_orders():
-        formset = InboundPendingFormSet(instance=order, prefix='lines')
-        lines = []
-        for line_form in formset.forms:
-            item = line_form.instance
-            item.image_url = get_product_image_url(item.product) if item.pk else ''
-            item.display_name = build_product_label(item.product) if item.pk else ''
-            saved = item.allocation or {}
-            lines.append({'form': line_form, 'item': item,
-                          'alloc': [{'store': s, 'short': s.name.split()[0], 'value': saved.get(str(s.id), '')}
-                                    for s in shops]})
-        reviews.append({
-            'order': order,
-            'form': InboundReceiveForm(instance=order),
-            'formset': formset,
-            'lines': lines,
-            'pay': finance.terms_form(order),
-            'bill': finance.bill(order) if finance.tracks_payment(order) else None,
-        })
-    return reviews
+    """One card per pending order: how much of it is in and what it owes."""
+    from .services.inbound_receipt import progress
+    return [{'order': order, 'progress': progress(order),
+             'bill': finance.bill(order) if finance.tracks_payment(order) else None}
+            for order in _pending_inbound_orders()]
 
 
 def _check_lines(order):
@@ -868,125 +848,275 @@ def inbound_invoice(request, order_id):
         raise Http404('The invoice file is missing.')
 
 
+def _pending_order(request, order_id):
+    """``(order, None)``, or ``(None, response)`` for an order nothing is coming on.
+
+    The status is not part of the lookup: a repeated submit (a double tap, the
+    browser sending the POST again) reaches an order the first request finished,
+    and must say so instead of showing a 404."""
+    order = get_object_or_404(InboundOrder.objects.select_related('supplier')
+                              .prefetch_related('items__product', 'pending_items__product__images'), id=order_id)
+    if order.status != 'pending_receipt':
+        messages.info(request, f'Order #{order.id} was already received.')
+        return None, redirect('inbound')
+    return order, None
+
+
 @login_required
 @manager_required
 @_refreshes_low_stock
 def inbound_receive_view(request, order_id):
-    """复核 / 编辑 / 确认收货 / 取消 一张暂定（pending_receipt）入库单。
+    """Count what arrived and put it in stock; the rest stays on its way.
 
-    确认收货时，把 InboundPendingItem 行转换为 Purchase（remaining=quantity，
-    date=now），并将订单状态置为 received。
-    """
-    order = get_object_or_404(
-        InboundOrder.objects
-        .select_related('supplier')
-        .prefetch_related('pending_items__product__images'),
-        id=order_id,
-    )
-    # Only pending orders can be reviewed. Previously the status was part of the
-    # lookup, so a repeated submit — a double tap, or the browser re-sending the
-    # POST — hit an order that the first request had already received and the
-    # user got a bare 404 even though the receipt had gone through.
-    if order.status != 'pending_receipt':
-        messages.info(request, f'Order #{order.id} was already received.')
+    POST ``action``: ``arrive`` (``now-<line>-<shop>``: units), ``close`` (the
+    rest is not coming), or the order's own form (Edit order) - ``save``,
+    ``cancel``, and ``receive``, which takes in everything on that form (a page
+    left open from before part deliveries still sends it)."""
+    order, response = _pending_order(request, order_id)
+    if response is not None:
+        return response
+    if request.method != 'POST':
+        return _receive_page(request, order)
+    action = (request.POST.get('action') or 'save').strip()
+    if action == 'arrive':
+        return _receive_counted(request, order)
+    if action == 'close':
+        return _close_rest(request, order)
+    return _save_pending_order(request, order, action)
+
+
+def _receive_page(request, order):
+    from .services.inbound_costs import check_shipping
+    from .services.inbound_receipt import arrived_by_line, progress
+    from .services.store_stock import active_stores, merge_batches
+    shops = active_stores()
+    active_store, is_all = resolve_active_store(request)
+    into = active_store if active_store in shops and not is_all else (shops[0] if shops else None)
+    arrived = arrived_by_line(order)
+    lines = []
+    for item in order.pending_items.all():
+        saved = item.allocation or {}
+        lines.append({
+            'pk': item.pk, 'left': item.quantity, 'arrived': arrived[item.pk],
+            'name': build_product_label(item.product), 'ean': item.product.barcode or '',
+            'image_url': get_product_image_url(item.product),
+            'split': [{'id': s.id, 'short': s.name.split()[0], 'plan': saved.get(str(s.id), 0)} for s in shops]
+                     or [{'id': 0, 'short': '', 'plan': 0}],
+        })
+    batches, deliveries = list(order.items.all()), []
+    for number in sorted({b.delivery for b in batches}, reverse=True):
+        part = [b for b in batches if b.delivery == number]
+        merged = merge_batches(part, by='received', stores=shops)
+        for item in merged:
+            item.name = build_product_label(item.product)
+        deliveries.append({'number': number, 'when': min(b.date for b in part),
+                           'units': sum(b.quantity for b in part), 'lines': merged})
+    shipping_error = ''
+    if not batches:
+        try:
+            check_shipping(order.shipping, [i.shipping_share for i in order.pending_items.all()])
+        except ValueError as e:
+            shipping_error = str(e)
+    return render(request, 'stock/inbound_receive.html', {
+        'order': order,
+        'lines': lines,
+        'shops': [{'id': s.id, 'short': s.name.split()[0]} for s in shops],
+        'into_id': into.id if into else None,
+        'progress': progress(order),
+        'deliveries': deliveries,
+        'next_delivery': max((b.delivery for b in batches), default=0) + 1,
+        'coming_amount': finance.order_coming(order),
+        'shipping_error': shipping_error,
+    })
+
+
+def _receive_counted(request, order):
+    from .services.inbound_receipt import receive
+    here = redirect('inbound_receive', order_id=order.id)
+    counts = {}
+    try:
+        for key, value in request.POST.items():
+            match = re.fullmatch(r'now-([0-9]+)-([0-9]+)', key)
+            if not match or not value.strip():
+                continue
+            if not re.fullmatch(r'[0-9]{1,6}', value.strip()):
+                raise ValueError('Units must be whole numbers.')
+            counts.setdefault(int(match[1]), {})[int(match[2])] = int(value)
+        with transaction.atomic():
+            submissions.claim(request)      # rolls back with the receipt if it fails
+            done = receive(order, counts, build_product_label)
+    except submissions.AlreadySubmitted:
+        messages.info(request, 'That delivery was already recorded - it was not added again.')
+        return here
+    except ValueError as e:
+        messages.error(request, f'Order #{order.id} not received. {e}')
+        return here
+    return _say_received(request, order, done)
+
+
+def _say_received(request, order, done):
+    from .models import RestockRequest
+    asked = (RestockRequest.objects.filter(product__in=done['products'], notified_at__isnull=True)
+             .values('product').distinct().count())
+    units = f"{done['units']} unit{'' if done['units'] == 1 else 's'}"
+    text = (f"Order #{order.id}: {units} in stock, {done['left']} still to come." if done['left']
+            else f"Order #{order.id} received. {units} added to stock.")
+    if asked:
+        text += f' Customers asked for {asked} of them: tell them on Restock requests.'
+    messages.success(request, text)
+    return redirect('inbound_receive', order_id=order.id) if done['left'] else redirect('inbound')
+
+
+def _close_rest(request, order):
+    from .services.inbound_receipt import close_rest
+    try:
+        done = close_rest(order)
+    except ValueError as e:
+        messages.error(request, f'Order #{order.id} not closed. {e}')
+        return redirect('inbound_receive', order_id=order.id)
+    text = f"Order #{order.id} closed. {done['units']} unit(s) cancelled, €{done['amount']:.2f} off the bill."
+    if has_admin_access(request.user):
+        fresh = InboundOrder.objects.get(pk=order.pk)
+        over = finance.order_paid(fresh) - finance.order_due(fresh)
+        if over >= finance.ROUNDING:
+            text += f' €{over:.2f} was paid too much.'
+    messages.success(request, text)
+    return redirect('inbound')
+
+
+@login_required
+@manager_required
+def inbound_pending_edit_view(request, order_id):
+    """What was ordered, at what price, for which shop and how it is paid. The
+    form is sent to ``inbound_receive``."""
+    from .services.inbound_receipt import arrived_by_line, progress
+    from .services.store_stock import active_stores
+    order, response = _pending_order(request, order_id)
+    if response is not None:
+        return response
+    locked = bool(order.items.all())
+    all_shops = active_stores()
+    shops = all_shops if len(all_shops) > 1 else []
+    formset = InboundPendingFormSet(instance=order, prefix='lines', form_kwargs={'locked': locked})
+    arrived = arrived_by_line(order)
+    lines = []
+    for line_form in formset.forms:
+        item = line_form.instance
+        item.image_url = get_product_image_url(item.product)
+        item.display_name = build_product_label(item.product)
+        saved = item.allocation or {}
+        lines.append({'form': line_form, 'item': item, 'arrived': arrived.get(item.pk, 0),
+                      'ship_unit': item.shipping_share / (item.shipping_units or item.quantity),
+                      'alloc': [{'store': s, 'short': s.name.split()[0], 'value': saved.get(str(s.id), '')}
+                                for s in shops]})
+    can_pay = has_admin_access(request.user)
+    return render(request, 'stock/inbound_pending_edit.html', {
+        'order': order,
+        'locked': locked,
+        'progress': progress(order),
+        'arrived_cost': finance.order_due(order) - finance.order_coming(order),
+        'form': InboundReceiveForm(instance=order, locked=locked),
+        'formset': formset,
+        'lines': lines,
+        'alloc_stores': shops,
+        'iva_rate': current_iva_rate(),
+        'can_pay': can_pay,
+        'pay': finance.terms_form(order) if can_pay else None,
+        'pay_term': finance.BusinessSettings.current().supplier_term_days,
+        'pay_shops': all_shops,
+        'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
+        'pay_methods': PAID_METHODS,
+        'today': timezone.localdate(),
+    })
+
+
+def _save_pending_order(request, order, action):
+    from .services.inbound_receipt import finish, receive, refresh_total, shipping_carried
+    from .services.store_stock import active_stores, clean_allocation, split_for_receipt
+    locked = bool(order.items.all())        # part of it arrived: IVA and shipping are fixed
+    if action == 'cancel':
+        if locked:
+            messages.error(request, f'Order #{order.id} cannot be cancelled: part of it has arrived. '
+                                    f'Close it, or roll back the delivery first.')
+            return redirect('inbound_receive', order_id=order.id)
+        if order.payments.exists():
+            messages.error(request, f'Order #{order.id} cannot be removed: ask an admin.')
+            return redirect('inbound')
+        deleted_id = order.id
+        order.delete()
+        messages.success(request, f'Pending order #{deleted_id} cancelled.')
         return redirect('inbound')
 
-    if request.method == 'POST':
-        action = (request.POST.get('action') or 'save').strip()
+    back = redirect('inbound_pending_edit', order_id=order.id)
+    form = InboundReceiveForm(request.POST, request.FILES, instance=order, locked=locked)
+    formset = InboundPendingFormSet(request.POST, instance=order, prefix='lines', form_kwargs={'locked': locked})
+    if not (form.is_valid() and formset.is_valid()):
+        messages.error(request, 'Please fix the highlighted fields.')
+        return back
+    terms = None
+    if has_admin_access(request.user) and request.POST.get('pay_mode'):
+        try:
+            terms = finance.read_terms(request.POST, {s.id: s for s in active_stores()})
+        except ValidationError as e:
+            messages.error(request, f"Order #{order.id} not saved. {'; '.join(e.messages)}")
+            return back
+    done = None
+    with transaction.atomic():
+        order = form.save(commit=False)
+        if not locked:
+            order.iva_rate = current_iva_rate() if request.POST.get('add_iva') == '1' else Decimal('0.00')
+        else:       # a line taken off takes the shipping it still carried with it
+            gone = sum((shipping_carried(f.instance) for f in formset.deleted_forms), Decimal('0.00'))
+            order.shipping = max(order.shipping - gone, Decimal('0.00'))
+        order.save()
+        formset.save()
 
-        if action == 'cancel':
+        items = list(order.pending_items.select_related('product').all())
+        if not items and not locked:
             if order.payments.exists():
+                transaction.set_rollback(True)
                 messages.error(request, f'Order #{order.id} cannot be removed: ask an admin.')
                 return redirect('inbound')
             deleted_id = order.id
             order.delete()
-            messages.success(request, f'Pending order #{deleted_id} cancelled.')
+            messages.success(request, f'Pending order #{deleted_id} cancelled (no products left).')
             return redirect('inbound')
+        if not items:
+            finish(order)
 
-        form = InboundReceiveForm(request.POST, request.FILES, instance=order)
-        formset = InboundPendingFormSet(request.POST, instance=order, prefix='lines')
-
-        if form.is_valid() and formset.is_valid():
-            terms = None
-            if has_admin_access(request.user) and request.POST.get('pay_mode'):
-                from .services.store_stock import active_stores
-                try:
-                    terms = finance.read_terms(request.POST, {s.id: s for s in active_stores()})
-                except ValidationError as e:
-                    messages.error(request, f"Order #{order.id} not saved. {'; '.join(e.messages)}")
-                    return redirect('inbound')
-            with transaction.atomic():
-                order = form.save(commit=False)
-                order.iva_rate = current_iva_rate() if request.POST.get('add_iva') == '1' else Decimal('0.00')
-                order.save()
-                formset.save()
-
-                remaining_items = list(order.pending_items.select_related('product').all())
-                if not remaining_items:
-                    if order.payments.exists():
-                        transaction.set_rollback(True)
-                        messages.error(request, f'Order #{order.id} cannot be removed: ask an admin.')
-                        return redirect('inbound')
-                    deleted_id = order.id
-                    order.delete()
-                    messages.success(request, f'Pending order #{deleted_id} cancelled (no products left).')
-                    return redirect('inbound')
-
-                for it in remaining_items:
-                    it.inbound_order = order
-                order.total_amount = sum((it.unit_cost * it.quantity for it in remaining_items), Decimal('0.00'))
-                order.save(update_fields=['total_amount'])
-
-                # The split between the shops, as typed: kept on save, and
-                # it must add up before the goods are received.
-                from .services.store_stock import (active_stores, clean_allocation, receive_batches,
-                                                   split_for_receipt)
-                shops = active_stores()
-                try:
-                    for it in remaining_items:
-                        raw = {str(s.id): request.POST.get(f'alloc-{it.pk}-{s.id}', '') for s in shops}
-                        it.allocation = {str(k): v for k, v in clean_allocation(raw, shops).items()}
-                        it.save(update_fields=['allocation'])
-                    splits = ({it.pk: split_for_receipt(it.allocation, it.quantity, shops,
-                                                        build_product_label(it.product))
-                               for it in remaining_items} if action == 'receive' else {})
-                    if action == 'receive':
-                        check_shipping(order.shipping, [it.shipping_share for it in remaining_items])
-                except ValueError as e:
-                    messages.error(request, f'Order #{order.id} not received. {e}')
-                    return redirect('inbound')
-
-                if action == 'receive':
-                    now = timezone.now()
-                    for it in remaining_items:
-                        receive_batches(product=it.product, quantity=it.quantity, cost_price=it.unit_cost,
-                                        net_cost=it.cost_price, iva_rate=order.iva_rate,
-                                        allocation=splits[it.pk], supplier=order.supplier, inbound_order=order)
-                        _bought_again(it.product)
-                    order.mark_received(now)
-                    order.pending_items.all().delete()
-                    if terms:
-                        finance.apply_terms(order, terms, request.user)
-                    from .models import RestockRequest
-                    asked = (RestockRequest.objects.filter(product__in=[it.product_id for it in remaining_items],
-                                                           notified_at__isnull=True)
-                             .values('product').distinct().count())
-                    messages.success(
-                        request,
-                        f'Order #{order.id} received. {len(remaining_items)} product(s) added to stock.'
-                        + (f' Customers asked for {asked} of them: tell them on Restock requests.' if asked else '')
-                    )
-                    return redirect('inbound')
-                if terms:
-                    finance.apply_terms(order, terms, request.user)
-
-            messages.success(request, f'Pending order #{order.id} saved.')
-            return redirect('inbound_receive', order_id=order.id)
-
-        messages.error(request, 'Please fix the highlighted fields.')
-
-    # 复核/确认在 Inbound 页面的弹窗中完成；GET 或校验失败都回到 Inbound 页。
-    return redirect('inbound')
+        # The split between the shops, kept as typed; it must add up only
+        # when the goods come in.
+        shops = active_stores()
+        split_error = ''
+        for it in items:
+            it.inbound_order = order
+            raw = {str(s.id): request.POST.get(f'alloc-{it.pk}-{s.id}', '') for s in shops}
+            try:
+                it.allocation = {str(k): v for k, v in clean_allocation(raw, shops).items()}
+            except ValueError as e:
+                split_error = str(e)
+                continue
+            it.save(update_fields=['allocation'])
+        refresh_total(order)
+        if action == 'receive' and items:
+            try:
+                if split_error:
+                    raise ValueError(split_error)
+                counts = {it.pk: split_for_receipt(it.allocation, it.quantity, shops, build_product_label(it.product))
+                          for it in items}
+                done = receive(order, counts, build_product_label)
+            except ValueError as e:
+                messages.error(request, f'Order #{order.id} not received. {e}')
+                return back
+        if terms:
+            finance.apply_terms(order, terms, request.user)
+    if done:
+        return _say_received(request, order, done)
+    if split_error:
+        messages.error(request, split_error)
+        return back
+    messages.success(request, f'Order #{order.id} saved.')
+    return redirect('inbound_receive', order_id=order.id) if items else redirect('inbound')
 
 
 # -----------------------------
@@ -4257,7 +4387,11 @@ def supplier_detail_view(request, supplier_id):
         # falling back to today floated every order with no invoice date and
         # no receipt time straight to the top, which is how an order from May
         # came to sit above one that arrived this morning.
+        # A delivery that came in parts and is not complete: its latest part.
+        partly = order.status == 'pending_receipt'
         arrived_on = order.received_at.date() if order.received_at else None
+        if partly:
+            arrived_on = timezone.localtime(max(item.date for item in order.items.all())).date()
         created_on = order.created_at.date() if order.created_at else timezone.localdate()
         sort_at = arrived_on or order.invoice_date or created_on
         created_anchor = comparable_recorded_at(
@@ -4275,7 +4409,7 @@ def supplier_detail_view(request, supplier_id):
                      + (f' | invoice {order.invoice_date:%Y-%m-%d}'
                         if order.invoice_date and arrived_on
                            and order.invoice_date != arrived_on else '')
-                     + ('' if arrived_on else ' | awaiting receipt')),
+                     + (' | partly received' if partly else '')),
             'amount': row_amount,
             'qty': row_qty,
             'items': items,
@@ -4285,7 +4419,7 @@ def supplier_detail_view(request, supplier_id):
             # Offered only on orders that were actually received, and only
             # while none of the stock has moved - see services/inbound_rollback.
             'rollback_url': (reverse('inbound_order_rollback', args=[order.id])
-                             if order.status == 'received' else ''),
+                             if order.items.all() else ''),
             'rollback_reason': rollback_reason,
             'can_rollback': rollback_ok,
         })
@@ -4434,9 +4568,14 @@ def inbound_order_edit_view(request, order_id):
 
         if form.is_valid() and formset.is_valid():
             recorded_at = normalize_recorded_at(form.cleaned_data['recorded_at'])
+            # The goods keep the days they came in (several, for an order that
+            # came in parts) unless the recorded time itself was changed.
+            same_minute = lambda at: timezone.localtime(at).replace(second=0, microsecond=0)
+            moved = same_minute(recorded_at) != same_minute(order.created_at)
             with transaction.atomic():
                 order = form.save(commit=False)
-                order.created_at = recorded_at
+                if moved:
+                    order.created_at = recorded_at
                 order.save()
 
                 for line_form in formset.forms:
@@ -4456,12 +4595,13 @@ def inbound_order_edit_view(request, order_id):
                     purchase.remaining = new_quantity - sold_units
                     purchase.cost_price = cleaned['cost_price']
                     purchase.supplier = order.supplier
-                    purchase.date = recorded_at
+                    if moved:
+                        purchase.date = recorded_at
                     purchase.inbound_order = order
                     purchase.save()
 
-                remaining_items = list(order.items.all())
-                if not remaining_items:
+                still_coming = order.pending_items.exists()
+                if not order.items.exists() and not still_coming:
                     if order.payments.exists():
                         transaction.set_rollback(True)
                         messages.error(request, f'Order #{order.id} cannot be removed: ask an admin.')
@@ -4472,11 +4612,9 @@ def inbound_order_edit_view(request, order_id):
                     messages.success(request, f'Order #{deleted_order_id} deleted (no products left).')
                     return redirect(next_url)
 
-                order.total_amount = sum(
-                    ((item.cost_price or Decimal('0.00')) * item.quantity for item in remaining_items),
-                    Decimal('0.00'),
-                )
-                order.save(update_fields=['total_amount', 'supplier', 'invoice_no', 'invoice_date', 'note', 'created_at'])
+                from .services.inbound_receipt import refresh_total
+                order.save(update_fields=['supplier', 'invoice_no', 'invoice_date', 'note', 'created_at'])
+                refresh_total(order)
                 transaction.on_commit(rebuild_all_daily_summaries)
 
             messages.success(request, f'Order #{order.id} updated.')
@@ -4498,6 +4636,7 @@ def inbound_order_edit_view(request, order_id):
     return render(request, 'stock/inbound_order_edit.html', {
         'pay': pay_terms,
         'bill': finance.bill(order) if pay_terms else None,
+        'units_coming': sum(i.quantity for i in order.pending_items.all()),
         'pay_shops': finance.active_shops() if pay_terms else [],
         'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
         'pay_methods': PAID_METHODS,

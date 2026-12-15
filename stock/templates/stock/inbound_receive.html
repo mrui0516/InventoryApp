@@ -1,0 +1,310 @@
+{% extends 'stock/base.html' %}
+{% load submissions %}
+{% block title %}Receive #{{ order.id }}{% endblock %}
+{% block content %}
+<style>
+  .ar{ max-width:60rem; }
+  .ar-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem 1rem; }
+  .ar-head > div:first-child{ min-width:0; }
+  .ar-head h1{ margin:0; font-size:1.3rem; font-weight:800; color:var(--app-text); }
+  .ar-sub{ font-size:.9rem; color:var(--app-muted); overflow-wrap:anywhere; }
+  .ar-acts{ flex:none; }
+  .ar-acts .btn{ min-height:40px; display:inline-flex; align-items:center; }
+  .ar-prog{ display:flex; align-items:center; gap:.7rem; margin:.7rem 0; font-size:.9rem; font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; }
+  .ar-prog .track{ flex:1 1 auto; height:8px; border-radius:999px; background:var(--app-border); overflow:hidden; }
+  .ar-prog .track i{ display:block; height:100%; border-radius:999px; background:#0f766e; }
+  .ar-tools{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:.5rem; align-items:center;
+    padding:.5rem 0; background:var(--app-bg); }
+  @media (min-width:992px){ .ar-tools{ position:sticky; top:0; z-index:4; } }
+  .ar-find{ display:flex; min-width:0; }
+  .ar-find input{ flex:1 1 auto; min-width:0; border-top-right-radius:0; border-bottom-right-radius:0; }
+  .ar-find .scan-cam-btn{ border-top-left-radius:0; border-bottom-left-radius:0; }
+  .ar-put{ display:flex; align-items:center; gap:.5rem; min-width:0; font-size:.9rem; font-weight:700; color:var(--app-muted); }
+  .ar-into{ flex:1 1 auto; min-width:0; display:inline-grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
+  .ar-into button{ min-height:40px; padding:.3rem .8rem; border:0; background:var(--app-surface); font-size:.9rem; font-weight:700; color:var(--app-muted); }
+  .ar-into button[aria-pressed="true"]{ background:var(--app-text); color:var(--app-surface); }
+  .ar-said{ min-height:1.5rem; line-height:1.5rem; overflow-wrap:anywhere; font-size:.88rem; font-weight:700; color:#0f766e; }
+  .ar-said.bad{ color:var(--app-danger); }
+  .ar-list{ display:grid; gap:.5rem; }
+  .ar-line{ display:grid; grid-template-columns:56px minmax(0,1fr) auto auto; align-items:center; gap:.5rem .8rem; padding:.55rem .7rem;
+    background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .ar-line[hidden]{ display:none; }
+  .ar-line.is-some{ border-color:#0f766e; box-shadow:inset 3px 0 0 #0f766e; }
+  .ar-line.is-hit{ outline:2px solid var(--app-accent); outline-offset:1px; }
+  .ar-img{ width:56px; height:56px; border-radius:var(--app-radius-xs); background:var(--app-surface-2); object-fit:contain;
+    display:flex; align-items:center; justify-content:center; text-align:center; font-size:.7rem; color:var(--app-muted); }
+  .ar-name{ font-weight:700; font-size:.95rem; line-height:1.25; color:var(--app-text); overflow-wrap:anywhere; }
+  .ar-meta{ display:flex; flex-wrap:wrap; gap:0 .7rem; margin-top:.1rem; font-size:.88rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .ar-meta b{ color:var(--app-text); }
+  .ar-count{ display:grid; grid-template-columns:44px 4rem 44px 3.2rem; gap:.35rem; align-items:center; }
+  .ar-count button, .ar-count input, .ar-shops input{ height:44px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface); color:var(--app-text); }
+  .ar-count button{ font-size:1.3rem; font-weight:700; line-height:1; touch-action:manipulation; }
+  .ar-count button.all{ font-size:.9rem; color:var(--app-accent-ink, var(--app-accent)); }
+  .ar-count button:disabled{ opacity:.35; }
+  .ar-count input{ width:100%; text-align:center; font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .ar-shops{ display:grid; grid-template-columns:repeat({{ shops|length|default:1 }}, 4.6rem); gap:.4rem; }
+  .ar-shops label{ margin:0; font-size:.85rem; font-weight:700; color:var(--app-muted); text-align:center; white-space:nowrap; }
+  .ar-shops span{ display:block; overflow:hidden; text-overflow:ellipsis; }
+  .ar-shops input{ display:block; width:100%; text-align:center; font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .ar input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+  .ar input[type=number]::-webkit-inner-spin-button, .ar input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  .ar-none{ padding:1rem; text-align:center; color:var(--app-muted); }
+  .ar-in{ margin-top:1rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); }
+  .ar-in summary{ padding:.7rem .8rem; font-weight:700; cursor:pointer; color:var(--app-text); }
+  .ar-day{ padding:.45rem .8rem; border-top:1px solid var(--app-border); font-size:.88rem; font-weight:700; color:var(--app-muted); background:var(--app-surface-2); }
+  .ar-got{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 .8rem; padding:.4rem .8rem; font-size:.92rem; border-top:1px solid var(--app-border); }
+  .ar-got span{ overflow-wrap:anywhere; }
+  .ar-got b{ font-variant-numeric:tabular-nums; }
+  .ar-got small{ grid-column:1 / -1; font-size:.85rem; color:var(--app-muted); }
+  .ar-close{ margin-top:.8rem; text-align:right; }
+  .ar-bar{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; display:flex; align-items:center; justify-content:space-between;
+    gap:.8rem; margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+  .ar-bar div{ min-width:0; font-variant-numeric:tabular-nums; }
+  .ar-bar strong{ display:block; font-size:1.1rem; font-weight:800; line-height:1.15; color:var(--app-text); }
+  .ar-bar small{ font-size:.85rem; color:var(--app-muted); }
+  .ar-bar .btn{ flex:none; min-width:9rem; min-height:46px; font-weight:700; }
+  @media (max-width:767.98px){
+    .ar-tools{ grid-template-columns:minmax(0,1fr) auto; }
+    .ar-find{ grid-column:1 / -1; }
+    .ar input{ font-size:16px; }          /* below 16px an iPhone zooms the page */
+    .ar-line{ grid-template-columns:56px minmax(0,1fr); padding:.6rem; }
+    .ar-count, .ar-shops{ grid-column:1 / -1; }
+    .ar-count{ grid-template-columns:48px minmax(0,1fr) 48px 4.2rem; }
+    .ar-shops{ grid-template-columns:repeat({{ shops|length|default:1 }}, minmax(0,1fr)); gap:.5rem; }
+    .ar-shops label{ display:grid; grid-template-columns:minmax(0,1fr) 3.6rem; align-items:center; gap:.4rem; text-align:left; }
+    .ar-shops input{ height:40px; }
+  }
+</style>
+
+<div class="ar">
+  <div class="ar-head">
+    <div>
+      <h1>Receive #{{ order.id }}</h1>
+      <div class="ar-sub">{{ order.supplier.name|default:"No supplier" }} &middot; {{ order.invoice_no|default:"No invoice" }}{% if order.invoice_date %} &middot; {{ order.invoice_date|date:"j M Y" }}{% endif %}</div>
+    </div>
+    <div class="ar-acts">
+      <a class="btn btn-outline-secondary" href="{% url 'inbound_pending_edit' order.id %}">Edit order</a>
+    </div>
+  </div>
+  <div class="ar-prog"><span>{{ progress.arrived }} of {{ progress.ordered }} units in</span><span class="track"><i style="width:{{ progress.percent }}%"></i></span></div>
+
+  {% if shipping_error %}
+  <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert"><span>{{ shipping_error }}</span><a class="btn btn-sm btn-warning" href="{% url 'inbound_pending_edit' order.id %}">Edit order</a></div>
+  {% endif %}
+
+  <form method="post" id="ar-form" data-draft="rcv-{{ order.id }}-{{ next_delivery }}"{% if shipping_error %} data-blocked{% endif %}>
+    {% csrf_token %}
+    {% submit_token %}
+    <input type="hidden" name="action" value="arrive">
+    <div class="ar-tools">
+      <div class="ar-find">
+        <input type="search" id="ar-find" class="form-control" placeholder="Scan or search" autocomplete="off" aria-label="Scan or search a product on this order">
+        <button type="button" class="btn btn-outline-secondary scan-cam-btn" id="ar-cam" aria-label="Scan barcode with camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h2M18 5h2a1 1 0 0 1 1 1v2M21 16v2a1 1 0 0 1-1 1h-2M6 19H4a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13 9v6M17 9v6"/></svg></button>
+      </div>
+      {% if shops|length > 1 %}<div class="ar-put"><span>Into</span><div class="ar-into" role="group" aria-label="Put the goods in">{% for s in shops %}<button type="button" data-into="{{ forloop.counter0 }}" aria-pressed="{% if s.id == into_id %}true{% else %}false{% endif %}">{{ s.short }}</button>{% endfor %}</div></div>{% else %}<span></span>{% endif %}
+      <button type="button" class="btn btn-outline-primary" id="ar-all">All arrived</button>
+    </div>
+    <div class="ar-said" id="ar-said" aria-live="polite"></div>
+
+    <div class="ar-list">
+      {% for l in lines %}
+      <article class="ar-line" data-ean="{{ l.ean }}" data-text="{{ l.name|lower }} {{ l.ean }}" data-left="{{ l.left }}">
+        {% if l.image_url %}<img class="ar-img" src="{{ l.image_url }}" alt="" loading="lazy">{% else %}<div class="ar-img">No photo</div>{% endif %}
+        <div>
+          <div class="ar-name">{{ l.name }}</div>
+          <div class="ar-meta"><span>{{ l.ean|default:"No EAN" }}</span><span><b>{{ l.left }}</b> to come{% if l.arrived %} &middot; {{ l.arrived }} in{% endif %}</span></div>
+        </div>
+        <div class="ar-count" role="group" aria-label="Arrived now: {{ l.name }}">
+          <button type="button" data-step="-1" aria-label="One less">&minus;</button>
+          <input type="number" min="0" max="{{ l.left }}" step="1" inputmode="numeric" value="0" data-now aria-label="Arrived now"{% if shops|length < 2 %} name="now-{{ l.pk }}-{{ l.split.0.id }}"{% endif %}>
+          <button type="button" data-step="1" aria-label="One more">+</button>
+          <button type="button" class="all" data-all>All</button>
+        </div>
+        {% if shops|length > 1 %}<div class="ar-shops">{% for s in l.split %}<label><span>{{ s.short }}</span><input type="number" min="0" max="{{ l.left }}" step="1" inputmode="numeric" value="0" data-shop data-plan="{{ s.plan }}" name="now-{{ l.pk }}-{{ s.id }}"></label>{% endfor %}</div>{% endif %}
+      </article>
+      {% endfor %}
+      <div class="ar-none" id="ar-none" hidden>Not on this order.</div>
+    </div>
+
+    <div class="ar-bar">
+      <div><strong><span id="ar-units">0</span> now</strong><small><span id="ar-left">{{ progress.coming }}</span> left to come</small></div>
+      <button type="submit" class="btn btn-success" id="ar-go" disabled>Receive</button>
+    </div>
+  </form>
+
+  {% if deliveries %}
+  <details class="ar-in">
+    <summary>Arrived &middot; {{ progress.arrived }} unit{{ progress.arrived|pluralize }}</summary>
+    {% for d in deliveries %}
+      <div class="ar-day">Delivery {{ d.number }} &middot; {{ d.when|date:"j M Y H:i" }} &middot; {{ d.units }} unit{{ d.units|pluralize }}</div>
+      {% for item in d.lines %}<div class="ar-got"><span>{{ item.name }}</span><b>&times;{{ item.quantity }}</b>{% if item.shops %}<small>{% for s in item.shops %}{{ s.label }} {{ s.quantity }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</small>{% endif %}</div>{% endfor %}
+    {% endfor %}
+  </details>
+  <form method="post" class="ar-close" onsubmit="return confirm('Close order #{{ order.id }}? {{ progress.coming }} unit(s) still to come are cancelled and €{{ coming_amount|floatformat:2 }} comes off the bill.');">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="close">
+    <button type="submit" class="btn btn-link text-danger">Close order: the rest is not coming</button>
+  </form>
+  {% endif %}
+</div>
+
+{% include 'stock/_camera_scan.html' %}
+<script>
+(function () {
+  const form = document.getElementById('ar-form');
+  const lines = Array.from(form.querySelectorAll('.ar-line'));
+  const go = document.getElementById('ar-go'), said = document.getElementById('ar-said');
+  const find = document.getElementById('ar-find'), none = document.getElementById('ar-none');
+  const coming = lines.reduce((t, l) => t + Number(l.dataset.left), 0);
+  const intoButtons = Array.from(form.querySelectorAll('[data-into]'));
+  let into = Math.max(intoButtons.findIndex((b) => b.getAttribute('aria-pressed') === 'true'), 0);
+
+  const whole = (input, max) => Math.min(Math.max(Math.floor(Number(input.value) || 0), 0), max);
+  const nowOf = (line) => line.querySelector('[data-now]');
+  const shopsOf = (line) => Array.from(line.querySelectorAll('[data-shop]'));
+
+  // Units over the shops: the split saved on the order while it is used,
+  // otherwise everything into the shop chosen above.
+  function spread(line, units) {
+    const shops = shopsOf(line);
+    if (!shops.length) return;
+    const plan = shops.map((s) => Number(s.dataset.plan) || 0);
+    const planned = !line.dataset.free && plan.reduce((a, b) => a + b, 0) === Number(line.dataset.left);
+    let rest = units;
+    shops.forEach((s, n) => {
+      const part = planned ? Math.min(plan[n], rest) : (n === into ? rest : 0);
+      s.value = part; rest -= part;
+    });
+  }
+  function setNow(line, units, keep) {
+    const left = Number(line.dataset.left);
+    units = Math.min(Math.max(units, 0), left);
+    nowOf(line).value = units;
+    if (!keep) spread(line, units);
+    line.classList.toggle('is-some', units > 0);
+    line.querySelector('[data-step="-1"]').disabled = units === 0;
+    line.querySelector('[data-step="1"]').disabled = units === left;
+  }
+  function show(text, bad) { said.textContent = text; said.classList.toggle('bad', !!bad); return text; }
+  function total() {
+    const units = lines.reduce((t, l) => t + whole(nowOf(l), Number(l.dataset.left)), 0);
+    document.getElementById('ar-units').textContent = `${units} unit${units === 1 ? '' : 's'}`;
+    document.getElementById('ar-left').textContent = coming - units;
+    go.disabled = !units || 'blocked' in form.dataset;
+    return units;
+  }
+
+  // A count half done survives a locked phone or a page opened by mistake.
+  const key = form.dataset.draft;
+  function store() {
+    try {
+      const counts = {};
+      lines.forEach((l) => {
+        const inputs = shopsOf(l).length ? shopsOf(l) : [nowOf(l)];
+        if (Number(nowOf(l).value)) inputs.forEach((i) => { counts[i.name] = i.value; });
+      });
+      if (Object.keys(counts).length) localStorage.setItem(key, JSON.stringify(counts));
+      else localStorage.removeItem(key);
+    } catch (e) {}
+  }
+  function restore() {
+    let counts = null;
+    try { counts = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+    lines.forEach((line) => {
+      const inputs = shopsOf(line).length ? shopsOf(line) : [nowOf(line)];
+      const saved = counts ? inputs.map((i) => Number(counts[i.name]) || 0) : [];
+      const units = saved.reduce((a, b) => a + b, 0);
+      if (units > 0 && units <= Number(line.dataset.left)) {
+        inputs.forEach((i, n) => { i.value = saved[n]; });
+        setNow(line, units, true);
+      } else setNow(line, 0);
+    });
+  }
+  const changed = () => { total(); store(); };
+
+  lines.forEach((line) => {
+    const left = Number(line.dataset.left), now = nowOf(line);
+    line.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
+      setNow(line, whole(now, left) + Number(b.dataset.step)); changed();
+    }));
+    line.querySelector('[data-all]').addEventListener('click', () => { setNow(line, left); changed(); });
+    now.addEventListener('input', () => {
+      const typed = Number(now.value) || 0;
+      if (typed > left) show(`Only ${left} to come. If more arrived, change the quantity on Edit order.`, true);
+      if (now.value === '') { spread(line, 0); changed(); return; }
+      setNow(line, whole(now, left)); changed();
+    });
+    now.addEventListener('blur', () => { setNow(line, whole(now, left), true); changed(); });
+    const shops = shopsOf(line);
+    shops.forEach((shop, n) => {
+      // Typing one shop's part: with two shops the other takes the rest.
+      shop.addEventListener('input', () => {
+        const part = whole(shop, left);
+        if (shop.value !== '') shop.value = part;
+        if (shops.length === 2) {
+          const all = Math.max(whole(now, left), part);
+          shops[1 - n].value = all - part;
+          setNow(line, all, true);
+        } else {
+          const others = shops.reduce((t, s) => t + (s === shop ? 0 : whole(s, left)), 0);
+          if (others + part > left) shop.value = left - others;
+          setNow(line, Math.min(others + part, left), true);
+        }
+        changed();
+      });
+      shop.addEventListener('blur', () => { if (shop.value === '') shop.value = 0; });
+    });
+    line.querySelectorAll('input').forEach((i) => i.addEventListener('focus', () => i.select()));
+  });
+
+  intoButtons.forEach((b, n) => b.addEventListener('click', () => {
+    into = n;
+    intoButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    lines.forEach((l) => { l.dataset.free = '1'; spread(l, whole(nowOf(l), Number(l.dataset.left))); });
+    changed();
+  }));
+  document.getElementById('ar-all').addEventListener('click', () => {
+    lines.forEach((l) => setNow(l, Number(l.dataset.left))); changed();
+  });
+
+  function filter() {
+    const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let seen = 0;
+    lines.forEach((l) => { l.hidden = !words.every((w) => l.dataset.text.includes(w)); if (!l.hidden) seen += 1; });
+    none.hidden = seen > 0;
+  }
+  // One scan, one unit more.
+  function scanned(code) {
+    const found = lines.filter((l) => l.dataset.ean === code);
+    if (!found.length) return show(`${code} is not on this order.`, true);
+    find.value = ''; filter();
+    const line = found.find((l) => whole(nowOf(l), Number(l.dataset.left)) < Number(l.dataset.left));
+    const name = found[0].querySelector('.ar-name').textContent;
+    if (!line) return show(`${name}: all counted already.`, true);
+    const units = whole(nowOf(line), Number(line.dataset.left)) + 1;
+    setNow(line, units); changed();
+    lines.forEach((l) => l.classList.toggle('is-hit', l === line));
+    line.scrollIntoView({ block: 'center' });
+    return show(`${name}: ${units} of ${line.dataset.left}`);
+  }
+  find.addEventListener('input', filter);
+  find.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const typed = find.value.trim();
+    if (!typed) return;
+    if (lines.some((l) => l.dataset.ean === typed) || /^\d{8,14}$/.test(typed)) { scanned(typed); find.select(); }
+  });
+  document.getElementById('ar-cam').addEventListener('click', () => window.cameraScan(scanned, 'One scan counts one unit.'));
+
+  form.addEventListener('submit', (e) => {
+    if (form.dataset.sent || !total()) { e.preventDefault(); return; }
+    form.dataset.sent = '1';
+    setTimeout(() => { go.disabled = true; go.textContent = 'Receiving…'; }, 0);
+  });
+  // Back to this page from the browser's memory: usable again.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  restore(); total();
+})();
+</script>
+{% endblock %}

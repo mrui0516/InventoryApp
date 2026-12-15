@@ -103,8 +103,8 @@ class InboundSplitTests(PagesMixin, TestCase):
         order = InboundOrder.objects.create(supplier=Supplier.objects.create(name="S"), status="pending_receipt")
         item = InboundPendingItem.objects.create(inbound_order=order, product=self.product, quantity=2,
                                                  cost_price=Decimal("5"))
-        html = self.client.get(reverse("inbound")).content.decode()
-        self.assertIn(f'name="alloc-{item.pk}-{self.khan.id}"', html)
+        html = self.client.get(reverse("inbound_receive", args=[order.pk])).content.decode()
+        self.assertIn(f'name="now-{item.pk}-{self.khan.id}"', html)
 
     def test_receiving_a_pending_order_needs_the_split(self):
         supplier = Supplier.objects.create(name="Sup")
