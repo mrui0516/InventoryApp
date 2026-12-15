@@ -73,6 +73,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-15: **SSH 部署脚本** `scripts/pa_deploy.sh`：专用密钥只能运行 `check` 和 `deploy <sha>`；先备份，任何一步失败就停，网站返回 200 才算成功。安装见 DEPLOY.md。
 - 2026-12-15: **记录供应商付款 + Finance 图表总览**：欠款的每个显示处都有 Pay / Record payment（Finance、Suppliers、Purchases、Inbound、入库记录）；总览改为六个数字、待付供应商、近 6 个月三张图、库存占用和滞销、销售额去向；差额不到 €1 在 Purchases 也算已付。
 - 2026-11-27: **进货付款状态按店显示 + Unpaid 提速**：选单个店时也显示付款标签、淡红底和 Unpaid 过滤，状态和到期日按整单，金额（Paid / Owing / 总额 / PDF）按本店份额；Unpaid 先只算付款找出欠款单再建明细，并去掉逐行查询（400 单从约 1.2 秒降到约 45 毫秒）；导出 PDF 的 "By day paid" 改为 "By day ordered"，Unpaid 报告抬头写 All dates。
 - 2026-11-27: **进货记录的付款状态**：录入日期不再写成 "paid"（先赊账的单曾在录入那天显示已付），改叫 Ordered；Admin 看到真实付款状态（Paid 日期 / Unpaid · due / Part paid / Overdue），没付清的行淡红底；新增 Payment: Unpaid 过滤，不限日期，按到期日排，顶部显示欠款总额。

@@ -110,6 +110,28 @@ python manage.py collectstatic --noinput   # 改了 CSS/JS 时必须;只改模�
 
 ---
 
+## 用脚本部署(SSH)
+`scripts/pa_deploy.sh` 装在 PA 的 `~/bin/`,由一把专用密钥触发。`authorized_keys` 里的 `restrict,command=` 让这把密钥只能运行它:
+- `check`:列出待部署的提交、新迁移、是否要 pip / collectstatic,不改代码和数据。
+- `deploy <sha>`:只部署这个提交,而且它必须就是 `origin/master`。顺序:备份 → 更新代码 → (pip) → check → migrate → (collectstatic) → reload → 确认网站返回 200。任何一步失败就停,不再往下走。
+
+**安装 / 更新脚本**(PA → Bash;改过脚本要重新执行,部署不会更新已安装的那份):
+```bash
+cd ~/InventoryApp && git fetch \
+&& mkdir -p ~/bin ~/.ssh && chmod 700 ~/.ssh \
+&& git show origin/master:scripts/pa_deploy.sh > ~/bin/pa_deploy.sh && chmod 700 ~/bin/pa_deploy.sh \
+&& touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys \
+&& { grep -q inventory-deploy ~/.ssh/authorized_keys || printf '\n%s\n' 'restrict,command="/home/scentory/bin/pa_deploy.sh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICHJoSaekGmZjlW4+4SV9t+AiPnZfu2c9B78h6jJVvnW inventory-deploy' >> ~/.ssh/authorized_keys; } \
+&& ~/bin/pa_deploy.sh check
+```
+**从本机调用**(私钥在 `~/.ssh/pa_inventory_deploy`,不进 git):
+```bash
+ssh -i ~/.ssh/pa_inventory_deploy -o IdentitiesOnly=yes scentory@ssh.eu.pythonanywhere.com check
+```
+**停用**:删掉 PA `~/.ssh/authorized_keys` 里含 `inventory-deploy` 的那一行。
+
+---
+
 ## 上线前自检
 ```bash
 # 模拟生产跑 Django 部署自检（应只剩 HSTS 子域/preload 提示，属可接受的渐进项）

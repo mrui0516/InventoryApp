@@ -33,6 +33,7 @@ InventoryApp/
 ├── requirements.txt
 ├── db.sqlite3                        # SQLite（git 已忽略；线上以 PythonAnywhere 上的为准）
 ├── docs/                             # PRD / 架构 / 状态 / 部署 / 备份 / 专题说明
+├── scripts/pa_deploy.sh              # PA 上的部署脚本，由专用 SSH 密钥触发（见 DEPLOY.md）
 ├── scripts/pull_backup_from_pa.py    # 本机把 PA 每日快照拉到 U 盘（见 BACKUP.md）
 │
 ├── inventory_system/                 # Django 项目配置包
