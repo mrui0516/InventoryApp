@@ -1,5 +1,4 @@
 """Customers: new customers show and can be found, customers who bought come first."""
-from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase

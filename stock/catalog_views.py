@@ -371,7 +371,7 @@ def parse_scent(request):
 @require_POST
 def restock_request(request, pk):
     """The sold-out row's button on the catalogue."""
-    from .views import _back_to
+    from .view_helpers import _back_to
     from .wholesale_views import _customer
     try:
         request_restock(get_object_or_404(Product, pk=pk), request.user, _customer(request))

@@ -1,14 +1,11 @@
 """Decant picks, phone prefixes, restock WhatsApp, one orders page, the Stock menu, quick prices."""
-import json
 from decimal import Decimal as D
 from urllib.parse import unquote
 
 from django.urls import reverse
 from django.utils import timezone
 
-from stock.models import (CartLine, Customer, CustomerAccount, OrderRequest, PedidoDraft, Product, ProductContent,
-                          Purchase, RestockRequest)
-from stock.services import portal
+from stock.models import Customer, CustomerAccount, OrderRequest, PedidoDraft, Purchase, RestockRequest
 from stock.services.contacts import with_prefix
 from stock.services.wholesale_picks import perfume_choices
 from stock.test_portal import PASSWORD, PortalMixin

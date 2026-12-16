@@ -289,7 +289,7 @@ class ExportFileNameTests(TestCase):
         self.assertIn("Customer_Product_List_D30_", self._name(discount="3", price_mode="wholesale"))
 
     def test_the_codes_do_not_collide(self):
-        from stock.views import discount_code
+        from stock.services.product_display import discount_code
         self.assertEqual([discount_code(Decimal(v)) for v in ("1.5", "15", "2.5", "3", "0.5", "0")],
                          ["D15_", "D150_", "D25_", "D30_", "D5_", ""])
 

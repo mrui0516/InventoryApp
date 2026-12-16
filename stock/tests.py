@@ -9,7 +9,6 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, TransactionTestCase
@@ -4691,7 +4690,7 @@ class ExportPortugueseAndPricingTests(TestCase):
 
     # -- PVP ---------------------------------------------------------------
     def test_pvp_is_the_till_price_plus_two(self):
-        from stock.views import pvp_price
+        from stock.services.product_display import pvp_price
         self.assertEqual(pvp_price(Decimal("40.00")), Decimal("42.00"))
         self.assertEqual(pvp_price(Decimal("0")), Decimal("2.00"))
         self.assertIsNone(pvp_price(None))
@@ -4712,12 +4711,12 @@ class ExportPortugueseAndPricingTests(TestCase):
 
     # -- the discount ------------------------------------------------------
     def test_a_discount_comes_off_the_wholesale_price(self):
-        from stock.views import discounted_wholesale
+        from stock.services.product_display import discounted_wholesale
         self.assertEqual(discounted_wholesale(Decimal("25.00"), Decimal("3")),
                          Decimal("22.00"))
 
     def test_a_discount_never_produces_a_negative_price(self):
-        from stock.views import discounted_wholesale
+        from stock.services.product_display import discounted_wholesale
         self.assertEqual(discounted_wholesale(Decimal("2.00"), Decimal("10")),
                          Decimal("0.00"))
 
@@ -4742,8 +4741,7 @@ class ExportPortugueseAndPricingTests(TestCase):
 
     def test_the_discount_is_only_for_full_bottles(self):
         """A few euros off a 50ml or a body mist would take most of its margin."""
-        from stock.views import discount_applies
-        from stock.models import Concentration
+        from stock.services.wholesale_discount import discount_applies
 
         full = self._product("Cheio", "9960000000030", stock=0, wholesale="25.00")
         full.volume_ml = 100
@@ -4766,14 +4764,14 @@ class ExportPortugueseAndPricingTests(TestCase):
     def test_a_body_spray_sized_bottle_is_excluded_by_its_size(self):
         # 150ml and up is a body spray, priced by the litre rather than by the
         # fragrance, so the same euros off would be most of its margin.
-        from stock.views import discount_applies
+        from stock.services.wholesale_discount import discount_applies
         for index, volume in enumerate((150, 200, 250)):
             spray = self._product(f"Spray {volume}", f"996000000004{index}",
                                   stock=0, volume_ml=volume)
             self.assertFalse(discount_applies(spray), volume)
 
     def test_the_range_is_the_size_a_bottle_of_perfume_comes_in(self):
-        from stock.views import discount_applies
+        from stock.services.wholesale_discount import discount_applies
         cases = {30: False, 50: False, 59: False, 60: True, 80: True,
                  100: True, 120: True, 121: False, 200: False}
         for index, (volume, expected) in enumerate(cases.items()):
@@ -4784,14 +4782,14 @@ class ExportPortugueseAndPricingTests(TestCase):
     def test_an_unknown_volume_is_left_out_rather_than_guessed(self):
         # Discounting something we did not mean to costs margin quietly;
         # missing one is visible and easy to correct.
-        from stock.views import discount_applies
+        from stock.services.wholesale_discount import discount_applies
         unknown = self._product("Sem volume", "9960000000034", stock=0,
                                  volume_ml=None)
         self.assertIsNone(unknown.volume_ml)
         self.assertFalse(discount_applies(unknown))
 
     def test_a_non_perfume_never_takes_the_discount(self):
-        from stock.views import discount_applies
+        from stock.services.wholesale_discount import discount_applies
         others = Category.objects.create(name="Accessories")
         item = self._product("Cabo", "9960000000035", stock=0)
         item.category = others
@@ -5360,34 +5358,34 @@ class CatalogExportTests(TestCase):
     # -- the wording -------------------------------------------------------
     def test_the_last_unit_is_the_sample_and_is_not_for_sale(self):
         # One left means the display piece and nothing to sell.
-        from stock.views import get_catalog_availability_parts, sellable_stock
+        from stock.services.product_display import get_catalog_availability_parts, sellable_stock
         self.assertEqual(sellable_stock(1), 0)
         self.assertEqual(get_catalog_availability_parts(1),
                          ('Currently unavailable', 'out-stock'))
 
     def test_the_sample_is_held_back_from_every_count(self):
-        from stock.views import sellable_stock
+        from stock.services.product_display import sellable_stock
         self.assertEqual([sellable_stock(n) for n in range(6)], [0, 0, 1, 2, 3, 4])
 
     def test_four_or_more_is_available_now(self):
         # Four on the shelf is three sellable, which clears the low-stock line.
-        from stock.views import get_catalog_availability_parts
+        from stock.services.product_display import get_catalog_availability_parts
         self.assertEqual(get_catalog_availability_parts(4), ('Available now', 'in-stock'))
         self.assertEqual(get_catalog_availability_parts(99)[0], 'Available now')
 
     def test_two_or_three_is_low_stock(self):
-        from stock.views import get_catalog_availability_parts
+        from stock.services.product_display import get_catalog_availability_parts
         self.assertEqual(get_catalog_availability_parts(2), ('Low stock', 'low-stock'))
         self.assertEqual(get_catalog_availability_parts(3), ('Low stock', 'low-stock'))
 
     def test_nothing_on_the_shelf_and_nothing_coming_is_unavailable(self):
-        from stock.views import get_catalog_availability_parts
+        from stock.services.product_display import get_catalog_availability_parts
         self.assertEqual(get_catalog_availability_parts(0),
                          ('Currently unavailable', 'out-stock'))
 
     def test_only_the_sample_left_but_on_order_reads_in_stock_soon(self):
         # The two rules meeting: nothing sellable, but more is coming.
-        from stock.views import get_catalog_availability_parts
+        from stock.services.product_display import get_catalog_availability_parts
         self.assertEqual(get_catalog_availability_parts(1, on_order=True),
                          ('In stock soon', 'incoming'))
         self.assertEqual(get_catalog_availability_parts(0, on_order=True),
@@ -5395,19 +5393,19 @@ class CatalogExportTests(TestCase):
 
     def test_low_stock_wins_over_incoming(self):
         # What matters to someone buying today is what is on the shelf today.
-        from stock.views import get_catalog_availability_parts
+        from stock.services.product_display import get_catalog_availability_parts
         self.assertEqual(get_catalog_availability_parts(2, on_order=True)[0], 'Low stock')
 
     # -- what counts as on order ------------------------------------------
     def test_a_pending_inbound_marks_a_product_as_coming(self):
-        from stock.views import product_ids_on_order
+        from stock.services.availability import product_ids_on_order
         product = self._product("Oud", "9940000000001")
         self.assertEqual(product_ids_on_order(), set())
         self._on_order(product)
         self.assertEqual(product_ids_on_order(), {product.id})
 
     def test_a_received_order_no_longer_counts_as_coming(self):
-        from stock.views import product_ids_on_order
+        from stock.services.availability import product_ids_on_order
         product = self._product("Oud", "9940000000002")
         order = self._on_order(product)
         order.mark_received()
@@ -5435,7 +5433,7 @@ class CatalogExportTests(TestCase):
     def test_the_availability_cell_is_coloured_per_state(self):
         from openpyxl import load_workbook
         from io import BytesIO
-        from stock.views import AVAILABILITY_STYLES
+        from stock.services.product_display import AVAILABILITY_STYLES
         available = self._product("Plenty", "9940000000004", stock=5)
         low = self._product("Nearly out", "9940000000005", stock=2)
         coming = self._product("Coming", "9940000000006", stock=1)
@@ -5444,7 +5442,7 @@ class CatalogExportTests(TestCase):
 
         response = self._export()
         sheet = load_workbook(BytesIO(b''.join(response.streaming_content))).active
-        from stock.views import PT_AVAILABILITY
+        from stock.services.product_display import PT_AVAILABILITY
         found = {}
         wanted = set(PT_AVAILABILITY.values())
         for row in sheet.iter_rows():
@@ -5518,7 +5516,7 @@ class SupplierOrderSortingTests(TestCase):
     """Supplier history is read newest-arrival first."""
 
     def setUp(self):
-        from stock.models import InboundOrder, Purchase, Supplier, Category
+        from stock.models import Supplier, Category
         self.supplier = Supplier.objects.create(name="PERFUME EUROPE")
         self.category = Category.objects.create(name="Perfumes")
         self.product = Product.objects.create(
@@ -5592,7 +5590,6 @@ class SupplierOrderSortingTests(TestCase):
         self.assertEqual(titles[-1], "OLD-NO-INVOICE-DATE", titles)
 
     def test_rows_are_in_strict_date_order(self):
-        from stock.models import InboundOrder, Purchase
         # A spread of the awkward shapes, all mixed together.
         self._order(invoice_date=None, received_on=timezone.now() - timedelta(days=2),
                     invoice_no="TWO-DAYS-AGO")
@@ -7143,7 +7140,6 @@ class BackfillPerfumeSpecTests(TestCase):
 
 class SyncShopifyStorefrontTests(TestCase):
     def test_refresh_excludes_soldout_from_novidades_and_preserves_merchant_drafts(self):
-        from io import StringIO
         from unittest import mock
         cat = Category.objects.create(name="Perfumes")
         Product.objects.create(name="Out", barcode="OUT", brand="L",
@@ -7928,24 +7924,24 @@ class CustomerAvatarTests(TestCase):
     to tell them apart at a glance."""
 
     def test_two_words_give_the_first_and_last_initial(self):
-        from stock.views import customer_initials
+        from stock.view_helpers import customer_initials
         self.assertEqual(customer_initials("Kapaika Perfumes"), "KP")
         self.assertEqual(customer_initials("Ana Maria Silva"), "AS")
 
     def test_one_word_gives_two_letters(self):
         """A single letter in a circle is hard to tell from the next one."""
-        from stock.views import customer_initials
+        from stock.view_helpers import customer_initials
         self.assertEqual(customer_initials("Ravi"), "RA")
 
     def test_a_nameless_row_still_gets_something(self):
-        from stock.views import customer_initials
+        from stock.view_helpers import customer_initials
         self.assertEqual(customer_initials(""), "?")
         self.assertEqual(customer_initials(None), "?")
 
     def test_the_tint_never_moves_for_the_same_name(self):
         """A customer changing colour between pages would be worse than having
         no colour at all."""
-        from stock.views import AVATAR_TINTS, customer_avatar_tint
+        from stock.view_helpers import AVATAR_TINTS, customer_avatar_tint
         first = customer_avatar_tint("Kapaika Perfumes")
         self.assertEqual(first, customer_avatar_tint("Kapaika Perfumes"))
         self.assertTrue(0 <= first < AVATAR_TINTS)
@@ -9104,7 +9100,7 @@ class SellFromPedidoTests(TestCase):
         from unittest import mock as _mock
         stale = self.Draft.objects.get(id=self.draft.id)
         self.Draft.objects.filter(id=self.draft.id).update(status='sold')
-        with _mock.patch('stock.views._sell_draft', return_value=stale):
+        with _mock.patch('stock.sell_views._sell_draft', return_value=stale):
             response = self._sell()
         self.assertContains(response, "already sold")
         self.assertFalse(SaleOrder.objects.exists())
@@ -9160,7 +9156,7 @@ class OrderChargesInFiguresTests(TestCase):
         self.assertEqual(response['Content-Type'], 'application/pdf')
 
     def test_correction_reloads_lines_without_the_charge_money(self):
-        from .views import _build_correction_cart, _correction_charges
+        from .correction_views import _build_correction_cart, _correction_charges
         cart = _build_correction_cart(self.order)
         self.assertEqual(cart[0]['payment'], 'cash')
         self.assertFalse(cart[0].get('isSplit'))
@@ -9617,7 +9613,7 @@ class RestockAndTransitTests(TestCase):
         p = self._low("Photo", "9910000000005")
         with _mock.patch("stock.services.cloudinary_urls.product_image_cdn_url",
                          return_value="https://res.cloudinary.com/x/image/upload/t/9910000000005.jpg"), \
-             _mock.patch("stock.views.get_product_image_url", return_value="/media/p/photo.jpg"):
+             _mock.patch("stock.services.product_display.get_product_image_url", return_value="/media/p/photo.jpg"):
             from .services.low_stock import low_stock_data
             cache.clear()
             item = next(it for it in low_stock_data()['items'] if it['id'] == p.id)

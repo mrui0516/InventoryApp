@@ -57,7 +57,7 @@ def list_view(request):
 @login_required
 @never_cache
 def count_view(request, pk):
-    from .views import build_product_label, get_product_image_url
+    from .services.product_display import build_product_label, get_product_image_url
     count = get_object_or_404(_counts(request), pk=pk)
     if count.status != StockCount.OPEN:
         return redirect('stocktake_review', pk=pk) if has_manager_access(request.user) else redirect('stocktakes')
@@ -98,7 +98,7 @@ def line_api(request, pk):
 @manager_required
 @never_cache
 def review_view(request, pk):
-    from .views import build_product_label, get_product_image_url
+    from .services.product_display import build_product_label, get_product_image_url
     count = get_object_or_404(_counts(request), pk=pk)
     if request.method == 'POST':
         if 'cancel' in request.POST:

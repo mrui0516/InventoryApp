@@ -1,6 +1,6 @@
 """The Orders page for managers: Sales | Purchases | Analysis over one date range.
 
-Employees keep their own single-day page (views._employee_sales_day_view).
+Employees keep their own single-day page (dashboard_views._employee_sales_day_view).
 
 Top to bottom the page has five layers and nothing else: the title and store,
 the view switch, one query bar, one summary line, the records. A few decisions
@@ -49,7 +49,7 @@ from .services.dashboard import (build_yearly_sales_overview,
                                  order_tender_amounts, resolve_year)
 from .services.profit import sale_profit_map_for_sale_ids
 from .stores import resolve_active_store, scope_sales_by_store
-from .views import build_product_label, get_product_image_url
+from .services.product_display import build_product_label, get_product_image_url
 
 PAGE_SIZE = 40
 VIEWS = ('sales', 'purchases', 'analysis')

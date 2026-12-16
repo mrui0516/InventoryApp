@@ -7,7 +7,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from stock.models import InboundLog, InboundOrder, Purchase, SaleOrder, StockAdjustmentLog
-from stock.services import store_stock
 from stock.test_inbound_paid_state import PaidStateMixin, choose
 
 

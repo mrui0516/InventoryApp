@@ -82,7 +82,7 @@ def low_stock_data(category_ids=()):
         return data
 
     from ..models import Product, Purchase, Sale
-    from ..views import get_product_image_url
+    from .product_display import get_product_image_url
     from .cloudinary_urls import product_image_cdn_url
 
     stock_subq = (Purchase.objects.filter(product=OuterRef('pk')).values('product')
@@ -138,3 +138,13 @@ def low_stock_data(category_ids=()):
     }
     cache.set(key, data, CACHE_SECONDS)
     return data
+
+
+def _bought_again(product):
+    """Receiving a product means it is being restocked again: a bell that was
+    switched off comes back on, and the product returns to low stock when it
+    runs low."""
+    if not product.restock:
+        from ..models import Product
+        Product.objects.filter(pk=product.pk).update(restock=True)
+        product.restock = True

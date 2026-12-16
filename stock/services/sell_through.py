@@ -54,7 +54,7 @@ def sell_through(period_end, category_ids=(), days=90, limit=8, store=None):
                                 .order_by('at').values_list('product_id', 'at', 'quantity')):
         sales[product_id].append((at, qty))
 
-    from ..views import get_product_image_url
+    from .product_display import get_product_image_url
     rows, below = [], alert_below()
     for product_id, batch in latest.items():
         after = [(at, qty) for at, qty in sales[product_id] if at >= batch.date]

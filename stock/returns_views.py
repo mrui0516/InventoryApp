@@ -35,7 +35,8 @@ def _picks(post, lines):
 @login_required
 @never_cache
 def return_view(request, order_id):
-    from .views import _order_for_user, build_product_label, get_product_image_url
+    from .view_helpers import _order_for_user
+    from .services.product_display import build_product_label, get_product_image_url
     order = _order_for_user(request, order_id)
     detail = reverse('sale_order_detail', args=[order.pk])
     if order.is_return:

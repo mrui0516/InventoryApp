@@ -11,9 +11,11 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import (BusinessSettings, Category, Expense, ExpenseCategory, ExpenseTemplate, FinanceLog,
-                     InboundOrder, InboundPendingItem, OwnerFunding, Product, Purchase, Sale, SaleOrder,
-                     SaleOrderCharge, SaleOrderPayment, Store, StoreSettlement, Supplier, SupplierPayment)
+from .models import (
+    BusinessSettings, Category, Expense, ExpenseCategory, ExpenseTemplate, FinanceLog, InboundOrder,
+    InboundPendingItem, OwnerFunding, Product, Purchase, Sale, SaleOrder, SaleOrderCharge, SaleOrderPayment,
+    Store, Supplier, SupplierPayment,
+)
 from .services import finance, store_stock
 
 

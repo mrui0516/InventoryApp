@@ -1,6 +1,5 @@
 """The Pedido screen: pick products, add transport and fees, hand over a PDF.
 
-Kept out of views.py, which is already thousands of lines.
 
 Pedido is the Revenda side of the shop, as Sell is the retail side: the
 customer search lists resellers only and prices start at wholesale - or at
@@ -79,7 +78,7 @@ def _product_title(product):
 def _availability_label(product, on_order_ids):
     """Reuse the catalogue's own wording so a quote and the product list never
     describe the same stock differently."""
-    from .views import (PT_AVAILABILITY, get_catalog_availability_parts)
+    from .services.product_display import PT_AVAILABILITY, get_catalog_availability_parts
     _label, state = get_catalog_availability_parts(
         int(product.total_stock() or 0), on_order=product.id in on_order_ids)
     return PT_AVAILABILITY.get(state, '')
@@ -170,7 +169,7 @@ def _read_lines(request):
 
 
 def _on_order_ids():
-    from .views import product_ids_on_order
+    from .services.availability import product_ids_on_order
     return product_ids_on_order()
 
 

@@ -81,7 +81,7 @@ class AfterTheCommitTests(SaleFixture, TransactionTestCase):
         def fail_after_commit(*args, **kwargs):
             transaction.on_commit(lambda: (_ for _ in ()).throw(RuntimeError("late step")))
             return None
-        with mock.patch("stock.views.card_fees.record", side_effect=fail_after_commit):
+        with mock.patch("stock.sell_views.card_fees.record", side_effect=fail_after_commit):
             response = self.sell(token="0123456789abcdef0123456789abcd78")
         self.assertRedirects(response, reverse("outbound"), fetch_redirect_response=False)
         self.assertEqual(SaleOrder.objects.count(), 1)
@@ -94,7 +94,7 @@ class InsideTheTransactionTests(SaleFixture, TestCase):
         self.make_fixture("lock_admin2")
 
     def test_sell_says_plainly_that_nothing_was_recorded(self):
-        with mock.patch("stock.views.consume_for_sale", side_effect=LOCKED):
+        with mock.patch("stock.sell_views.consume_for_sale", side_effect=LOCKED):
             response = self.sell()
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "The database was busy, so this sale was NOT recorded")
@@ -102,7 +102,7 @@ class InsideTheTransactionTests(SaleFixture, TestCase):
         self.assertEqual(Purchase.objects.get(product=self.product).remaining, 10)
 
     def test_the_order_page_says_it_was_not_saved(self):
-        with mock.patch("stock.views.save_sale_order_correction", side_effect=LOCKED):
+        with mock.patch("stock.correction_views.save_sale_order_correction", side_effect=LOCKED):
             response = self.make_order()
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "The database was busy, so the order was NOT saved")

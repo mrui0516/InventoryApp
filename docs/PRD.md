@@ -159,7 +159,7 @@
 
 ### 模块 2.3 — 进货管理（Inbound）
 
-入口：`/inbound/`，核心实现 `views.py::inbound_view`
+入口：`/inbound/`，核心实现 `inbound_views.py::inbound_view`
 
 - **F2.3.1** 提供购物车式录入界面：扫码/搜索添加产品，逐行填写数量、进价（cost_price）。**供应商使用模糊搜索**（`suppliers_autocomplete` API + 文本框联想）替代下拉框；**Invoice Date 默认为当天**，可改选。
 - **F2.3.2 两种入库路径**：
@@ -203,7 +203,7 @@
 
 ### 模块 2.4 — 销售/收银（Outbound / POS）
 
-入口：`/outbound/`，核心实现 `views.py::outbound_view`
+入口：`/outbound/`，核心实现 `sell_views.py::outbound_view`
 
 - **F2.4.1** 购物车式收银：扫码/搜索定位商品后**弹出行项目弹窗**设置数量、价格与折扣，再加入购物车。
 - **F2.4.1.1 行项目弹窗**：选中商品后弹窗内可设置——数量；价格来源在**零售价/批发价**间切换（零售为默认；无批发价时该项禁用），并支持手动微调；**每行固定额折扣（€ off，按单位）**；**每行支付方式**——默认 3 个圆球 Cash/Card/MBWay 单选（记忆上次选择作为新行默认），或勾选 **Split this line** 在该行内按金额拆分多方式（各方式金额之和须等于该行折后小计，弹窗显示 Remaining/Balanced 校验）。弹窗实时显示折后单价与本行小计。
@@ -239,7 +239,7 @@
 ### 模块 2.5 — 产品管理
 
 #### 2.5.1 产品列表
-入口：`/products/`，核心实现 `views.py::product_list_view` + `get_filtered_product_list_state`
+入口：`/products/`，核心实现 `product_views.py::product_list_view` + `get_filtered_product_list_state`
 
 - **F2.5.1.1** 支持按关键字（名称/型号/品牌/规格/颜色/条码）、品牌、分类等条件筛选。
 - **F2.5.1.2** 支持多字段排序（如库存量、价格、品牌等）。
@@ -461,7 +461,7 @@
 
 ### 模块 2.9 — 历史订单修正与审计中心
 
-入口：`/sale-orders/manage/`（仅 Admin）、`/sale-orders/manage/new/`、`/sale-orders/manage/<id>/edit/`，核心实现 `services/order_corrections.py` + `views.py` 的修正相关视图
+入口：`/sale-orders/manage/`（仅 Admin）、`/sale-orders/manage/new/`、`/sale-orders/manage/<id>/edit/`，核心实现 `services/order_corrections.py` + `correction_views.py`
 
 - **F2.9.1** **修正中心列表**（`sale_order_correction_center_view`，仅超级管理员）：支持搜索历史订单、分页浏览，并展示最近的修改日志（`recent_logs`）。历史订单列表**按日期分组展示**（`order_date_groups`：对当前页订单按 `created_at` 本地日期分组，最新在前，每组头显示日期 + 当日订单数/金额小计；行内仅显示时间 `H:i`）。列表按**活动店铺过滤**，选择 **All stores** 时新增 **Store 列**（每单所属店铺）。
   - **F2.9.1b 版式(2026-10-24,照 Orders 版式)**:页头只留标题、Admin only 标签、当前店铺、"Add missing order";一条查询栏(搜索 + 起止日期 + Apply/Clear)。电脑端每单一行紧凑行(时间 · 单号 · 客户[备注小字] · All stores 时的店铺 · 件数 · 金额),右侧窄列 Print;**手机端每单两行**(单号 · 时间 · 金额 / 客户 · 件数 · 店铺),**整行直接进入修正表单**(老板选择:不经过详情层),Print 在表单页顶部。日期分组标题给出**全天**合计——以前只合计当前页,一天跨两页时两页显示不同的部分数。修正记录在宽屏是右侧栏,手机上收成可展开的 "Recent corrections"。去掉卡片里的 Bootstrap `.row`——它的负外边距让整页在手机上横向溢出。
@@ -567,7 +567,7 @@
 
 ### 模块 2.14 — 考勤管理（Attendance）
 
-入口：`/attendance/`，核心实现 `views.py::attendance_view`
+入口：`/attendance/`，核心实现 `team_views.py::attendance_view`
 
 - **F2.14.1** **个人打卡**：当前登录用户可"打卡上班"（创建 `AttendanceRecord`，`clock_in_at=now`）与"打卡下班"（更新当前未结束记录的 `clock_out_at=now`）；同一时刻每个用户最多有一条"未结束"（`clock_out_at=null`）记录。
 - **F2.14.2** **个人记录视图**：按月展示当前用户的考勤记录列表，每条记录展示上班/下班时间、工作时长（`worked_duration`，下班前以"当前时间"实时计算）、备注。
@@ -578,7 +578,7 @@
 
 ### 模块 2.15 — 产品目录（对客展示，Catalog）
 
-入口：`/catalog/`、`/catalog/export-excel/`，核心实现 `views.py::catalog_view` + `export_catalog_excel`
+入口：`/catalog/`、`/catalog/export-excel/`，核心实现 `wholesale_views.py` + `export_views.py::export_catalog_excel`
 
 - **F2.15.1** 按品牌 → 型号（系列）分组展示在售产品，每个产品展示图片、名称、规格/颜色变体、零售价。
 - **F2.15.2** **库存可用性徽章**：

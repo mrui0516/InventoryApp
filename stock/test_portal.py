@@ -3,12 +3,11 @@ from datetime import timedelta
 from decimal import Decimal as D
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
-from stock.models import AccountLink, CartLine, Customer, CustomerAccount, OrderRequest, Sale, SaleOrder
+from stock.models import AccountLink, Customer, CustomerAccount, OrderRequest, Sale, SaleOrder
 from stock.services import portal
 from stock.test_wholesale_orders import PagesMixin
 

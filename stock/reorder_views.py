@@ -31,7 +31,7 @@ def reorder_view(request):
         return redirect(f"{reverse('inbound')}?reorder=1")
     from .services.cloudinary_urls import product_image_cdn_url
     from .services.low_stock import THUMB
-    from .views import get_product_image_url
+    from .services.product_display import get_product_image_url
     data = reorder.suggestions()
     for group in [*data['moves'], *data['buys']]:
         for line in group['lines']:
@@ -47,7 +47,7 @@ def inbound_prefill(request):
     kept = request.session.get(SESSION_KEY)
     if not kept or request.GET.get('reorder') != '1':
         return None
-    from .views import _last_net, get_product_image_url
+    from .services.product_display import _last_net, get_product_image_url
     ids = [pid for pid, _qty in kept['items']]
     products = Product.objects.filter(id__in=ids).prefetch_related('images').in_bulk()
     last = {}

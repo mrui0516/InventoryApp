@@ -3,7 +3,7 @@
 Written for the customer portal (docs/superpowers/specs, wholesale portal
 architecture, sections 6-7) and used by the internal sample until that exists.
 A row is a whitelist: no unit counts, no cost, nothing a page could leak by
-accident. Nothing here may import stock.views.
+accident. Nothing here may import a view module.
 """
 from collections import Counter
 from decimal import Decimal

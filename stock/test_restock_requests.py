@@ -1,13 +1,11 @@
 """Asking for a sold-out product to come back, and seeing which ones are worth it."""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from stock.models import Customer, Product, Purchase, RestockRequest, Sale, SaleOrder
+from stock.models import Customer, Product, RestockRequest
 from stock.services.restock_requests import demand_rows, request_restock
 from stock.test_wholesale_catalog import CatalogMixin
 

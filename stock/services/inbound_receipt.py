@@ -57,7 +57,7 @@ def receive(order, counts, label=str):
     ``{units, products, left, delivery}``; raises ``ValueError`` and changes
     nothing when a count cannot be right."""
     from .store_stock import receive_batches
-    from ..views import _bought_again
+    from .low_stock import _bought_again
 
     counts = {pk: {s: n for s, n in split.items() if n > 0} for pk, split in counts.items()}
     counts = {pk: split for pk, split in counts.items() if split}

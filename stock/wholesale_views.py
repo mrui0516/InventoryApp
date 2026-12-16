@@ -179,7 +179,7 @@ def choose_customer(request):
         request.session[SESSION_KEY] = pk
     else:
         request.session.pop(SESSION_KEY, None)
-    from .views import _back_to
+    from .view_helpers import _back_to
     return _back_to(request, 'catalog')
 
 
@@ -219,7 +219,7 @@ def cart_add(request):
             return JsonResponse({'units': quote['units'], 'in_cart': line['quantity'] if line else 0,
                                  'subtotal': f"{quote['subtotal']:.2f}", 'message': quote['progress']['message'],
                                  'percent': quote['progress']['percent'], 'url': reverse('wholesale_cart')})
-    from .views import _back_to
+    from .view_helpers import _back_to
     return _back_to(request, 'catalog')
 
 

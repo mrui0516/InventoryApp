@@ -11,7 +11,7 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2092 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 自动化测试 | ✅ 2094 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
 | 数据库迁移 | ✅ 最新 `0103_reorder_rules`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2092 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2094 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -47,7 +47,8 @@
 |---|---|---|
 | 密钥曾在对话中以明文出现 | `SECRET_KEY`、`SHOPIFY_ADMIN_TOKEN`、`CLOUDINARY_API_KEY/SECRET` 需在各自后台重新生成、只写进 PA 上的 `.env`，然后 Reload | 高，直到轮换 |
 | Chart.js 从 CDN 加载且未锁版本 | `cdn.jsdelivr.net/npm/chart.js` 会自动跟到新大版本，可能哪天图表突然坏掉 | 中 |
-| `views.py` 约 6,200 行 | 按 ARCHITECTURE 第 8 节路线图逐步拆分 | 低 |
+| 香水字段、公司名写在核心代码里 | 自用没有问题；要卖给别的客户时按 MODULES.md 第 5 节处理 | 低 |
+| `tests.py` 约 1 万行、`outbound.html` 2,175 行 | 下次改到时再拆；codex 也在改 `tests.py` | 低 |
 | 利润按 FIFO 全量重放 | 当前规模（约 2,000 张订单）没有性能问题，规模大了再看 | 低 |
 | SQLite 单文件 | 两家店的并发量足够；有每日快照。2026-11-22 起写入排队（IMMEDIATE + 20 秒），撞锁不再误报；Shopify 目录线程重复重试同一任务会放大写入（SKU 6294015190656 在 Shopify 有重复商品，需在 Shopify 后台处理） | 低 |
 
@@ -70,6 +71,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-16: **代码整理**：`views.py`（7026 行）按业务拆成 15 个页面模块和 2 个共用模块，函数体未改；删掉没用的导入、两个一次性命令（import_notino_perfume_images、move_sales_to_store）和 10 个没引用的 Bootstrap 文件。新增 [MODULES.md](MODULES.md)：作为 ERP 销售的模块化分析。
 - 2026-12-16: **修复：Inbound 新建入库单无法确认**。54abaaa（分批收货）误删了页面脚本里的 IVA 税率，加商品后报错，确认按钮一直不可用。已补回并加了检查。
 - 2026-12-16: **补货建议**（迁移 0103，两个设置）：菜单 Reorder，按销售速度和到货天数算，先调货再按供应商买，带到 Inbound 下单。PRD F2.9.12。
 - 2026-12-16: **每日现金清点**（迁移 0102，一张新表）：菜单 Cash count，点到的钱对上销售、退款、IOU 和柜里付出，差额和取走的钱每天留记录。PRD F2.9.11。

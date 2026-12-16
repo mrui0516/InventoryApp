@@ -1,5 +1,4 @@
 """Dashboard: with one shop picked, every figure is that shop's own."""
-from datetime import date, timedelta
 from decimal import Decimal as D
 
 from django.utils import timezone

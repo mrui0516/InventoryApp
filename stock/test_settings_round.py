@@ -1,5 +1,4 @@
 """The shop handling wholesale orders, opening an order in Pedido, and test accounts."""
-from decimal import Decimal
 from io import StringIO
 from unittest import mock
 

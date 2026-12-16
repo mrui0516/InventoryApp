@@ -62,7 +62,7 @@ def customer_panel(request, customer_id):
 def product_panel(request, pk):
     from .services.low_stock import in_transit_quantities
     from .services.store_stock import shop_split
-    from .views import get_product_image_url
+    from .services.product_display import get_product_image_url
     product = get_object_or_404(Product.objects.select_related('category').prefetch_related('images'), pk=pk)
     show_sensitive = has_manager_access(request.user)
     show_sales_sensitive = has_sales_sensitive_access(request.user)

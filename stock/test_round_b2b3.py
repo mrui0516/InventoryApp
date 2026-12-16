@@ -5,7 +5,7 @@ from decimal import Decimal as D
 from django.urls import reverse
 from django.utils import timezone
 
-from stock.models import Concentration, PedidoDraft, Product, Purchase, RestockRequest
+from stock.models import Concentration, PedidoDraft, Purchase, RestockRequest
 from stock.test_portal import PortalMixin
 
 

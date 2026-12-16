@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from stock.models import Brand, Category, Concentration, Product
-from stock.views import discount_applies
+from stock.services.wholesale_discount import discount_applies
 
 
 class ProductTypesTests(TestCase):

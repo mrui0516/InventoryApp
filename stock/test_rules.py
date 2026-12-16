@@ -62,7 +62,6 @@ class ThePageTests(RulesMixin):
 
 class TheyAreFollowedTests(RulesMixin):
     def quote(self, quantity):
-        from stock.services.wholesale_cart import set_quantity
         from stock.models import CartLine
         CartLine.objects.update_or_create(user=self.boss, product=self.item, defaults={"quantity": quantity})
         return cart_quote(self.boss, None, MAINLAND)
@@ -137,7 +136,7 @@ class TheyAreFollowedTests(RulesMixin):
         self.item.refresh_from_db()
         self.assertTrue(pricing.sync_perfume_price(self.item))
         self.assertEqual((self.item.wholesale_price, self.item.default_price), (Decimal("26"), Decimal("41")))
-        from stock.views import pvp_price
+        from stock.services.product_display import pvp_price
         self.assertEqual(pvp_price(Decimal("41")), Decimal("44.00"))
 
     def test_the_low_stock_alert(self):

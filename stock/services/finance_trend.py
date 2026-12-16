@@ -1,7 +1,6 @@
 """What the Finance overview draws: the last months side by side, the money
 in stock, and the supplier bills to pay next. Figures only; the rules they
 follow are in services/finance."""
-from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 

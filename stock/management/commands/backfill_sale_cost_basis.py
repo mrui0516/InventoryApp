@@ -16,9 +16,8 @@ default.
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
-from django.db.models import Sum
 
-from stock.models import Product, Purchase, Sale
+from stock.models import Purchase, Sale
 
 
 class Command(BaseCommand):

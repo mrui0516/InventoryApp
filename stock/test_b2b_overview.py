@@ -5,11 +5,12 @@ from decimal import Decimal as D
 from django.urls import reverse
 from django.utils import timezone
 
-from stock.models import (AccountLink, BusinessSettings, CartLine, Customer, CustomerAccount, OrderRequest,
-                          PortalVisit, Sale, SaleOrder)
+from stock.models import (
+    AccountLink, BusinessSettings, Customer, CustomerAccount, OrderRequest, PortalVisit, Sale, SaleOrder,
+)
 from stock.models.core import forget_current
 from stock.services import b2b_overview
-from stock.test_portal import PASSWORD, PortalMixin
+from stock.test_portal import PortalMixin
 
 
 class NameTests(PortalMixin):

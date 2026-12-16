@@ -55,7 +55,13 @@ InventoryApp/
     │   ├── transfers.py              # StockTransfer / StockTransferLine / StoreSettlement（两店之间的货与钱）
     │   ├── expenses.py               # ExpenseCategory / Expense / ExpenseTemplate / SupplierPayment / OwnerFunding / FinanceLog
     │   └── system.py                 # ErrorLog（错误日志）
-    ├── views.py                      # 大部分页面视图（单文件，正按路线图逐步拆分）
+    ├── inbound_views.py / transfer_views.py / stock_adjust_views.py / supplier_views.py   # 进货、调货、改库存、供应商
+    ├── sell_views.py / order_detail_views.py / correction_views.py   # 收银、单张订单、订单修正
+    ├── product_views.py / export_views.py                            # 产品；Excel 与 Shopify CSV 导出
+    ├── customer_views.py / iou_views.py / team_views.py              # 客户、IOU、员工与考勤
+    ├── dashboard_views.py / audit_views.py / settings_views.py       # Today 与 Dashboard、审计、设置与店铺
+    ├── views.py                      # 只剩首页、Tools、数据库备份、Shopify 按钮
+    ├── view_helpers.py               # 几个页面模块共用的小函数，不引用任何页面模块
     ├── orders_views.py               # 经理 Orders 页：Sales | Purchases | Analysis
     ├── pedido_views.py               # 报价单：表单 → PDF + 本店草稿 PedidoDraft
     ├── forms.py / admin.py / urls.py
@@ -113,9 +119,9 @@ InventoryApp/
     └── static/                       # Bootstrap 5、html5-qrcode、app.css（设计令牌，见 UI_COMPONENTS.md）
 ```
 
-**架构特点**：这是一个**单 App（`stock`）的 Django 单体应用**，没有按业务域拆分成多个 Django app；分层主要靠 `views.py`（控制器+大部分业务逻辑）+ `services/`（部分抽出的纯逻辑函数）+ `models/`（数据与少量模型方法）+ `forms.py`（输入校验）实现。
+**架构特点**：这是一个**单 App（`stock`）的 Django 单体应用**，没有按业务域拆分成多个 Django app；分层主要靠 `*_views.py`（每个业务一个文件）+ `services/`（部分抽出的纯逻辑函数）+ `models/`（数据与少量模型方法）+ `forms.py`（输入校验）实现。
 
-**模块化进展（Modular Monolith）**：保留单一 `stock` app 与单一迁移历史，内部按业务域拆分代码包。models 拆包已完成（跨域外键用字符串引用 `ForeignKey('Product')`）；Orders、Pedido、货架三块视图已拆到独立文件。其余阶段见第 8 节路线图。
+**模块化进展（Modular Monolith）**：保留单一 `stock` app 与单一迁移历史，内部按业务域拆分代码包。models 拆包已完成（跨域外键用字符串引用 `ForeignKey('Product')`）；视图已按业务拆完（2026-12-16，原 `views.py` 7026 行，函数体未改）；`services/`、`models/` 不得引用页面模块，由 `test_structure.py` 检查。作为产品销售的模块化分析见 [MODULES.md](MODULES.md)。
 
 ---
 
@@ -128,7 +134,7 @@ InventoryApp/
       '/...'         → include('stock.urls')
   → stock/urls.py  (按功能分组：登录/首页/进出库/产品/客户/供应商/团队/考勤/
                      订单修正/打印/IOU/Settings/Audit/JSON API)
-  → stock/views.py 中对应视图函数
+  → stock/*_views.py 中对应视图函数
       - 权限装饰器：@login_required / @manager_required / @admin_required
       - 读取/写入 stock/models.py
       - 复杂计算委托给 stock/services/*
@@ -202,7 +208,7 @@ PrintProfile       —— 单例配置表（固定 pk=1）
 - **触发点**（凡是"当前 FIFO 成本"可能变化之处）：
   - `stock/signals.py::reprice_perfume_on_purchase`——`Purchase` 的 `post_save` 信号（新增/编辑批次，即进货入库触发）；异常被捕获记录日志，不让定价失败影响入库主流程。
   - `services/stock_ops.py::consume_stock_fifo` / `restore_stock_fifo` 末尾各调用一次——出货/归还消耗的是最早批次，走的是批量 `.update()`（不产生 `post_save` 信号），因此需要显式调用。
-  - `views.py` 中的 `api_adjust_purchase_stock`、`api_adjust_total_stock` 两个库存调整 API（调整某批次或总库存后可能换到另一批次作为"当前"批次）。
+  - `stock_adjust_views.py` 中的 `api_adjust_purchase_stock`、`api_adjust_total_stock` 两个库存调整 API（调整某批次或总库存后可能换到另一批次作为"当前"批次）。
   - 因为 `sync_perfume_price` 幂等且仅在价格真正变化时写入，**并非每次入库都会改价**——只有当"当前正在卖的那个批次"的成本变化时（如原批次卖空、切到下一批次，或调整的正是当前批次）才会重算出新值。
 - **`Product.price_locked`**（`BooleanField`，默认 `False`，迁移 `0034_product_price_locked.py`）：新增/编辑产品表单上的 **"Lock price"** 复选框，勾选后该产品的手动定价被锁定，`sync_perfume_price` 对其永远跳过（即使成本继续变化）。
 - **员工只读价格（Task 7）**：`ProductForm.__init__(..., can_edit_prices=True)` 在 `can_edit_prices=False`（非经理）时把 `default_price`/`wholesale_price`/`price_locked` 三个字段设为 Django `disabled=True`——服务端强制：即使篡改 POST 带上这些字段的值，Django 表单在 `disabled=True` 时会忽略提交值、改用 `initial`/实例原值，不会被写入。适用于**全部产品**（不限于 Perfumes）。视图层调用处按 `has_manager_access` 传入 `can_edit_prices`。
@@ -462,7 +468,7 @@ Orders → Purchases（`orders_views.load_purchases`）、供应商页、产品�
 
 **例外：进货必须看到全部目录。** 库存是全公司共享的，Scentory 的账号收货时
 也可能收到别家店卖的货，所以 `inbound.html` 在请求上带 `?scope=stock`，
-由 `views.py::_lookup_scope()` 放行。改动这两个端点时不要丢掉这个参数。
+由 `view_helpers.py::_lookup_scope()` 放行。改动这两个端点时不要丢掉这个参数。
 
 调整门店可售分类不需要改代码：Django admin → Store → Sellable categories。
 
@@ -868,13 +874,13 @@ reporting    — DailySalesSummary, dashboard.py, profit.py, signals.py（→ sa
 | 1 | `models/` 拆包（跨域外键改字符串引用） | 低 | ✅ 已完成 |
 | 2 | `admin/` 拆包（域子模块 + `__init__` 汇总注册） | 低 | ⬜ |
 | 3 | `forms/` 拆包（同 re-export 模式） | 低 | ⬜ |
-| 4 | `hr` 视图/模板/测试抽出（最独立，先行） | 低 | ⬜ |
-| 5 | `finance`（AR）视图/模板/测试抽出 | 低 | ⬜ |
-| 6 | `partners`（客户 + 供应商）抽出 | 中 | ⬜ |
-| 7 | `catalog`（hub，含 Shopify/标签等共享 helper 下沉 `services/catalog.py`） | 中 | ⬜ |
-| 8 | `inventory`（进货/批次/库存调整） | 中 | ⬜ |
-| 9 | `sales`（出货/订单修正/订单详情） | 中 | ⬜ |
-| 10 | `reporting`（dashboard / record_view / signals，牵涉面最广，最后做） | 中 | ⬜ |
+| 4 | `hr` 视图/模板/测试抽出（最独立，先行） | 低 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 5 | `finance`（AR）视图/模板/测试抽出 | 低 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 6 | `partners`（客户 + 供应商）抽出 | 中 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 7 | `catalog`（hub，含 Shopify/标签等共享 helper 下沉 `services/catalog.py`） | 中 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 8 | `inventory`（进货/批次/库存调整） | 中 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 9 | `sales`（出货/订单修正/订单详情） | 中 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
+| 10 | `reporting`（dashboard / record_view / signals，牵涉面最广，最后做） | 中 | ✅ 视图已拆（2026-12-16）；模板、测试未动 |
 | 11 | `tests.py` 按域拆为 `tests/test_<domain>.py`（可随各阶段并行） | 低 | ⬜ |
 
 `urls.py` 最终形态为各域 `urlpatterns` 列表拼接（**不引入 namespace**），因此模板中的 `{% url '...' %}` 标签无需改动。该路线图不阻断未来若需升级为真正的多 app 拆分——届时这些子包边界即为天然的 app 边界。

@@ -227,12 +227,12 @@ class PedidoTests(ShopsMixin, TestCase):
         self.assertEqual(text.count("Tester"), 1)
 
     def test_a_tester_line_reaches_the_till(self):
-        from .views import _pedido_cart
+        from .sell_views import _pedido_cart
         cart = _pedido_cart(self.draft(self.post([(2, False), (1, True)])))
         self.assertEqual([(line["sample"], line["base"]) for line in cart["lines"]], [(False, "20.00"), (True, "20.00")])
 
     def test_an_old_draft_without_the_flag_sells_normally(self):
-        from .views import _pedido_cart
+        from .sell_views import _pedido_cart
         draft = self.draft(self.post([(1, True)]))
         draft.lines = [{key: value for key, value in line.items() if key != "sample"} for line in draft.lines]
         draft.save()
@@ -382,7 +382,7 @@ class PedidoButtonsTests(PedidoTests):
 class PedidoDiscountTests(ShopsMixin, TestCase):
     def test_the_pedido_cart_carries_its_discount_total(self):
         from .models import PedidoDraft
-        from .views import _pedido_cart
+        from .sell_views import _pedido_cart
         draft = PedidoDraft.objects.create(store=self.khan, lines=[
             {"product_id": self.product.pk, "quantity": 2, "unit_price": "26.00"},
             {"product_id": self.product.pk, "quantity": 1, "unit_price": "24.00"}],
