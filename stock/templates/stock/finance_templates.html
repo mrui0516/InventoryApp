@@ -1,4 +1,5 @@
 {% extends 'stock/finance_base.html' %}
+{% load math_extras %}
 {% block finance %}
 <div class="fin-bar">
   <div class="fin-month">
@@ -20,7 +21,7 @@
   {% for t in templates %}
     <button type="button" class="fin-row" data-layer="tpl-{{ t.id }}">
       <span class="main">{{ t.category.name }}{% if t.payee %} &middot; {{ t.payee }}{% endif %}</span>
-      <span class="amt">&euro;{{ t.amount|floatformat:2 }}</span>
+      <span class="amt">{{ t.amount|eur }}</span>
       <span class="sub">{% if not shop %}{{ t.store.name }}{% endif %}</span>
       <span class="fin-tag{% if not t.is_active %} due{% endif %}">{% if t.is_active %}On{% else %}Off{% endif %}</span>
     </button>

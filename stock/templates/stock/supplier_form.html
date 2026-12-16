@@ -3,7 +3,7 @@
 
 {% block content %}
 <style>
-  .shell{max-width:920px;margin:0 auto}
+  .shell{max-width:920px;}
   .cardx{background:#fff;border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:var(--app-shadow)}
   .head{padding:1.35rem}
   .head h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
@@ -24,50 +24,50 @@
     {% csrf_token %}
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.name.id_for_label }}">Supplier name</label>
+        <label class="form-label" for="{{ form.name.id_for_label }}">Supplier name</label>
         {{ form.name }}
         {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.contact_person.id_for_label }}">Contact person</label>
+        <label class="form-label" for="{{ form.contact_person.id_for_label }}">Contact person</label>
         {{ form.contact_person }}
         {% if form.contact_person.errors %}<div class="text-danger small mt-1">{{ form.contact_person.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.phone.id_for_label }}">Phone / WhatsApp</label>
+        <label class="form-label" for="{{ form.phone.id_for_label }}">Phone / WhatsApp</label>
         {{ form.phone }}
         {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.email.id_for_label }}">Email</label>
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
         {{ form.email }}
         {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.website.id_for_label }}">Website</label>
+        <label class="form-label" for="{{ form.website.id_for_label }}">Website</label>
         {{ form.website }}
         {% if form.website.errors %}<div class="text-danger small mt-1">{{ form.website.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.nif.id_for_label }}">Tax ID / NIF</label>
+        <label class="form-label" for="{{ form.nif.id_for_label }}">Tax ID / NIF</label>
         {{ form.nif }}
         {% if form.nif.errors %}<div class="text-danger small mt-1">{{ form.nif.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.country.id_for_label }}">Country</label>
+        <label class="form-label" for="{{ form.country.id_for_label }}">Country</label>
         {{ form.country }}
         {% if form.country.errors %}<div class="text-danger small mt-1">{{ form.country.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-12">
-        <label class="form-check-label fw-bold"><input type="checkbox" class="form-check-input me-2" name="adds_iva"{% if form.adds_iva.value %} checked{% endif %}>Prices without IVA (add 23%)</label>
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-2" name="adds_iva"{% if form.adds_iva.value %} checked{% endif %}>Prices without IVA (add 23%)</label>
       </div>
       <div class="col-md-8">
-        <label class="form-label fw-bold" for="{{ form.address.id_for_label }}">Address</label>
+        <label class="form-label" for="{{ form.address.id_for_label }}">Address</label>
         {{ form.address }}
         {% if form.address.errors %}<div class="text-danger small mt-1">{{ form.address.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-12">
-        <label class="form-label fw-bold" for="{{ form.product_types.id_for_label }}">Supplied categories</label>
+        <label class="form-label" for="{{ form.product_types.id_for_label }}">Supplied categories</label>
         {{ form.product_types }}
         <div class="form-text">Hold Ctrl or Cmd to select multiple categories.</div>
         {% if form.product_types.errors %}<div class="text-danger small mt-1">{{ form.product_types.errors|join:', ' }}</div>{% endif %}

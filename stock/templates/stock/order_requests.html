@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Pedidos{% endblock %}
 {% block content %}
 <style>
@@ -6,9 +7,9 @@
   .oq h1{ margin:0; font-size:1.4rem; font-weight:800; }
   .oq-head{ display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
   a.oq-row{ color:inherit; text-decoration:none; }
-  .src{ display:inline-block; margin-right:.4rem; padding:0 .4rem; font-size:.75rem; font-weight:800; letter-spacing:.02em; border-radius:4px; vertical-align:1px; }
-  .src.b2b{ color:#1e40af; background:#dbeafe; }
-  .src.app{ color:#57534e; background:var(--app-surface-2); }
+  .src{ display:inline-block; margin-right:.4rem; padding:0 .4rem; font-size:.85rem; font-weight:800; border-radius:4px; vertical-align:1px; }
+  .src.b2b{ color:var(--app-accent-ink); background:var(--app-accent-soft); }
+  .src.app{ color:var(--app-primary); background:var(--app-surface-2); }
   .oq-src{ display:inline-flex; width:max-content; max-width:100%; overflow-x:auto; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); }
   .oq-src a{ padding:.3rem .7rem; font-size:.88rem; font-weight:700; color:var(--app-muted); text-decoration:none; white-space:nowrap; }
   .oq-src a.on{ color:var(--app-surface); background:var(--app-text); }
@@ -21,7 +22,7 @@
   .oq-main small{ display:block; font-weight:500; font-size:.85rem; color:var(--app-muted); }
   .oq-total{ text-align:right; font-weight:800; }
   .oq-status{ font-size:.85rem; font-weight:700; }
-  .oq-status.cancelled{ color:#b42318; }
+  .oq-status.cancelled{ color:var(--app-danger); }
   .oq-empty{ margin:0; padding:1rem; color:var(--app-muted); }
   @media (max-width:767.98px){
     /* two lines: who and how much, then when, how many and where it stands */
@@ -56,7 +57,7 @@
         <span class="oq-main"><span class="src app">App</span>{{ draft.customer.name|default:draft.customer_name|default:"No customer" }}<small> {{ draft.store.name }}{% if draft.customer_phone %} &middot; {{ draft.customer_phone }}{% endif %}</small></span>
         <span class="oq-date">{{ draft.updated_at|date:"d/m/y H:i" }}</span>
         <span class="oq-units">{{ draft.line_count }} line{{ draft.line_count|pluralize }}</span>
-        <span class="oq-total">&euro;{{ draft.total|floatformat:2 }}</span>
+        <span class="oq-total">{{ draft.total|eur }}</span>
         <span class="oq-status {% if draft.status == 'sold' %}completed{% endif %}">{% if draft.status == 'sold' %}Sold{% else %}Draft{% endif %}</span>
       </a>
     {% endfor %}
@@ -66,7 +67,7 @@
         <span class="oq-main"><span class="src b2b">B2B</span>{{ order.customer.name|default:order.contact_name }}<small>{{ order.phone }}{% if order.city %} &middot; {{ order.city }}{% endif %}</small></span>
         <span class="oq-date">{{ order.created_at|date:"d/m/y H:i" }}</span>
         <span class="oq-units">{{ order.units }} pcs</span>
-        <span class="oq-total">&euro;{{ order.total|floatformat:2 }}</span>
+        <span class="oq-total">{{ order.total|eur }}</span>
         <span class="oq-status {{ order.status }}">{% if order.status == 'submitted' %}To confirm{% elif order.status == 'confirmed' %}Stock confirmed{% elif order.status == 'completed' %}Sold{% else %}Cancelled{% endif %}</span>
       </button>
       <template id="oq-{{ order.id }}">
@@ -81,13 +82,13 @@
             {% if order.note %}<div><dt>Note</dt><dd>{{ order.note }}</dd></div>{% endif %}
           </dl>
           <section class="sp-sec"><h6>Products</h6>
-            {% for line in order.lines.all %}<div class="sp-row"><span class="sp-row-main">{{ line.quantity }} &times; {{ line.name }} <span class="tag-sample{% if not line.is_sample %} is-off{% endif %}">Sample</span></span><span class="sp-row-fig">&euro;{{ line.line_total|floatformat:2 }}</span></div>{% if line.picks %}<div class="oq-picks">{% for pick in line.picks %}<div>{{ pick.quantity }} &times; {{ pick.name }}{% if pick.barcode %} <small>{{ pick.barcode }}</small>{% endif %}</div>{% endfor %}</div>{% endif %}{% endfor %}
+            {% for line in order.lines.all %}<div class="sp-row"><span class="sp-row-main">{{ line.quantity }} &times; {{ line.name }} <span class="tag-sample{% if not line.is_sample %} is-off{% endif %}">Sample</span></span><span class="sp-row-fig">{{ line.line_total|eur }}</span></div>{% if line.picks %}<div class="oq-picks">{% for pick in line.picks %}<div>{{ pick.quantity }} &times; {{ pick.name }}{% if pick.barcode %} <small>{{ pick.barcode }}</small>{% endif %}</div>{% endfor %}</div>{% endif %}{% endfor %}
           </section>
           <dl class="sp-kv">
-            <div><dt>Goods</dt><dd>&euro;{{ order.subtotal|floatformat:2 }}</dd></div>
-            {% if order.tier_total %}<div><dt>Volume</dt><dd>-&euro;{{ order.tier_total|floatformat:2 }}</dd></div>{% endif %}
-            {% if order.shipping_fee %}<div><dt>Shipping</dt><dd>&euro;{{ order.shipping_fee|floatformat:2 }}</dd></div>{% endif %}
-            <div><dt>Total</dt><dd><b>&euro;{{ order.total|floatformat:2 }}</b></dd></div>
+            <div><dt>Goods</dt><dd>{{ order.subtotal|eur }}</dd></div>
+            {% if order.tier_total %}<div><dt>Volume</dt><dd>-{{ order.tier_total|eur }}</dd></div>{% endif %}
+            {% if order.shipping_fee %}<div><dt>Shipping</dt><dd>{{ order.shipping_fee|eur }}</dd></div>{% endif %}
+            <div><dt>Total</dt><dd><b>{{ order.total|eur }}</b></dd></div>
           </dl>
         </div>
         <div data-part="foot">

@@ -1,78 +1,78 @@
-{% extends 'stock/base.html' %}
+{% extends 'stock/base.html' %}{% load math_extras %}
 {% block title %}{% if is_create %}Add Historical Order{% else %}Correct Order #{{ order.id }}{% endif %}{% endblock %}
 
 {% block content %}
 <style>
-  .corr-page{display:grid;gap:1.2rem}
-  .corr-card{background:#fff;border:1px solid var(--app-border);border-radius:1rem;box-shadow:var(--app-shadow)}
+  .corr-page{display:grid;grid-template-columns:minmax(0,1fr);gap:1.2rem}
+  .corr-card{background:#fff;border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:var(--app-shadow)}
   .corr-pad{padding:1.1rem}
   .corr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
-  .corr-title{margin:0;font-size:2rem;font-weight:900;color:#0c0a09}
-  .eyebrow{display:inline-flex;align-items:center;padding:.28rem .68rem;border-radius:999px;background:#eaf5fd;color:#1b6fae;font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;font-weight:800}
-  .pill{display:inline-flex;align-items:center;padding:.28rem .68rem;border-radius:999px;background:#eaf5fd;border:1px solid #d3e0f2;color:#173761;font-size:.84rem;font-weight:800}
+  .corr-title{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
+  .eyebrow{display:inline-flex;align-items:center;padding:.28rem .68rem;border-radius:999px;background:var(--app-accent-soft);color:var(--app-accent-ink);font-size:.85rem;font-weight:800}
+  .pill{display:inline-flex;align-items:center;padding:.28rem .68rem;border-radius:999px;background:var(--app-accent-soft);border:1px solid var(--app-border);color:var(--app-accent-ink);font-size:.85rem;font-weight:800}
   .mini{color:var(--app-muted)}
   .log-list{display:grid;gap:.8rem}
-  .log-item{padding:.9rem;border:1px solid var(--app-border);border-radius:1rem;background:#f9fbff}
+  .log-item{padding:.9rem;border:1px solid var(--app-border);border-radius:var(--app-radius);background:var(--app-surface-2)}
 
   /* product search */
   .picker{position:relative}
-  .picker-search{min-height:46px;border-radius:.85rem;border:1px solid #cfd8e4}
-  .picker-results{position:absolute;inset:calc(100% + .4rem) 0 auto 0;z-index:30;max-height:300px;overflow:auto;border:1px solid #d6e1ee;border-radius:1rem;background:#fff;box-shadow:0 20px 40px rgba(15,23,42,.12)}
-  .picker-results .list-group-item{border:0;border-bottom:1px solid #eef3f8;cursor:pointer}
+  .picker-search{min-height:46px;border-radius:var(--app-radius);border:1px solid var(--app-border-strong)}
+  .picker-results{position:absolute;inset:calc(100% + .4rem) 0 auto 0;z-index:30;max-height:300px;overflow:auto;border:1px solid var(--app-border);border-radius:var(--app-radius);background:#fff;box-shadow:var(--app-shadow-md)}
+  .picker-results .list-group-item{border:0;border-bottom:1px solid var(--app-surface-2);cursor:pointer}
   .picker-results .list-group-item:last-child{border-bottom:0}
   .picker-item{display:grid;grid-template-columns:48px minmax(0,1fr);gap:.7rem;align-items:center}
-  .picker-thumb,.picker-thumb-empty{width:48px;height:48px;border-radius:.8rem;border:1px solid #d8e3ef;background:#f8fbff;overflow:hidden}
+  .picker-thumb,.picker-thumb-empty{width:48px;height:48px;border-radius:var(--app-radius);border:1px solid var(--app-border);background:var(--app-surface-2);overflow:hidden}
   .picker-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  .picker-thumb-empty{display:grid;place-items:center;color:#78716c;font-size:.66rem;font-weight:800}
-  .picker-title{color:#0c0a09;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .picker-sub{margin-top:.1rem;color:var(--app-muted);font-size:.82rem}
+  .picker-thumb-empty{display:grid;place-items:center;color:var(--app-muted);font-size:.85rem;font-weight:800}
+  .picker-title{color:var(--app-text);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .picker-sub{margin-top:.1rem;color:var(--app-muted);font-size:.85rem}
 
   /* cart table */
   .cart-table{width:100%}
   .cart-table th,.cart-table td{white-space:nowrap;vertical-align:middle}
   .cart-table th:first-child,.cart-table td:first-child{white-space:normal;min-width:200px}
   .cart-product{display:grid;grid-template-columns:48px minmax(0,1fr);gap:.7rem;align-items:center}
-  .cart-thumb,.cart-thumb-empty{width:48px;height:48px;border-radius:.7rem;border:1px solid #d8e3ef;background:#f8fbff;overflow:hidden;padding:0}
+  .cart-thumb,.cart-thumb-empty{width:48px;height:48px;border-radius:var(--app-radius);border:1px solid var(--app-border);background:var(--app-surface-2);overflow:hidden;padding:0}
   .cart-thumb{cursor:zoom-in;display:block}
   .cart-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  .cart-thumb-empty{display:grid;place-items:center;color:#78716c;font-size:.6rem;font-weight:800;text-align:center}
-  .cart-empty{padding:1rem;text-align:center;color:var(--app-muted);border:1px dashed #d6e1ee;border-radius:.8rem;background:#f5f5f4}
-  tr.row-danger{background:#fef2f2}
+  .cart-thumb-empty{display:grid;place-items:center;color:var(--app-muted);font-size:.85rem;font-weight:800;text-align:center}
+  .cart-empty{padding:1rem;text-align:center;color:var(--app-muted);border:1px dashed var(--app-border);border-radius:var(--app-radius);background:var(--app-surface-2)}
+  tr.row-danger{background:var(--app-danger-soft)}
 
   /* payment pills + summary */
-  .pay-pill{display:inline-flex;align-items:center;padding:.22rem .6rem;border-radius:999px;background:#eef3fb;border:1px solid #d7e0eb;color:#1b6fae;font-size:.82rem;font-weight:800}
+  .pay-pill{display:inline-flex;align-items:center;padding:.22rem .6rem;border-radius:999px;background:var(--app-surface-2);border:1px solid var(--app-border);color:var(--app-accent-ink);font-size:.85rem;font-weight:800}
   .pay-stack{display:inline-flex;flex-direction:column;gap:.25rem;align-items:stretch}
   .pay-stack .pay-pill{justify-content:center}
   .pay-summary{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
-  .order-total{font-size:1.25rem;font-weight:900;color:#0c0a09}
+  .order-total{font-size:1.25rem;font-weight:900;color:var(--app-text)}
 
   /* payment balls + split (modal) */
   .split-toggle{font-size:.86rem;font-weight:700;color:var(--app-muted);display:inline-flex;align-items:center;gap:.4rem;cursor:pointer}
   .pay-balls{display:flex;gap:.6rem;flex-wrap:wrap}
-  .pay-ball{flex:1 1 90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:.7rem .5rem;border-radius:1rem;border:1.5px solid #d7e0eb;background:#fff;color:#0c0a09;font-weight:800;cursor:pointer;transition:all .12s ease}
-  .pay-ball:hover{border-color:#9bb8e8;background:#f6f9ff}
-  .pay-ball.active{border-color:#3398e1;background:#eaf5fd;color:#1b6fae;box-shadow:0 4px 12px rgba(59,166,241,.16)}
-  .pay-ball-dot{width:2rem;height:2rem;border-radius:999px;display:grid;place-items:center;background:#eef3fb;color:#1b6fae;font-weight:900}
-  .pay-ball.active .pay-ball-dot{background:#1b6fae;color:#fff}
+  .pay-ball{flex:1 1 90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:.7rem .5rem;border-radius:var(--app-radius);border:1.5px solid var(--app-border);background:#fff;color:var(--app-text);font-weight:800;cursor:pointer;transition:all .12s ease}
+  .pay-ball:hover{border-color:var(--app-accent-line);background:var(--app-surface-2)}
+  .pay-ball.active{border-color:var(--app-accent-bright);background:var(--app-accent-soft);color:var(--app-accent-ink);box-shadow:var(--app-shadow-md)}
+  .pay-ball-dot{width:2rem;height:2rem;border-radius:999px;display:grid;place-items:center;background:var(--app-surface-2);color:var(--app-accent-ink);font-weight:900}
+  .pay-ball.active .pay-ball-dot{background:var(--app-accent-ink);color:#fff}
   .pay-split{display:grid;gap:.6rem}
   .pay-split-row{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:.6rem}
-  .pay-split-label{font-weight:800;color:#0c0a09}
+  .pay-split-label{font-weight:800;color:var(--app-text)}
   .pay-remaining{margin-top:.2rem;font-weight:800;font-size:.9rem}
-  .pay-remaining.ok{color:#0f7b3f}
-  .pay-remaining.bad{color:#b91c1c}
+  .pay-remaining.ok{color:var(--app-good)}
+  .pay-remaining.bad{color:var(--app-danger)}
 
   /* item modal */
   .lm-sample{display:inline-flex;align-items:center;gap:.45rem;min-height:32px;margin-top:.5rem;font-size:.9rem;font-weight:700;cursor:pointer}
   /* every row holds the tag (hidden when not a sample), so rows keep one height */
-  .cart-sample{display:inline-block;padding:0 .45rem;border-radius:999px;background:#e7e5e4;color:#292524;font-size:.85rem;font-weight:700;line-height:1.2;vertical-align:baseline}
+  .cart-sample{display:inline-block;padding:0 .45rem;border-radius:999px;background:var(--app-border);color:var(--app-ink);font-size:.85rem;font-weight:700;line-height:1.2;vertical-align:baseline}
   .cart-sample.is-off{visibility:hidden}
-  .line-modal-product{padding:.7rem .85rem;border-radius:.8rem;background:#f5f5f4;border:1px solid #e8e6e5;margin-bottom:1rem}
+  .line-modal-product{padding:.7rem .85rem;border-radius:var(--app-radius);background:var(--app-surface-2);border:1px solid var(--app-border);margin-bottom:1rem}
   .price-toggle{display:flex;gap:.5rem}
-  .price-opt{flex:1 1 0;padding:.55rem .6rem;border-radius:.7rem;border:1.5px solid #d7e0eb;background:#fff;font-weight:700;font-size:.9rem;color:#0c0a09;cursor:pointer}
-  .price-opt span{display:block;font-weight:900;color:#1b6fae}
-  .price-opt.active{border-color:#3398e1;background:#eaf5fd}
+  .price-opt{flex:1 1 0;padding:.55rem .6rem;border-radius:var(--app-radius);border:1.5px solid var(--app-border);background:#fff;font-weight:700;font-size:.9rem;color:var(--app-text);cursor:pointer}
+  .price-opt span{display:block;font-weight:900;color:var(--app-accent-ink)}
+  .price-opt.active{border-color:var(--app-accent-bright);background:var(--app-accent-soft)}
   .price-opt:disabled{opacity:.45;cursor:not-allowed}
-  .line-modal-preview{display:flex;justify-content:space-between;gap:1rem;padding:.75rem .9rem;border-radius:.8rem;background:#eef7f1;border:1px solid #cde7d6}
+  .line-modal-preview{display:flex;justify-content:space-between;gap:1rem;padding:.75rem .9rem;border-radius:var(--app-radius);background:var(--app-good-soft);border:1px solid var(--app-good-line)}
   .line-modal-preview strong{display:block;font-size:1.05rem;margin-top:.15rem}
 
   /* The save row; on a phone it stays at the bottom of the screen. */
@@ -115,7 +115,7 @@
     .cart-table td.c-qty,.cart-table td.c-unit,.cart-table td.c-disc,.cart-table td.c-pay{display:none}
     .cart-table .js-edit{display:none}
     .cart-table .js-del{min-width:40px;min-height:40px}
-    .cart-meta .disc{color:#b45309;font-weight:700}
+    .cart-meta .disc{color:var(--app-warn);font-weight:700}
     .cart-product{grid-template-columns:40px minmax(0,1fr);gap:.6rem}
     .cart-thumb,.cart-thumb-empty{width:40px;height:40px}
     .cart-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
@@ -140,7 +140,7 @@
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a class="btn btn-outline-secondary" href="{% url 'sale_order_correction_center' %}" data-nav-back>Cancel</a>
-      {% if order %}<a class="btn btn-outline-dark" href="{% url 'sale_order_detail' order.id %}">Print</a>{% endif %}
+      {% if order %}<a class="btn btn-outline-secondary" href="{% url 'sale_order_detail' order.id %}">Print</a>{% endif %}
     </div>
   </div>
 
@@ -161,18 +161,18 @@
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label fw-bold" for="{{ form.customer.id_for_label }}">Customer</label>
+              <label class="form-label" for="{{ form.customer.id_for_label }}">Customer</label>
               {{ form.customer }}
               {% if form.customer.errors %}<div class="text-danger small mt-1">{{ form.customer.errors|join:', ' }}</div>{% endif %}
             </div>
             <div class="col-md-6">
-              <label class="form-label fw-bold" for="{{ form.order_datetime.id_for_label }}">Order datetime</label>
+              <label class="form-label" for="{{ form.order_datetime.id_for_label }}">Order datetime</label>
               {{ form.order_datetime }}
               {% if form.order_datetime.errors %}<div class="text-danger small mt-1">{{ form.order_datetime.errors|join:', ' }}</div>{% endif %}
             </div>
             {% if store_options %}
             <div class="col-md-6">
-              <label class="form-label fw-bold" for="order-store">Store</label>
+              <label class="form-label" for="order-store">Store</label>
               <select name="store" id="order-store" class="form-select">
                 {% for s in store_options %}
                   <option value="{{ s.id }}" {% if s.id == selected_store_id %}selected{% endif %}>{{ s.name }}</option>
@@ -181,18 +181,18 @@
             </div>
             {% endif %}
             <div class="col-12">
-              <label class="form-label fw-bold" for="{{ form.note.id_for_label }}">Internal note</label>
+              <label class="form-label" for="{{ form.note.id_for_label }}">Internal note</label>
               {{ form.note }}
               {% if form.note.errors %}<div class="text-danger small mt-1">{{ form.note.errors|join:', ' }}</div>{% endif %}
             </div>
             <div class="col-12">
-              <label class="form-label fw-bold" for="{{ form.reason.id_for_label }}">Why are you changing this order?</label>
+              <label class="form-label" for="{{ form.reason.id_for_label }}">Why are you changing this order?</label>
               {{ form.reason }}
               {% if form.reason.errors %}<div class="text-danger small mt-1">{{ form.reason.errors|join:', ' }}</div>{% endif %}
             </div>
             {% if is_create %}
             <div class="col-12">
-              <label class="form-label fw-bold">
+              <label class="form-label">
                 <input type="checkbox" name="affects_stock" id="affects-stock" {% if affects_stock_checked %}checked{% endif %}>
                 Affects inventory
               </label>
@@ -232,14 +232,14 @@
           <div class="cf-charges">
             <div class="cf-charges-head">
               <span class="cf-charges-title">Shipping &amp; fees</span>
-              <button type="button" class="btn btn-sm btn-outline-primary" id="add-charge">+ Shipping / fee</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="add-charge">+ Shipping / fee</button>
             </div>
             <div id="charge-rows"></div>
           </div>
 
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
             <div class="pay-summary" id="pay-summary"><span class="mini">No payment yet</span></div>
-            <div class="order-total" id="order-total">EUR 0.00</div>
+            <div class="order-total" id="order-total">€0.00</div>
           </div>
           <div class="text-danger small mt-2 d-none" id="cart-warning"></div>
         </section>
@@ -247,7 +247,7 @@
         {# On a phone this row stays on screen with the total, so saving never #}
         {# needs a scroll to the end of a long order.                            #}
         <div class="cf-actions sticky-actions">
-          <span class="cf-bar-total" id="bar-total" aria-live="polite">EUR 0.00</span>
+          <span class="cf-bar-total" id="bar-total" aria-live="polite">€0.00</span>
           <button type="submit" class="btn btn-primary" id="submitBtn">{% if is_create %}Create historical order{% else %}Save correction{% endif %}</button>
           <a href="{% url 'sale_order_correction_center' %}" class="btn btn-outline-secondary">Cancel</a>
         </div>
@@ -269,12 +269,12 @@
             <div class="log-item">
               <div class="d-flex justify-content-between gap-2">
                 <span class="pill">{{ log.action|title }}</span>
-                <span class="mini">{{ log.created_at|date:"Y-m-d H:i" }}</span>
+                <span class="mini">{{ log.created_at|date:"j M Y H:i" }}</span>
               </div>
               <div class="mt-2 fw-bold">By {% if log.changed_by %}{{ log.changed_by.username }}{% else %}Unknown{% endif %}</div>
               {% if log.reason %}<div class="mt-2">{{ log.reason }}</div>{% endif %}
-              {% if log.before_data.total_amount %}<div class="mini mt-2">Before: EUR {{ log.before_data.total_amount }} · {{ log.before_data.total_qty }} items</div>{% endif %}
-              {% if log.after_data.total_amount %}<div class="mini">After: EUR {{ log.after_data.total_amount }} · {{ log.after_data.total_qty }} items</div>{% endif %}
+              {% if log.before_data.total_amount %}<div class="mini mt-2">Before: {{ log.before_data.total_amount|eur }} · {{ log.before_data.total_qty }} items</div>{% endif %}
+              {% if log.after_data.total_amount %}<div class="mini">After: {{ log.after_data.total_amount|eur }} · {{ log.after_data.total_qty }} items</div>{% endif %}
             </div>
           {% empty %}
             <div class="mini">No corrections logged yet.</div>
@@ -351,13 +351,13 @@
               <span class="pay-split-label">MBWay</span>
               <div class="input-group input-group-sm"><span class="input-group-text">€</span><input type="text" inputmode="decimal" class="form-control line-pay-amount" data-method="mbway" placeholder="0.00"></div>
             </div>
-            <div class="pay-remaining" id="line-modal-pay-remaining">Remaining: EUR 0.00</div>
+            <div class="pay-remaining" id="line-modal-pay-remaining">Remaining: €0.00</div>
           </div>
         </div>
 
         <div class="line-modal-preview">
-          <div><span class="review-label">Final unit</span><strong id="line-modal-final">EUR 0.00</strong></div>
-          <div><span class="review-label">Line total</span><strong id="line-modal-linetotal">EUR 0.00</strong></div>
+          <div><span class="review-label">Final unit</span><strong id="line-modal-final">€0.00</strong></div>
+          <div><span class="review-label">Line total</span><strong id="line-modal-linetotal">€0.00</strong></div>
         </div>
         <div class="text-danger small mt-2 d-none" id="line-modal-error"></div>
       </div>
@@ -418,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastMethod = 'cash';
 
   const parseMoney = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(n) ? n : NaN; };
-  const formatMoney = (v) => `EUR ${(Number(v) || 0).toFixed(2)}`;
+  const formatMoney = (v) => `€${(Number(v) || 0).toFixed(2)}`;
   const paymentLabel = (m) => PAY_LABELS[m] || (m || '');
   const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -598,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const media = p.image_url
       ? `<div class="picker-thumb"><img src="${escapeHtml(p.image_url)}" alt=""></div>`
       : '<div class="picker-thumb-empty">No image</div>';
-    const price = p.retail_price != null ? `Retail EUR ${Number(p.retail_price).toFixed(2)}` : 'No retail price';
+    const price = p.retail_price != null ? `Retail €${Number(p.retail_price).toFixed(2)}` : 'No retail price';
     return `<div class="list-group-item js-result" data-id="${p.id}"><div class="picker-item">${media}<div><div class="picker-title">${escapeHtml(title)}</div><div class="picker-sub">${escapeHtml(p.barcode || '')} · ${escapeHtml(price)}</div></div></div></div>`;
   }
   let searchTimer = null;
@@ -646,7 +646,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const paid = METHODS.reduce((s, m) => s + (readModalSplit()[m] || 0), 0);
       const remaining = lineModalTotal() - paid;
       const ok = Math.abs(remaining) <= 0.01;
-      lineModalPayRemaining.textContent = ok ? 'Balanced ✓' : (remaining > 0 ? `Remaining: EUR ${remaining.toFixed(2)}` : `Over by EUR ${(-remaining).toFixed(2)}`);
+      lineModalPayRemaining.textContent = ok ? 'Balanced ✓' : (remaining > 0 ? `Remaining: €${remaining.toFixed(2)}` : `Over by €${(-remaining).toFixed(2)}`);
       lineModalPayRemaining.className = 'pay-remaining ' + (ok ? 'ok' : 'bad');
     } else {
       renderModalPay();
@@ -709,7 +709,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const split = readModalSplit();
       const sum = METHODS.reduce((s, m) => s + (split[m] || 0), 0);
       if (sum <= 0) return fail('Enter the split amounts.');
-      if (Math.abs(sum - lineTotal) > 0.01) return fail(`Split must add up to the line total EUR ${lineTotal.toFixed(2)}.`);
+      if (Math.abs(sum - lineTotal) > 0.01) return fail(`Split must add up to the line total €${lineTotal.toFixed(2)}.`);
       paymentSplit = {};
       METHODS.forEach((m) => { if (split[m] > 0) paymentSplit[m] = Number(split[m].toFixed(2)); });
       payment = METHODS.filter((m) => paymentSplit[m] > 0).sort((a, b) => paymentSplit[b] - paymentSplit[a])[0];

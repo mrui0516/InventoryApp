@@ -12,7 +12,7 @@ from .models import PrintProfile
 from .permissions import (
     has_admin_access, has_manager_access, has_order_reconciliation_access, has_sales_sensitive_access,
 )
-from .services.dashboard import order_tender_amounts
+from .services.dashboard import order_tender_amounts, payment_rows
 from .services.product_display import build_product_label, get_product_image_url
 from .view_helpers import _order_for_user
 
@@ -103,6 +103,8 @@ def sale_order_detail_view(request, order_id):
         'charges': charges,
         'grand_total': total_amount + charges_total,
         'pay_break': dict(pay_break),
+        'payment_rows': payment_rows(pay_break),
+        'returns': list(order.returns.all()),
         'can_admin_correct': has_admin_access(request.user),
         'can_print_receipt': can_print_receipt,
         'print_mode': print_mode,

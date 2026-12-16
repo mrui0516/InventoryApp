@@ -5,16 +5,17 @@
   .pf{ display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) 19rem; align-items:start; }
   .pf-main{ display:grid; gap:1rem; min-width:0; }
   .pf-card{ background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius); padding:1rem; }
-  .pf-card h2{ font-size:.78rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--app-muted); margin:0 0 .75rem; }
+  .pf-card h2{ font-size:.85rem; font-weight:800; color:var(--app-muted); margin:0 0 .75rem; }
   .pf-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem 1rem; }
   .pf-grid .wide{ grid-column:1 / -1; }
   .pf-field label{ display:flex; justify-content:space-between; align-items:baseline; gap:.5rem;
-    font-size:.85rem; font-weight:700; color:var(--app-text); margin-bottom:.3rem; }
-  .pf-field label .opt{ font-weight:500; color:var(--app-muted); font-size:.8rem; }
+    font-size:.9rem; font-weight:600; color:var(--app-text); margin-bottom:.3rem; }
+  .pf-field label .opt{ font-weight:500; color:var(--app-muted); font-size:.85rem; }
   .pf-field label .req{ color:var(--app-danger); }
-  .pf-field .form-control,.pf-field .form-select{ min-height:42px; font-size:.95rem; }
-  .pf-barcode .form-control{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:1.1rem; letter-spacing:.04em; }
-  .pf-new{ border:0; background:none; padding:0; color:var(--app-accent); font-size:.8rem; font-weight:700; }
+  .pf-field .form-control,.pf-field .form-select{ min-height:40px; }
+  .pf-barcode .form-control{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:1.1rem; }
+  .pf-new{ border:0; background:none; padding:.2rem 0; color:var(--app-accent); font-size:.85rem; font-weight:700; }
+  @media (max-width:767.98px){ .pf-new{ min-height:38px; } .pf-photo button{ width:36px !important; height:36px !important; } }
   .pf-alt{ margin-top:.4rem; }
   .pf-alt[hidden]{ display:none; }
   .pf-err{ color:var(--app-danger); font-size:.85rem; margin-top:.25rem; }
@@ -27,7 +28,7 @@
   .fam-picker label:has(input:focus-visible){ outline:2px solid var(--app-accent); }
   .pf-lock{ display:flex; align-items:center; gap:.5rem; font-size:.9rem; margin-top:.25rem; }
   .pf-side{ position:sticky; top:1rem; display:grid; gap:1rem; }
-  .pf-preview .brand{ display:inline-block; font-size:.72rem; font-weight:800; padding:.12rem .55rem; border-radius:999px;
+  .pf-preview .brand{ display:inline-block; font-size:.85rem; font-weight:800; padding:.12rem .55rem; border-radius:999px;
     background:var(--app-surface-2); color:var(--app-primary); margin-bottom:.35rem; }
   .pf-preview .name{ font-weight:800; font-size:1.05rem; color:var(--app-text); line-height:1.3; overflow-wrap:anywhere; }
   .pf-preview .code{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--app-muted); font-size:.85rem; margin-top:.25rem; }
@@ -41,7 +42,7 @@
   .pf-drop input{ display:none; }
   .pf-bar{ position:sticky; bottom:calc(var(--tabbar-live, 0px) + .5rem); z-index:5; display:flex; gap:.5rem; align-items:center;
     background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); padding:.6rem .75rem;
-    box-shadow:0 8px 24px rgba(16,24,40,.12); grid-column:1 / -1; transition:bottom .22s ease; }
+    box-shadow:var(--app-shadow-md); grid-column:1 / -1; transition:bottom .22s ease; }
   .pf-bar .btn{ min-height:42px; }
   .pf-bar .btn-primary{ min-width:9rem; }
   @media (max-width:991.98px){
@@ -143,7 +144,7 @@
         <summary>Quick import</summary>
         <textarea class="form-control" id="pfScentPaste" rows="5" aria-label="Paste a scent description"></textarea>
         <div class="pfs-import-row">
-          <button type="button" class="btn btn-sm btn-outline-primary" id="pfScentFill">Fill the form</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="pfScentFill">Fill the form</button>
           <span class="pfs-status" id="pfScentStatus" aria-live="polite"></span>
         </div>
       </details>

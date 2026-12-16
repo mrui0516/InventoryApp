@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load submissions %}
 {% block title %}Receive #{{ order.id }}{% endblock %}
 {% block content %}
@@ -12,7 +13,7 @@
   .ar-acts .btn{ min-height:40px; display:inline-flex; align-items:center; }
   .ar-prog{ display:flex; align-items:center; gap:.7rem; margin:.7rem 0; font-size:.9rem; font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; }
   .ar-prog .track{ flex:1 1 auto; height:8px; border-radius:999px; background:var(--app-border); overflow:hidden; }
-  .ar-prog .track i{ display:block; height:100%; border-radius:999px; background:#0f766e; }
+  .ar-prog .track i{ display:block; height:100%; border-radius:999px; background:var(--app-good); }
   .ar-tools{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:.5rem; align-items:center;
     padding:.5rem 0; background:var(--app-bg); }
   @media (min-width:992px){ .ar-tools{ position:sticky; top:0; z-index:4; } }
@@ -23,16 +24,16 @@
   .ar-into{ flex:1 1 auto; min-width:0; display:inline-grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
   .ar-into button{ min-height:40px; padding:.3rem .8rem; border:0; background:var(--app-surface); font-size:.9rem; font-weight:700; color:var(--app-muted); }
   .ar-into button[aria-pressed="true"]{ background:var(--app-text); color:var(--app-surface); }
-  .ar-said{ min-height:1.5rem; line-height:1.5rem; overflow-wrap:anywhere; font-size:.88rem; font-weight:700; color:#0f766e; }
+  .ar-said{ min-height:1.5rem; line-height:1.5rem; overflow-wrap:anywhere; font-size:.88rem; font-weight:700; color:var(--app-good); }
   .ar-said.bad{ color:var(--app-danger); }
   .ar-list{ display:grid; gap:.5rem; }
   .ar-line{ display:grid; grid-template-columns:56px minmax(0,1fr) auto auto; align-items:center; gap:.5rem .8rem; padding:.55rem .7rem;
     background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
   .ar-line[hidden]{ display:none; }
-  .ar-line.is-some{ border-color:#0f766e; box-shadow:inset 3px 0 0 #0f766e; }
+  .ar-line.is-some{ border-color:var(--app-good); box-shadow:inset 3px 0 0 var(--app-good); }
   .ar-line.is-hit{ outline:2px solid var(--app-accent); outline-offset:1px; }
   .ar-img{ width:56px; height:56px; border-radius:var(--app-radius-xs); background:var(--app-surface-2); object-fit:contain;
-    display:flex; align-items:center; justify-content:center; text-align:center; font-size:.7rem; color:var(--app-muted); }
+    display:flex; align-items:center; justify-content:center; text-align:center; font-size:.85rem; color:var(--app-muted); }
   .ar-name{ font-weight:700; font-size:.95rem; line-height:1.25; color:var(--app-text); overflow-wrap:anywhere; }
   .ar-meta{ display:flex; flex-wrap:wrap; gap:0 .7rem; margin-top:.1rem; font-size:.88rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
   .ar-meta b{ color:var(--app-text); }
@@ -58,7 +59,7 @@
   .ar-got small{ grid-column:1 / -1; font-size:.85rem; color:var(--app-muted); }
   .ar-close{ margin-top:.8rem; text-align:right; }
   .ar-bar{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; display:flex; align-items:center; justify-content:space-between;
-    gap:.8rem; margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+    gap:.8rem; margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:var(--app-shadow-md); }
   .ar-bar div{ min-width:0; font-variant-numeric:tabular-nums; }
   .ar-bar strong{ display:block; font-size:1.1rem; font-weight:800; line-height:1.15; color:var(--app-text); }
   .ar-bar small{ font-size:.85rem; color:var(--app-muted); }
@@ -89,7 +90,7 @@
   <div class="ar-prog"><span>{{ progress.arrived }} of {{ progress.ordered }} units in</span><span class="track"><i style="width:{{ progress.percent }}%"></i></span></div>
 
   {% if shipping_error %}
-  <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert"><span>{{ shipping_error }}</span><a class="btn btn-sm btn-warning" href="{% url 'inbound_pending_edit' order.id %}">Edit order</a></div>
+  <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert"><span>{{ shipping_error }}</span><a class="btn btn-sm btn-outline-secondary" href="{% url 'inbound_pending_edit' order.id %}">Edit order</a></div>
   {% endif %}
 
   <form method="post" id="ar-form" data-draft="rcv-{{ order.id }}-{{ next_delivery }}"{% if shipping_error %} data-blocked{% endif %}>
@@ -102,7 +103,7 @@
         <button type="button" class="btn btn-outline-secondary scan-cam-btn" id="ar-cam" aria-label="Scan barcode with camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h2M18 5h2a1 1 0 0 1 1 1v2M21 16v2a1 1 0 0 1-1 1h-2M6 19H4a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13 9v6M17 9v6"/></svg></button>
       </div>
       {% if shops|length > 1 %}<div class="ar-put"><span>Into</span><div class="ar-into" role="group" aria-label="Put the goods in">{% for s in shops %}<button type="button" data-into="{{ forloop.counter0 }}" aria-pressed="{% if s.id == into_id %}true{% else %}false{% endif %}">{{ s.short }}</button>{% endfor %}</div></div>{% else %}<span></span>{% endif %}
-      <button type="button" class="btn btn-outline-primary" id="ar-all">All arrived</button>
+      <button type="button" class="btn btn-outline-secondary" id="ar-all">All arrived</button>
     </div>
     <div class="ar-said" id="ar-said" aria-live="polite"></div>
 
@@ -128,7 +129,7 @@
 
     <div class="ar-bar">
       <div><strong><span id="ar-units">0</span> now</strong><small><span id="ar-left">{{ progress.coming }}</span> left to come</small></div>
-      <button type="submit" class="btn btn-success" id="ar-go" disabled>Receive</button>
+      <button type="submit" class="btn btn-primary" id="ar-go" disabled>Receive</button>
     </div>
   </form>
 
@@ -140,7 +141,7 @@
       {% for item in d.lines %}<div class="ar-got"><span>{{ item.name }}</span><b>&times;{{ item.quantity }}</b>{% if item.shops %}<small>{% for s in item.shops %}{{ s.label }} {{ s.quantity }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</small>{% endif %}</div>{% endfor %}
     {% endfor %}
   </details>
-  <form method="post" class="ar-close" onsubmit="return confirm('Close order #{{ order.id }}? {{ progress.coming }} unit(s) still to come are cancelled and €{{ coming_amount|floatformat:2 }} comes off the bill.');">
+  <form method="post" class="ar-close" onsubmit="return confirm('Close order #{{ order.id }}? {{ progress.coming }} unit(s) still to come are cancelled and {{ coming_amount|eur }} comes off the bill.');">
     {% csrf_token %}
     <input type="hidden" name="action" value="close">
     <button type="submit" class="btn btn-link text-danger">Close order: the rest is not coming</button>

@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Transfers{% endblock %}
 {% block content %}
 <div class="page-shell tr-page">
@@ -13,21 +14,21 @@
         <input type="hidden" name="payer" value="{{ b.debtor.id }}">
         <input type="hidden" name="payee" value="{{ b.creditor.id }}">
         <div class="tr-owe-text"><b>{{ b.debtor.name }}</b> owes <b>{{ b.creditor.name }}</b>
-          <span class="tr-owe-amount">&euro;{{ b.amount|floatformat:2 }}</span>
-          {% if b.parts.purchases %}<span class="tr-owe-parts">Transfers &euro;{{ b.parts.transfers|floatformat:2 }} &middot; Purchases &euro;{{ b.parts.purchases|floatformat:2 }} &middot; Settled &euro;{{ b.parts.settled|floatformat:2 }}</span>{% endif %}</div>
+          <span class="tr-owe-amount">{{ b.amount|eur }}</span>
+          {% if b.parts.purchases %}<span class="tr-owe-parts">Transfers {{ b.parts.transfers|eur }} &middot; Purchases {{ b.parts.purchases|eur }} &middot; Settled {{ b.parts.settled|eur }}</span>{% endif %}</div>
         <div class="tr-owe-pay">
           <div class="input-group input-group-sm"><span class="input-group-text">&euro;</span>
             <input type="text" inputmode="decimal" class="form-control" name="amount" value="{{ b.amount|floatformat:2 }}" aria-label="Amount paid"></div>
           <input type="date" class="form-control form-control-sm" name="settled_on" value="{{ today|date:'Y-m-d' }}" aria-label="Paid on">
           <button type="submit" class="btn btn-sm btn-primary">Settle</button>
           <button type="submit" name="action" value="clear" class="btn btn-sm btn-outline-danger"
-                  onclick="return confirm('Clear what {{ b.debtor.name|escapejs }} owes {{ b.creditor.name|escapejs }} (€{{ b.amount|floatformat:2 }})? No money is recorded. Deleting it from Paid brings the debt back.');">Clear</button>
+                  onclick="return confirm('Clear what {{ b.debtor.name|escapejs }} owes {{ b.creditor.name|escapejs }} ({{ b.amount|eur }})? No money is recorded. Deleting it from Paid brings the debt back.');">Clear</button>
         </div>
       </form>
     {% empty %}
       <div class="tr-even">The shops are square.</div>
     {% endfor %}
-    <div class="tr-rate">Markup &euro;{{ markup|floatformat:2 }} per unit{% if user.is_superuser %} &middot; <a href="{% url 'business_settings' %}">change</a>{% endif %}</div>
+    <div class="tr-rate">Markup {{ markup|eur }} per unit{% if user.is_superuser %} &middot; <a href="{% url 'business_settings' %}">change</a>{% endif %}</div>
   </section>
 
   {# moving goods by hand: scan, how many, which way #}
@@ -78,7 +79,7 @@
             {% endwith %}
           </div>
           <div class="tr-side">
-            <div class="tr-amt">{% if t.reason == 'opening' or t.reason == 'count' %}&mdash;{% else %}&euro;{{ t.amount|floatformat:2 }}{% endif %}</div>
+            <div class="tr-amt">{% if t.reason == 'opening' or t.reason == 'count' %}&mdash;{% else %}{{ t.amount|eur }}{% endif %}</div>
             {% if t.reason == 'sale' %}
               {% if not t.waived_at and t.amount %}
               <form method="post" onsubmit="return confirm('Waive transfer #{{ t.id }}? {{ t.to_store.name|escapejs }} will owe nothing for it. The goods stay sold.');">
@@ -105,8 +106,8 @@
           <div class="tr-main"><div class="tr-way">{{ s.payer.name }} paid {{ s.payee.name }}</div>
             <div class="tr-lines">{% if s.cleared %}<span class="tr-tag waived">Cleared</span> {% elif s.note %}{{ s.note }} &middot; {% endif %}{% if s.created_by %}{{ s.created_by.username }}{% endif %}</div></div>
           <div class="tr-side">
-            <div class="tr-amt">&euro;{{ s.amount|floatformat:2 }}</div>
-            <form method="post" onsubmit="return confirm('Delete this settlement of €{{ s.amount|floatformat:2 }}? What {{ s.payer.name|escapejs }} owes goes back up by it.');">
+            <div class="tr-amt">{{ s.amount|eur }}</div>
+            <form method="post" onsubmit="return confirm('Delete this settlement of {{ s.amount|eur }}? What {{ s.payer.name|escapejs }} owes goes back up by it.');">
               {% csrf_token %}<input type="hidden" name="action" value="unsettle"><input type="hidden" name="settlement" value="{{ s.id }}">
               <button type="submit" class="btn btn-sm btn-outline-danger tr-act">Delete</button>
             </form>
@@ -127,13 +128,13 @@
   .tr-owe-amount{ display:block; font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; margin-top:.1rem; }
   .tr-owe-parts{ display:block; font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
   .tr-owe-pay{ display:grid; grid-template-columns:8.5rem 9.5rem auto auto; gap:.4rem; align-items:center; }
-  .tr-even{ font-size:1.05rem; font-weight:700; color:#0f766e; padding:.2rem 0 .6rem; }
+  .tr-even{ font-size:1.05rem; font-weight:700; color:var(--app-good); padding:.2rem 0 .6rem; }
   .tr-rate{ font-size:.85rem; color:var(--app-muted); }
   .tr-move{ display:grid; gap:.6rem; }
   .tr-top{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
   .tr-find{ position:relative; }
   .tr-hits{ position:absolute; left:0; right:0; top:100%; z-index:20; max-height:18rem; overflow:auto; background:var(--app-surface);
-    border:1px solid var(--app-border); border-radius:var(--app-radius-sm); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+    border:1px solid var(--app-border); border-radius:var(--app-radius-sm); box-shadow:var(--app-shadow-md); }
   .tr-hits:empty{ display:none; }
   .tr-hit{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.1rem .75rem; width:100%; padding:.45rem .65rem; text-align:left;
     color:inherit; background:none; border:0; border-bottom:1px solid var(--app-border); }
@@ -148,10 +149,10 @@
   .tr-pick input{ min-height:38px; text-align:center; }
   .tr-pick .x{ width:36px; height:36px; border:0; border-radius:999px; background:none; color:var(--app-muted); font-size:1.15rem; }
   .tr-pick .x:hover{ background:var(--app-surface-2); }
-  .tr-pick.short input{ border-color:#dc2626; background:#fef2f2; }
+  .tr-pick.short input{ border-color:var(--app-danger); background:var(--app-danger-soft); }
   .tr-bottom{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; }
   .tr-f{ display:grid; gap:.2rem; margin:0; min-width:0; }
-  .tr-f > span{ font-size:.78rem; font-weight:700; color:var(--app-muted); }
+  .tr-f > span{ font-size:.85rem; font-weight:700; color:var(--app-muted); }
   .tr-tabs{ margin:0 0 .3rem; }
   .tr-tabs button{ border:0; background:none; padding:.45rem 0; font-weight:700; font-size:.92rem; color:var(--app-muted);
     border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
@@ -163,14 +164,14 @@
   .tr-row{ display:grid; grid-template-columns:3.4rem minmax(0,1fr) auto; gap:.75rem; align-items:center; padding:.6rem 0; border-top:1px solid var(--app-border); }
   [data-tr-pane] > .tr-row:first-child{ border-top:0; }
   .tr-when{ font-weight:700; font-variant-numeric:tabular-nums; line-height:1.15; }
-  .tr-when small{ display:block; font-weight:500; color:var(--app-muted); font-size:.8rem; }
+  .tr-when small{ display:block; font-weight:500; color:var(--app-muted); font-size:.85rem; }
   .tr-way{ font-weight:700; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
   .tr-lines{ font-size:.88rem; color:var(--app-primary); overflow-wrap:anywhere; }
   .tr-amt{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .tr-tag{ font-size:.72rem; font-weight:700; padding:.08rem .45rem; border-radius:999px; background:#e7e5e4; color:#44403c; }
-  .tr-tag.sale{ background:#e0f2fe; color:#0c5a8f; }
-  .tr-tag.opening, .tr-tag.count{ background:#ecfdf5; color:#0f766e; }
-  .tr-tag.waived{ background:#fef3c7; color:#92400e; }
+  .tr-tag{ font-size:.85rem; font-weight:700; padding:.08rem .45rem; border-radius:999px; background:var(--app-border); color:#44403c; }
+  .tr-tag.sale{ background:var(--app-accent-soft); color:var(--app-accent-ink); }
+  .tr-tag.opening, .tr-tag.count{ background:var(--app-good-soft); color:var(--app-good); }
+  .tr-tag.waived{ background:var(--app-warn-soft); color:var(--app-warn); }
   .tr-side{ display:flex; flex-direction:column; align-items:flex-end; gap:.3rem; }
   .tr-side form{ margin:0; }
   .tr-act{ min-height:32px; padding:.15rem .6rem; font-size:.85rem; }

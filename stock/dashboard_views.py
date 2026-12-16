@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import F, Q, Sum
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -19,11 +19,12 @@ from .permissions import (
 )
 from .services.dashboard import (
     build_monthly_dashboard_snapshot, build_period_comparison, build_target_progress, normalise_channel,
-    order_tender_amounts, resolve_dashboard_month,
+    order_tender_amounts, payment_rows, resolve_dashboard_month,
 )
 from .services.low_stock import low_stock_data
 from .services.product_display import build_product_label, get_product_image_url
 from .services.profit import sale_profit_map_for_sale_ids
+from .services.sales_bars import by_day
 from .stores import resolve_active_store, scope_sales_by_store
 
 
@@ -381,16 +382,16 @@ def daily_summary_view(request):
                     for kind, label in (('retail', 'Retail'), ('revenda', 'Revenda'))]
     avg_order = (total_amount / order_count) if order_count else Decimal('0.00')
 
-    pay_total_sum = sum(pay_totals.values())
-    payment_rows = [
-        {
-            'label': payment_labels.get(method, (method or 'Other').title()),
-            'amount': amount,
-            'pct': round(float(amount) / float(pay_total_sum) * 100, 1) if pay_total_sum else 0,
-        }
-        for method, amount in sorted(pay_totals.items(), key=lambda kv: (-kv[1], kv[0] or ''))
-    ]
-    payment_chart = [{'label': row['label'], 'amount': float(row['amount'])} for row in payment_rows]
+    # The two weeks up to this day, and the same weekday a week earlier - only up
+    # to the same hour while the day is still running.
+    shop_sales = scope_sales_by_store(Sale.objects.all(), active_store, store_is_all)
+    trend = by_day(shop_sales, day, money=show_order_financials)
+    week_ago = day - timedelta(days=7)
+    before = shop_sales.filter(order__created_at__date=week_ago)
+    if day == today:
+        before = before.filter(order__created_at__lte=timezone.now() - timedelta(days=7))
+    last_week = before.aggregate(s=Sum(F('unit_price') * F('quantity')))['s'] or Decimal('0.00')
+    change = round(float((total_amount - last_week) / last_week) * 100) if last_week > 0 else None
 
     stats_list = sorted(product_stats.values(), key=lambda s: (s['revenue'], s['qty']), reverse=True)
     max_revenue = max((s['revenue'] for s in stats_list), default=Decimal('0.00'))
@@ -444,8 +445,11 @@ def daily_summary_view(request):
         'total_qty': total_qty,
         'total_profit': total_profit,
         'avg_order': avg_order,
-        'payment_rows': payment_rows,
-        'payment_chart': payment_chart,
+        'payment_rows': payment_rows(pay_totals),
+        'trend': trend,
+        'week_ago': week_ago,
+        'last_week': last_week,
+        'change': change,
         'top_products': top_products,
         'channel_rows': channel_rows,
         'received_orders': received_orders,

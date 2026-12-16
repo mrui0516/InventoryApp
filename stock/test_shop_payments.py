@@ -186,9 +186,9 @@ class ShopPaymentsTests(PaidStateMixin, TestCase):
                          [("Khan", D("300")), ("Scentory", D("200"))])
         bill = finance_trend.next_bills(finance.payables(), self.today)[0]
         self.assertEqual(bill["shops"], [{"label": "Khan", "amount": D("300")}, {"label": "Scentory", "amount": D("200")}])
-        self.assertContains(self.page(), "<dt>Khan owes</dt><dd>EUR 300.00</dd>")
+        self.assertContains(self.page(), "<dt>Khan owes</dt><dd>€300.00</dd>")
 
     def test_the_inbound_card_says_which_shop_still_owes(self):
         order = self.on_the_way({str(self.khan.id): 1, str(self.scentory.id): 4})
         self.pays(self.scentory, "400", order)
-        self.assertContains(self.client.get(reverse("inbound")), "Khan &euro;100.00 &middot; Scentory paid")
+        self.assertContains(self.client.get(reverse("inbound")), "Khan €100.00 &middot; Scentory paid")

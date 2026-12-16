@@ -3,14 +3,14 @@
 
 {% block content %}
 <style>
-  .profile-shell{max-width:960px;margin:0 auto;display:grid;gap:1rem}
+  .profile-shell{max-width:960px;display:grid;gap:1rem}
   .profile-card{background:#fff;border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:var(--app-shadow)}
   .profile-head{padding:1.25rem 1.35rem}
   .profile-head h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
   .profile-sub{margin:.35rem 0 0;color:var(--app-muted)}
-  .preview-card{padding:1.15rem 1.25rem;background:linear-gradient(180deg,#fbfdff,#f3f7fd)}
+  .preview-card{padding:1.15rem 1.25rem;background:linear-gradient(180deg,var(--app-surface-2),var(--app-surface-2))}
   .preview-title{font-size:1.2rem;font-weight:900;color:var(--app-text)}
-  .preview-meta{color:#4f6075;line-height:1.6}
+  .preview-meta{color:var(--app-muted);line-height:1.6}
 </style>
 
 <div class="profile-shell">
@@ -31,38 +31,38 @@
     <input type="hidden" name="next" value="{{ next_url }}">
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.name.id_for_label }}">Store name</label>
+        <label class="form-label" for="{{ form.name.id_for_label }}">Store name</label>
         {{ form.name }}
         {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.nif.id_for_label }}">NIF / Tax ID</label>
+        <label class="form-label" for="{{ form.nif.id_for_label }}">NIF / Tax ID</label>
         {{ form.nif }}
         {% if form.nif.errors %}<div class="text-danger small mt-1">{{ form.nif.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.phone.id_for_label }}">Phone</label>
+        <label class="form-label" for="{{ form.phone.id_for_label }}">Phone</label>
         {{ form.phone }}
         {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.email.id_for_label }}">Email</label>
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
         {{ form.email }}
         {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-12">
-        <label class="form-label fw-bold" for="{{ form.address.id_for_label }}">Address</label>
+        <label class="form-label" for="{{ form.address.id_for_label }}">Address</label>
         {{ form.address }}
         {% if form.address.errors %}<div class="text-danger small mt-1">{{ form.address.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-12">
-        <label class="form-label fw-bold" for="{{ form.footer_note.id_for_label }}">Footer note</label>
+        <label class="form-label" for="{{ form.footer_note.id_for_label }}">Footer note</label>
         {{ form.footer_note }}
         {% if form.footer_note.errors %}<div class="text-danger small mt-1">{{ form.footer_note.errors|join:', ' }}</div>{% endif %}
       </div>
 
       <div class="mb-3">
-        <label class="form-label fw-bold" for="{{ form.payment_info.id_for_label }}">Payment instructions (quote PDF)</label>
+        <label class="form-label" for="{{ form.payment_info.id_for_label }}">Payment instructions (quote PDF)</label>
         {{ form.payment_info }}
         <div class="form-text">Printed at the foot of a Pedido. Emoji are dropped - the PDF fonts have no glyphs for them.</div>
         {% if form.payment_info.errors %}<div class="text-danger small mt-1">{{ form.payment_info.errors|join:', ' }}</div>{% endif %}

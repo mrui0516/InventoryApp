@@ -189,8 +189,8 @@ class InboundRecordsPerShopTests(PagesMixin, TestCase):
         self.assertEqual([(s["label"], s["qty"], s["cost"]) for s in page.context["purchase_shop_totals"]],
                          [("Khan", 4, Decimal("40.00")), ("Scentory", 2, Decimal("20.00"))])
         html = page.content.decode()
-        self.assertIn("Khan <b>4</b> &middot; &euro;40.00", html)
-        self.assertIn("Scentory <b>2</b> &middot; &euro;20.00", html)
+        self.assertIn("Khan <b>4</b> &middot; €40.00", html)
+        self.assertIn("Scentory <b>2</b> &middot; €20.00", html)
 
     def test_a_shop_that_received_nothing_has_no_record(self):
         from .models import Store

@@ -13,7 +13,7 @@
   .rq-main{ min-width:0; }
   .rq-brand{ display:block; font-size:.85rem; color:var(--app-muted); }
   .rq-name{ font-weight:700; overflow-wrap:anywhere; }
-  .rq-tag{ margin-left:.35rem; font-size:.85rem; font-weight:700; color:#b42318; white-space:nowrap; }
+  .rq-tag{ margin-left:.35rem; font-size:.85rem; font-weight:700; color:var(--app-danger); white-space:nowrap; }
   .rq-who{ font-size:.88rem; overflow-wrap:anywhere; }
   .rq-who small{ color:var(--app-muted); }
   .rq-n{ text-align:right; font-variant-numeric:tabular-nums; }
@@ -26,8 +26,8 @@
   .rq-ask form{ margin:0; }
   .rq-ask .btn{ min-height:34px; padding:.15rem .6rem; font-size:.85rem; white-space:nowrap; }
   .rq-x{ width:34px; height:34px; border:0; border-radius:999px; background:none; color:var(--app-muted); font-size:1.1rem; }
-  .rq-x:hover{ background:var(--app-surface-2); color:#b42318; }
-  .rq-told{ font-size:.85rem; font-weight:700; color:#166534; }
+  .rq-x:hover{ background:var(--app-surface-2); color:var(--app-danger); }
+  .rq-told{ font-size:.85rem; font-weight:700; color:var(--app-good); }
   @media (max-width:767.98px){
     .rq-head{ display:none; }
     .rq-row{ grid-template-columns:minmax(0,1fr) auto; gap:.1rem .75rem; }
@@ -53,7 +53,7 @@
               <span class="rq-who"><b>{{ ask.name }}</b> <small>{{ ask.phone|default:"no phone" }} &middot; {{ ask.via }} &middot; {{ ask.request.created_at|date:"d/m" }}</small></span>
               {% if ask.phone %}
                 <form method="post" action="{% url 'restock_notify' ask.request.id %}" target="_blank">{% csrf_token %}
-                  <button type="submit" class="btn btn-success" onclick="const f=this.closest('form'); setTimeout(() => { f.outerHTML = '<span class=&quot;rq-told&quot;>Told</span>'; }, 300)">WhatsApp</button></form>
+                  <button type="submit" class="btn btn-primary" onclick="const f=this.closest('form'); setTimeout(() => { f.outerHTML = '<span class=&quot;rq-told&quot;>Told</span>'; }, 300)">WhatsApp</button></form>
               {% else %}<span></span>{% endif %}
               <form method="post" action="{% url 'restock_delete' ask.request.id %}">{% csrf_token %}<button type="submit" class="rq-x" aria-label="Delete the request of {{ ask.name }}">&times;</button></form>
             </span>
@@ -79,7 +79,7 @@
         <span class="rq-n big">{{ row.requests }}</span>
         <span class="rq-more">
           <span class="rq-n">{{ row.sold_90 }} sold</span>
-          <span class="rq-n">{{ row.last_request|date:"Y-m-d" }}</span>
+          <span class="rq-n">{{ row.last_request|date:"j M Y" }}</span>
         </span>
       </button>
       <template id="rq-{{ row.product.id }}">

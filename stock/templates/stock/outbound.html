@@ -1,4 +1,4 @@
-﻿{% extends 'stock/base.html' %}
+﻿{% extends 'stock/base.html' %}{% load math_extras %}
 {% load submissions %}
 {% load static %}
 {% block title %}Sell{% endblock %}
@@ -17,7 +17,7 @@
       <form method="post" action="{% url 'set_active_store' %}" class="d-flex flex-wrap gap-2 mt-2">
         {% csrf_token %}
         {% for s in available_stores %}
-          <button type="submit" name="store" value="{{ s.id }}" class="btn btn-sm btn-warning">{{ s.name }}</button>
+          <button type="submit" name="store" value="{{ s.id }}" class="btn btn-sm btn-outline-secondary">{{ s.name }}</button>
         {% endfor %}
       </form>
     {% endif %}
@@ -36,7 +36,7 @@
 {% if exchange %}
   {# Opened from a return: what the new goods cost beyond the refund. #}
   <div class="pedido-banner" role="status">
-    <span><strong>Exchange for return #{{ exchange.id }}</strong> &middot; &euro;{{ exchange.refund }} to use</span>
+    <span><strong>Exchange for return #{{ exchange.id }}</strong> &middot; {{ exchange.refund|eur }} to use</span>
     <strong id="exchange-due" aria-live="polite"></strong>
   </div>
 {% endif %}
@@ -45,7 +45,7 @@
 <form id="scan-form" class="mb-3 position-relative">
   <div class="qi-label-row">
     <label for="barcode" class="form-label">Scan barcode or search product</label>
-    <button type="button" class="btn btn-sm btn-outline-primary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
   </div>
   <div class="input-group">
     <input
@@ -129,7 +129,7 @@
         <div class="charges">
           <div class="charges-head">
             <span class="lm-label">Shipping &amp; fees</span>
-            <button type="button" class="btn btn-sm btn-outline-primary" id="add-charge-btn">+ Shipping / fee</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-charge-btn">+ Shipping / fee</button>
           </div>
           <ul class="charge-list" id="charge-list"></ul>
         </div>
@@ -138,9 +138,9 @@
         <div class="quick-pay d-none" id="quick-pay">
           <span class="quick-pay-text" id="quick-pay-text">Not paid yet</span>
           <div class="quick-pay-btns">
-            <button type="button" class="btn btn-sm btn-outline-primary" data-method="cash">Cash</button>
-            <button type="button" class="btn btn-sm btn-outline-primary" data-method="card">Card</button>
-            <button type="button" class="btn btn-sm btn-outline-primary" data-method="mbway">MBWay</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-method="cash">Cash</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-method="card">Card</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-method="mbway">MBWay</button>
           </div>
         </div>
       </section>
@@ -156,7 +156,7 @@
     <div class="checkout-bar-right">
       <div class="checkout-bar-total">
         <span class="review-label">Total</span>
-        <strong id="summary-total-amount">EUR 0.00</strong>
+        <strong id="summary-total-amount">€0.00</strong>
       </div>
       <button type="submit" id="submitBtn" class="btn btn-primary" data-store-blocked="{% if outbound_blocked %}1{% endif %}" disabled>{% if outbound_blocked %}Pick a store to sell{% else %}Review &amp; confirm{% endif %}</button>
     </div>
@@ -173,18 +173,18 @@
       <div class="modal-body lm-body">
         <div class="rv-total">
           <span class="review-label">Total</span>
-          <strong id="review-total">EUR 0.00</strong>
+          <strong id="review-total">€0.00</strong>
         </div>
         {% if exchange %}<div class="rv-split"><strong id="review-exchange"></strong></div>{% endif %}
 
         <div class="rv-facts">
           <div><span class="review-label">Customer</span><span class="review-modal-value" id="review-customer">—</span></div>
           <div><span class="review-label">Items</span><span class="review-modal-value" id="review-qty">0 pcs</span></div>
-          <div><span class="review-label">Discount</span><span class="review-modal-value" id="review-discount">EUR 0.00</span></div>
+          <div><span class="review-label">Discount</span><span class="review-modal-value" id="review-discount">€0.00</span></div>
         </div>
         <div class="rv-split d-none" id="review-split">
-          <span>Goods <strong id="review-goods">EUR 0.00</strong></span>
-          <span>Shipping &amp; fees <strong id="review-charges">EUR 0.00</strong></span>
+          <span>Goods <strong id="review-goods">€0.00</strong></span>
+          <span>Shipping &amp; fees <strong id="review-charges">€0.00</strong></span>
         </div>
 
         <div class="lm-row">
@@ -283,13 +283,13 @@
               <span class="pay-split-label">MBWay</span>
               <div class="input-group input-group-sm pay-split-input"><span class="input-group-text">€</span><input type="text" inputmode="decimal" class="form-control line-pay-amount" data-method="mbway" placeholder="0.00"></div>
             </div>
-            <div class="pay-remaining" id="line-modal-pay-remaining">Remaining: EUR 0.00</div>
+            <div class="pay-remaining" id="line-modal-pay-remaining">Remaining: €0.00</div>
           </div>
         </div>
 
         <div class="line-modal-preview">
-          <div><span class="review-label">Unit</span><strong id="line-modal-final">EUR 0.00</strong></div>
-          <div><span class="review-label">Total</span><strong id="line-modal-linetotal">EUR 0.00</strong></div>
+          <div><span class="review-label">Unit</span><strong id="line-modal-final">€0.00</strong></div>
+          <div><span class="review-label">Total</span><strong id="line-modal-linetotal">€0.00</strong></div>
         </div>
         <div class="text-danger small mt-2 d-none" id="line-modal-error"></div>
       </div>
@@ -362,7 +362,7 @@
           <label class="lm-label" for="camera-manual">Or type the barcode</label>
           <div class="input-group input-group-sm">
             <input type="text" inputmode="numeric" class="form-control" id="camera-manual" placeholder="Barcode" autocomplete="off">
-            <button type="button" class="btn btn-outline-primary" id="camera-manual-go">Find</button>
+            <button type="button" class="btn btn-outline-secondary" id="camera-manual-go">Find</button>
           </div>
         </div>
       </div>
@@ -404,10 +404,10 @@
     display:flex; align-items:center; gap:.9rem; flex-wrap:wrap;
     margin-top:1rem; padding:.7rem .9rem;
     background:var(--app-surface); border:1px solid var(--app-border-strong);
-    border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14);
+    border-radius:var(--app-radius); box-shadow:var(--app-shadow-md);
   }
   .checkout-bar-info{ display:flex; align-items:center; gap:.5rem; color:var(--app-muted); font-weight:600; font-size:.88rem; }
-  .checkout-warn{ padding:.16rem .55rem; border-radius:999px; background:var(--app-warn-soft); color:var(--app-warn); font-size:.74rem; font-weight:800; }
+  .checkout-warn{ padding:.16rem .55rem; border-radius:999px; background:var(--app-warn-soft); color:var(--app-warn); font-size:.85rem; font-weight:800; }
   .checkout-bar-right{ display:flex; align-items:center; gap:.9rem; margin-left:auto; }
   .checkout-bar-total strong{ display:block; font-size:1.25rem; font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; line-height:1.1; }
   .checkout-bar .btn{ min-width:11rem; }
@@ -436,10 +436,8 @@
   .review-label{
     display:block;
     color:var(--app-muted);
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:600;
-    letter-spacing:.05em;
-    text-transform:uppercase;
   }
   .review-modal-value{
     display:block;
@@ -454,20 +452,18 @@
     padding:.85rem .9rem;
     border-radius:var(--app-radius-sm);
     background:var(--app-warn-soft);
-    border:1px solid #f1d6a8;
+    border:1px solid var(--app-warn-line);
   }
   .guardrail-title{
     color:var(--app-warn);
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:700;
-    letter-spacing:.05em;
-    text-transform:uppercase;
     margin-bottom:.5rem;
   }
   .guardrail-list{
     margin:0;
     padding-left:1.1rem;
-    color:#6b4c11;
+    color:var(--app-warn);
     font-size:.86rem;
   }
   .guardrail-list li + li{ margin-top:.35rem; }
@@ -498,13 +494,13 @@
   }
   /* camera tools */
   .cam-tools{ display:flex; align-items:center; gap:.75rem; margin-top:.6rem; }
-  .cam-zoom{ flex:1 1 auto; display:flex; align-items:center; gap:.55rem; font-size:.78rem; font-weight:700; color:var(--app-muted); margin:0; }
+  .cam-zoom{ flex:1 1 auto; display:flex; align-items:center; gap:.55rem; font-size:.85rem; font-weight:700; color:var(--app-muted); margin:0; }
   .cam-zoom .form-range{ flex:1 1 auto; }
   #camera-torch.active{ background:var(--app-accent-soft); border-color:var(--app-accent); color:var(--app-accent-ink); }
   .review-line-item strong{ color:var(--app-text); font-weight:700; }
   .review-line-meta{
     color:var(--app-muted);
-    font-size:.84rem;
+    font-size:.85rem;
     margin-top:.15rem;
     font-variant-numeric:tabular-nums;
   }
@@ -523,18 +519,18 @@
     align-items:center;
     padding:.14rem .5rem;
     border-radius:var(--app-radius-xs);
-    font-size:.7rem;
+    font-size:.85rem;
     font-weight:700;
   }
   .line-flag.warn{ background:var(--app-warn-soft); color:var(--app-warn); }
   .line-flag.danger{ background:var(--app-danger-soft); color:var(--app-danger); }
-  .line-flag.sample{ background:#e7e5e4; color:#292524; }
+  .line-flag.sample{ background:var(--app-border); color:var(--app-ink); }
 
   /* 提示 */
   .alert{ border-radius:var(--app-radius-sm); border:1px solid var(--app-border); }
-  .alert-success{ background:#ecfdf5; border-color:#bbf7d0; }
-  .alert-danger{  background:#fef2f2; border-color:#fecaca; }
-  .alert-info{    background:#eff6ff; border-color:#bfdbfe; }
+  .alert-success{ background:var(--app-good-soft); border-color:var(--app-good-line); }
+  .alert-danger{  background:var(--app-danger-soft); border-color:var(--app-danger-line); }
+  .alert-info{    background:var(--app-accent-soft); border-color:var(--app-accent-line); }
 
   /* 顶部扫码/搜索 */
   #scan-form .form-label{ font-weight:600; color:var(--app-text); }
@@ -565,7 +561,7 @@
   .product-suggest-media{
     width:48px;
     height:48px;
-    border-radius:.75rem;
+    border-radius:var(--app-radius);
     overflow:hidden;
     border:1px solid var(--ds-border);
     background:var(--app-surface-2);
@@ -577,7 +573,7 @@
   .product-suggest-media.no-image{
     cursor:default;
     color:var(--ds-muted);
-    font-size:.7rem;
+    font-size:.85rem;
     font-weight:700;
     text-align:center;
     line-height:1.1;
@@ -601,10 +597,10 @@
   }
   .product-suggest-sub{
     color:var(--ds-muted);
-    font-size:.82rem;
+    font-size:.85rem;
   }
   .product-suggest-zoom{
-    border-radius:.6rem;
+    border-radius:var(--app-radius);
     white-space:nowrap;
   }
   .product-image-preview{
@@ -651,7 +647,7 @@
   }
 
   /* 顶部提示框 */
-  #scan-info{ margin-top:.75rem; border-radius:.6rem; }
+  #scan-info{ margin-top:.75rem; border-radius:var(--app-radius); }
 
   /* 结账表单卡片 */
   #checkout-form.card{
@@ -661,7 +657,7 @@
   }
   #checkout-form .form-label{ font-weight:600; color:var(--ds-text); }
   #checkout-form .form-control, #checkout-form .form-select{
-    border-radius:.6rem; border:1px solid var(--ds-border);
+    border-radius:var(--app-radius); border:1px solid var(--ds-border);
   }
   #checkout-form .form-control:focus, #checkout-form .form-select:focus{
     border-color: var(--app-accent);
@@ -689,10 +685,8 @@
     position:sticky; top:0; z-index:1;
     background:var(--app-surface-2);
     color:var(--app-muted);
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:700;
-    letter-spacing:.05em;
-    text-transform:uppercase;
     border-bottom:1px solid var(--app-border-strong);
   }
   #cart-table th, #cart-table td{ padding:.6rem .75rem; }
@@ -728,7 +722,7 @@
     display:grid;
     place-items:center;
     color:var(--ds-muted);
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:700;
     text-align:center;
     padding:.25rem;
@@ -764,7 +758,7 @@
     #checkout-form .form-control, #checkout-form .form-select{
       padding:.7rem .85rem; font-size:1rem;   /* keep >=16px so iOS doesn't auto-zoom */
     }
-    #product-suggest, #customer-suggestions{ border-radius:.6rem; }
+    #product-suggest, #customer-suggestions{ border-radius:var(--app-radius); }
 
     /* Cart line = compact card: product on line 1, a wrapping meta row of
        small labelled chips on line 2, edit/delete on a trailing line. */
@@ -774,7 +768,7 @@
       display:flex; flex-wrap:wrap; align-items:center; gap:.1rem .55rem;
       margin:.5rem 0; padding:.6rem .7rem; border:1px solid var(--app-border);
       border-radius:var(--app-radius-sm); background:var(--app-surface);
-      box-shadow:0 1px 5px rgba(16,24,40,.05);
+      box-shadow:var(--app-shadow);
     }
     #cart-table tbody td{
       border:0 !important; padding:.1rem 0 !important; font-size:.86rem;
@@ -820,7 +814,7 @@
   }
 
   /* ===== Payment balls + split ===== */
-  .split-toggle{ font-size:.8rem; font-weight:600; color:var(--app-muted); display:inline-flex; align-items:center; gap:.35rem; cursor:pointer; }
+  .split-toggle{ font-size:.85rem; font-weight:600; color:var(--app-muted); display:inline-flex; align-items:center; gap:.35rem; cursor:pointer; }
   /* Three methods share one row — compact horizontal chips, not tall cards */
   .pay-balls{ display:flex; gap:.4rem; }
   .pay-ball{
@@ -832,14 +826,14 @@
   .pay-ball.active{ border-color:var(--app-accent); background:var(--app-accent-soft); color:var(--app-accent-ink); box-shadow:0 0 0 1px var(--app-accent) inset; }
   .pay-ball-dot{
     width:1.4rem; height:1.4rem; flex:0 0 1.4rem; border-radius:999px; display:grid; place-items:center;
-    background:var(--app-accent-soft); color:var(--app-accent-ink); font-size:.8rem; font-weight:700;
+    background:var(--app-accent-soft); color:var(--app-accent-ink); font-size:.85rem; font-weight:700;
   }
   .pay-ball.active .pay-ball-dot{ background:var(--app-accent-ink); color:#fff; }
 
   /* ===== Line modal: one-screen density ===== */
   .lm-body{ display:grid; gap:.7rem; }
   .lm-row{ display:grid; gap:.4rem; }
-  .lm-label{ font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--app-muted); }
+  .lm-label{ font-size:.85rem; font-weight:800; color:var(--app-muted); }
   /* A Pedido's discount, moved between lines by hand (2026-11-26) */
   .pedido-disc-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .6rem; margin:0 0 .6rem; padding:.45rem .7rem;
                     border-radius:var(--app-radius-sm); background:var(--app-surface-2); border:1px solid var(--app-border);
@@ -851,11 +845,11 @@
   #cart-table.no-disc .line-net{ display:none !important; }
   .pedido-disc-bar.is-off{ background:var(--app-warn-soft); border-color:var(--app-warn); color:var(--app-warn); }
   .line-disc{ display:inline-flex; align-items:center; gap:.2rem; font-size:.85rem; color:var(--app-muted); margin:0; }
-  .line-disc-input{ width:3.9rem; min-height:32px; padding:.15rem .35rem; border:1px solid var(--app-border); border-radius:.4rem;
+  .line-disc-input{ width:3.9rem; min-height:32px; padding:.15rem .35rem; border:1px solid var(--app-border); border-radius:var(--app-radius-xs);
                     text-align:right; font-size:.9rem; font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; }
   .lm-sample{ display:inline-flex; align-items:center; gap:.45rem; min-height:32px; font-size:.9rem; font-weight:700; cursor:pointer; justify-self:start; }
   .lm-label-row{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
-  .lm-sub-label{ font-size:.72rem; font-weight:600; color:var(--app-muted); }
+  .lm-sub-label{ font-size:.85rem; font-weight:600; color:var(--app-muted); }
   .lm-disc,.lm-price{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.5rem; }
   .lm-disc .input-group,.lm-price .input-group{ max-width:11rem; }
   /* product identity: thumb + wrapping brand/name/meta */
@@ -869,9 +863,9 @@
   .lm-ident{ min-width:0; }
   /* no photo: the name takes the whole row, not the photo's 48px column */
   .lm-thumb.empty + .lm-ident{ grid-column:1 / -1; }
-  .lm-brand{ font-size:.68rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--app-muted); line-height:1.25; }
+  .lm-brand{ font-size:.85rem; font-weight:800; color:var(--app-muted); line-height:1.25; }
   .lm-name{ font-size:.95rem; font-weight:700; color:var(--app-text); line-height:1.25; overflow-wrap:anywhere; }
-  .lm-meta{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.15rem; font-size:.74rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .lm-meta{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.15rem; font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
   .lm-stock{ font-weight:700; }
   /* quantity chips 1..5 (+ overflow) — one tap, one row */
   .qty-chips{ display:flex; gap:.35rem; }
@@ -885,7 +879,7 @@
   .qty-chip:disabled{ opacity:.38; cursor:not-allowed; }
   .qty-more{ flex:0 0 3rem; }
   /* camera scanner — capped so the dialog never outgrows the screen */
-  .camera-view{ width:100%; max-height:38vh; border-radius:var(--app-radius-sm); overflow:hidden; background:#1c1917; }
+  .camera-view{ width:100%; max-height:38vh; border-radius:var(--app-radius-sm); overflow:hidden; background:var(--app-ink); }
   .camera-view video{ width:100%!important; height:auto!important; max-height:38vh; object-fit:contain; display:block; margin:0 auto; }
   .camera-view canvas{ display:none; }
   .scan-cam-btn{ flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:48px; }
@@ -900,7 +894,7 @@
   .pay-pill{
     display:inline-flex; align-items:center; padding:.2rem .58rem; border-radius:999px;
     background:var(--app-accent-soft); border:1px solid var(--app-accent-line); color:var(--app-accent-ink);
-    font-size:.82rem; font-weight:700; font-variant-numeric:tabular-nums;
+    font-size:.85rem; font-weight:700; font-variant-numeric:tabular-nums;
   }
   /* Split line: methods stack vertically in the Pay column */
   .pay-stack{ display:inline-flex; flex-direction:column; gap:.25rem; align-items:stretch; }
@@ -917,10 +911,10 @@
   .price-opt:disabled{ opacity:.45; cursor:not-allowed; }
   .line-modal-preview{
     display:flex; justify-content:space-between; gap:1rem;
-    padding:.75rem .9rem; border-radius:var(--app-radius-sm); background:var(--app-good-soft); border:1px solid #cde7d6;
+    padding:.75rem .9rem; border-radius:var(--app-radius-sm); background:var(--app-good-soft); border:1px solid var(--app-good-line);
   }
   .line-modal-preview strong{ display:block; font-size:1.05rem; margin-top:.15rem; font-variant-numeric:tabular-nums; }
-  .price-opt small{ display:block; font-size:.74rem; font-weight:600; color:var(--app-muted); }
+  .price-opt small{ display:block; font-size:.85rem; font-weight:600; color:var(--app-muted); }
   .qi-label-row{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.35rem; } .qi-label-row .form-label, .qi-label-row label{ margin:0; } .qi-open{ display:inline-flex; align-items:center; gap:.35rem; font-weight:700; min-height:36px; white-space:nowrap; flex:0 0 auto; }
 
   /* ===== Pedido draft banner ===== */
@@ -1174,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatMoney(value) {
-    return `EUR ${Number(value || 0).toFixed(2)}`;
+    return `€${Number(value || 0).toFixed(2)}`;
   }
 
   function paymentLabel(code) {
@@ -1575,7 +1569,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const remaining = lineModalTotal() - paid;
       const ok = Math.abs(remaining) <= 0.01;
       lineModalPayRemaining.textContent = ok ? 'Balanced ✓'
-        : (remaining > 0 ? `Remaining: EUR ${remaining.toFixed(2)}` : `Over by EUR ${(-remaining).toFixed(2)}`);
+        : (remaining > 0 ? `Remaining: €${remaining.toFixed(2)}` : `Over by €${(-remaining).toFixed(2)}`);
       lineModalPayRemaining.className = 'pay-remaining ' + (ok ? 'ok' : 'bad');
     } else {
       renderModalPay();
@@ -1709,7 +1703,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const split = readModalSplit();
       const sum = METHODS.reduce((s, m) => s + (split[m] || 0), 0);
       if (sum <= 0) return fail('Enter the split amounts.');
-      if (Math.abs(sum - lineTotal) > 0.01) return fail(`Split must add up to EUR ${lineTotal.toFixed(2)}.`);
+      if (Math.abs(sum - lineTotal) > 0.01) return fail(`Split must add up to €${lineTotal.toFixed(2)}.`);
       paymentSplit = {};
       METHODS.forEach((m) => { if (split[m] > 0) paymentSplit[m] = Number(split[m].toFixed(2)); });
       payment = METHODS.filter(m => paymentSplit[m] > 0).sort((a, b) => paymentSplit[b] - paymentSplit[a])[0];

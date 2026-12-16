@@ -3,7 +3,7 @@
 
 {% block content %}
 <style>
-  .shell{max-width:960px;margin:0 auto}
+  .shell{max-width:960px;}
   .cardx{background:#fff;border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:var(--app-shadow)}
   .head{padding:1.35rem}
   .head h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
@@ -27,27 +27,27 @@
     {% endif %}
     <div class="row g-3">
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.username.id_for_label }}">Username</label>
+        <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
         {{ form.username }}
         {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.first_name.id_for_label }}">First name</label>
+        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>
         {{ form.first_name }}
         {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.last_name.id_for_label }}">Last name</label>
+        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>
         {{ form.last_name }}
         {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.email.id_for_label }}">Email</label>
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
         {{ form.email }}
         {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-3">
-        <label class="form-label fw-bold" for="{{ form.role.id_for_label }}">Access role</label>
+        <label class="form-label" for="{{ form.role.id_for_label }}">Access role</label>
         {{ form.role }}
         <div class="form-text">{{ form.role.help_text }}</div>
         {% if form.role.errors %}<div class="text-danger small mt-1">{{ form.role.errors|join:', ' }}</div>{% endif %}
@@ -55,17 +55,17 @@
       <div class="col-md-3 d-flex align-items-end">
         <div class="form-check mb-2">
           {{ form.is_active }}
-          <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">Account active</label>
+          <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Account active</label>
         </div>
         {% if form.is_active.errors %}<div class="text-danger small mt-1">{{ form.is_active.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.password1.id_for_label }}">{% if is_create %}Password{% else %}New password{% endif %}</label>
+        <label class="form-label" for="{{ form.password1.id_for_label }}">{% if is_create %}Password{% else %}New password{% endif %}</label>
         {{ form.password1 }}
         {% if form.password1.errors %}<div class="text-danger small mt-1">{{ form.password1.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-bold" for="{{ form.password2.id_for_label }}">{% if is_create %}Confirm password{% else %}Confirm new password{% endif %}</label>
+        <label class="form-label" for="{{ form.password2.id_for_label }}">{% if is_create %}Confirm password{% else %}Confirm new password{% endif %}</label>
         {{ form.password2 }}
         {% if form.password2.errors %}<div class="text-danger small mt-1">{{ form.password2.errors|join:', ' }}</div>{% endif %}
       </div>

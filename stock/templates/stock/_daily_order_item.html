@@ -1,4 +1,4 @@
-<div class="ord-item">
+{% load math_extras %}<div class="ord-item">
   {% if item.image_url %}
     <img src="{{ item.image_url }}" alt="" class="ord-thumb" width="34" height="34" loading="lazy">
   {% else %}
@@ -11,9 +11,9 @@
   <div class="ord-fig">
     <span class="ord-qty">&times;{{ item.quantity }}</span>
     {% if show_order_financials %}
-      <span class="ord-total">EUR {{ item.line_total|floatformat:2 }}</span>
-      <span class="ord-pay">{{ item.payment_label }}</span>
+      <span class="ord-total">{{ item.line_total|eur }}</span>
+      {% if not brief %}<span class="ord-pay">{{ item.payment_label }}</span>{% endif %}
     {% endif %}
-    {% if show_profit %}<span class="ord-profit {% if item.line_profit < 0 %}neg{% endif %}">EUR {{ item.line_profit|floatformat:2 }}</span>{% endif %}
+    {% if show_profit and not brief %}<span class="ord-profit {% if item.line_profit < 0 %}neg{% endif %}">{{ item.line_profit|eur }}</span>{% endif %}
   </div>
 </div>

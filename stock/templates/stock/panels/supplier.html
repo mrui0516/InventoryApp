@@ -1,4 +1,4 @@
-{% load contact_tags %}
+{% load math_extras %}{% load contact_tags %}
 <div data-part="title">{{ supplier.name }}</div>
 <div data-part="body">
   <div class="sp-kpis">
@@ -22,8 +22,8 @@
     <h6>On the way</h6>
     {% for o in pending %}
       <a class="sp-row" href="{% url 'inbound_checklist' o.id %}">
-        <span class="sp-row-main"><b>#{{ o.id }}</b> &middot; placed {{ o.placed_at|default:o.created_at|date:"Y-m-d" }}</span>
-        <span class="sp-row-fig">{{ o.units }} unit{{ o.units|pluralize }} &middot; &euro;{{ o.total_amount|floatformat:2 }}</span>
+        <span class="sp-row-main"><b>#{{ o.id }}</b> &middot; placed {{ o.placed_at|default:o.created_at|date:"j M Y" }}</span>
+        <span class="sp-row-fig">{{ o.units }} unit{{ o.units|pluralize }} &middot; {{ o.total_amount|eur }}</span>
       </a>
     {% endfor %}
   </section>
@@ -33,8 +33,8 @@
     <h6>Last deliveries</h6>
     {% for o in recent %}
       <div class="sp-row">
-        <span class="sp-row-main"><b>#{{ o.id }}</b> &middot; {{ o.received_at|date:"Y-m-d" }}{% if o.invoice_no %} &middot; {{ o.invoice_no }}{% endif %}</span>
-        <span class="sp-row-fig">{{ o.units }} unit{{ o.units|pluralize }} &middot; &euro;{{ o.total_amount|floatformat:2 }}</span>
+        <span class="sp-row-main"><b>#{{ o.id }}</b> &middot; {{ o.received_at|date:"j M Y" }}{% if o.invoice_no %} &middot; {{ o.invoice_no }}{% endif %}</span>
+        <span class="sp-row-fig">{{ o.units }} unit{{ o.units|pluralize }} &middot; {{ o.total_amount|eur }}</span>
       </div>
     {% empty %}
       <p class="sp-empty">Nothing received yet.</p>

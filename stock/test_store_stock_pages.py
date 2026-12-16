@@ -238,7 +238,7 @@ class ShopViewsTests(PagesMixin, TestCase):
         page = self.client.get(reverse("dashboard"))
         # sold 100, cost 20, paid Khan 2 x 3 markup
         self.assertEqual(page.context["month_sales_profit"], Decimal("74.00"))
-        self.assertContains(page, "transfers &minus;EUR 6.00")
+        self.assertContains(page, "transfers &minus;€6.00")
         cache.clear()
         self.pick(self.khan)
         self.assertEqual(self.client.get(reverse("dashboard")).context["month_sales_profit"], Decimal("6.00"))

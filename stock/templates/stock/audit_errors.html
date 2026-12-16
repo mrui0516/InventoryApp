@@ -8,12 +8,12 @@
 {% endblock %}
 {% block audit_body %}
 <style>
-  .err-trace{ margin:.4rem 0 0; padding:.6rem .7rem; max-height:22rem; overflow:auto; font-size:.78rem; line-height:1.4;
-    background:#1f1d1b; color:#ece7e1; border-radius:var(--app-radius-xs); white-space:pre; }
+  .err-trace{ margin:.4rem 0 0; padding:.6rem .7rem; max-height:22rem; overflow:auto; font-size:.85rem; line-height:1.4;
+    background:var(--app-ink); color:var(--app-border); border-radius:var(--app-radius-xs); white-space:pre; }
   .err-actions{ display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.35rem; }
   .err-actions details[open]{ flex-basis:100%; order:2; }
   /* a small pill, not a big button: it sits on every row */
-  .err-resolve{ font-size:.8rem; font-weight:700; padding:.12rem .6rem; border:1px solid var(--app-border-strong, var(--app-border));
+  .err-resolve{ font-size:.85rem; font-weight:700; min-height:36px; padding:.2rem .8rem; border:1px solid var(--app-border-strong, var(--app-border));
     border-radius:999px; background:transparent; color:var(--app-muted); }
   .err-resolve:hover{ color:var(--app-text); border-color:var(--app-text); }
 </style>
@@ -26,7 +26,7 @@
           {% if e.resolved_at %}<span class="aud-tag ok">Resolved</span>{% endif %}
           <span class="aud-name">{{ e.title }}</span>
         </div>
-        <div class="aud-sub">{{ e.source }}{% if e.path %} &middot; {{ e.path }}{% endif %}{% if e.user %} &middot; {{ e.user.username }}{% endif %} &middot; first {{ e.first_seen|date:"Y-m-d H:i" }}</div>
+        <div class="aud-sub">{{ e.source }}{% if e.path %} &middot; {{ e.path }}{% endif %}{% if e.user %} &middot; {{ e.user.username }}{% endif %} &middot; first {{ e.first_seen|date:"j M Y H:i" }}</div>
         <div class="err-actions">
           {% if e.detail and e.detail != e.title %}
           <details class="aud-more"><summary>Details</summary><pre class="err-trace">{{ e.detail }}</pre></details>
@@ -42,7 +42,7 @@
       </div>
       <div class="aud-side">
         <div class="aud-fig">&times;{{ e.count }}</div>
-        {{ e.last_seen|date:"Y-m-d H:i" }}
+        {{ e.last_seen|date:"j M Y H:i" }}
       </div>
     </div>
   {% empty %}

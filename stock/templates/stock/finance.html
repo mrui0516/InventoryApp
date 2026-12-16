@@ -1,4 +1,5 @@
 {% extends 'stock/finance_base.html' %}
+{% load math_extras %}
 {% block finance %}
 <div class="fin-bar">
   <div class="fin-month">
@@ -10,12 +11,12 @@
 </div>
 
 <div class="fin-kpis">
-  <div class="fin-kpi hi"><span class="k">Net profit</span><span class="v{% if profit.net < 0 %} neg{% endif %}">&euro;{{ profit.net|floatformat:"2g" }}</span><span class="s">last month &euro;{{ prior.net|floatformat:"2g" }}</span></div>
-  <div class="fin-kpi"><span class="k">Net cash</span><span class="v{% if cash.net < 0 %} neg{% endif %}">&euro;{{ cash.net|floatformat:"2g" }}</span></div>
-  <a class="fin-kpi" href="{% url 'finance_payables' %}"><span class="k">Owed to suppliers</span><span class="v">&euro;{{ owed|floatformat:"2g" }}</span><span class="s{% if overdue %} neg{% endif %}">{% if overdue %}&euro;{{ overdue|floatformat:"2g" }} overdue{% else %}nothing overdue{% endif %}</span></a>
-  <div class="fin-kpi"><span class="k">Stock at cost</span><span class="v">&euro;{{ stock.cost|floatformat:"2g" }}</span><span class="s">{% if stock.months is not None %}{{ stock.months|floatformat:1 }} months of sales{% else %}no sales yet{% endif %}</span></div>
-  <a class="fin-kpi" href="{% url 'ar_list' %}"><span class="k">IOUs owed to us</span><span class="v">&euro;{{ receivable|floatformat:"2g" }}</span></a>
-  <a class="fin-kpi" href="{% url 'finance_expenses' %}?status=unpaid&amp;scope=all"><span class="k">Unpaid expenses</span><span class="v">&euro;{{ unpaid.expenses|floatformat:"2g" }}</span></a>
+  <div class="fin-kpi hi"><span class="k">Net profit</span><span class="v{% if profit.net < 0 %} neg{% endif %}">{{ profit.net|eur }}</span><span class="s">last month {{ prior.net|eur }}</span></div>
+  <div class="fin-kpi"><span class="k">Net cash</span><span class="v{% if cash.net < 0 %} neg{% endif %}">{{ cash.net|eur }}</span></div>
+  <a class="fin-kpi" href="{% url 'finance_payables' %}"><span class="k">Owed to suppliers</span><span class="v">{{ owed|eur }}</span><span class="s{% if overdue %} neg{% endif %}">{% if overdue %}{{ overdue|eur }} overdue{% else %}nothing overdue{% endif %}</span></a>
+  <div class="fin-kpi"><span class="k">Stock at cost</span><span class="v">{{ stock.cost|eur }}</span><span class="s">{% if stock.months is not None %}{{ stock.months|floatformat:1 }} months of sales{% else %}no sales yet{% endif %}</span></div>
+  <a class="fin-kpi" href="{% url 'ar_list' %}"><span class="k">IOUs owed to us</span><span class="v">{{ receivable|eur }}</span></a>
+  <a class="fin-kpi" href="{% url 'finance_expenses' %}?status=unpaid&amp;scope=all"><span class="k">Unpaid expenses</span><span class="v">{{ unpaid.expenses|eur }}</span></a>
 </div>
 
 <section class="fin-card" aria-label="Suppliers to pay">
@@ -61,7 +62,7 @@
   <h2>Where the sales went, {{ month.month_label }}</h2>
   {% if split.total or profit.expenses %}
   <div class="fin-split" role="img" aria-label="{% for p in split.parts %}{{ p.label }} {{ p.share }}%{% if not forloop.last %}, {% endif %}{% endfor %}">{% for p in split.parts %}{% if p.amount > 0 %}<i class="{{ p.key }}" style="flex-grow:{{ p.pct }}">{% if p.share >= 12 %}{{ p.share }}%{% endif %}</i>{% endif %}{% endfor %}</div>
-  <div class="fin-legend">{% for p in split.parts %}<span><i class="{{ p.key }}"></i>{{ p.label }} <b class="{% if p.amount < 0 %}neg{% endif %}">&euro;{{ p.amount|floatformat:"2g" }}</b></span>{% endfor %}</div>
+  <div class="fin-legend">{% for p in split.parts %}<span><i class="{{ p.key }}"></i>{{ p.label }} <b class="{% if p.amount < 0 %}neg{% endif %}">{{ p.amount|eur }}</b></span>{% endfor %}</div>
   {% endif %}
   <div class="fin-scroll mt-2">
     <table class="fin-table">
@@ -79,7 +80,7 @@
   <section class="fin-card" aria-label="Spending by category">
     <h2>Spending by category</h2>
     {% for r in profit.by_category %}
-      <a class="fin-hbar" href="{% url 'finance_expenses' %}?category={{ r.category_id }}&amp;month={{ month.month_value }}"><span>{{ r.category }}<small>last month {{ r.previous|floatformat:"0g" }}</small></span><i><u class="s2" style="width:{{ r.pct }}%"></u></i><b>&euro;{{ r.amount|floatformat:"2g" }}</b></a>
+      <a class="fin-hbar" href="{% url 'finance_expenses' %}?category={{ r.category_id }}&amp;month={{ month.month_value }}"><span>{{ r.category }}<small>last month {{ r.previous|floatformat:"0g" }}</small></span><i><u class="s2" style="width:{{ r.pct }}%"></u></i><b>{{ r.amount|eur }}</b></a>
     {% empty %}
       <p class="fin-empty">No expenses for {{ month.month_label }}.</p>
     {% endfor %}
@@ -94,7 +95,7 @@
         <tr class="total"><td>Net</td><td class="{% if cash.cash.net < 0 %}neg{% endif %}">{{ cash.cash.net|floatformat:"2g" }}</td><td class="{% if cash.bank.net < 0 %}neg{% endif %}">{{ cash.bank.net|floatformat:"2g" }}</td></tr>
       </tbody>
     </table>
-    {% if cash.owner_paid %}<p class="fin-empty">Paid by the owner: &euro;{{ cash.owner_paid|floatformat:"2g" }}</p>{% endif %}
+    {% if cash.owner_paid %}<p class="fin-empty">Paid by the owner: {{ cash.owner_paid|eur }}</p>{% endif %}
   </section>
 
   <section class="fin-card" aria-label="Owner's money">

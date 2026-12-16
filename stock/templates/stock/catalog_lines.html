@@ -39,7 +39,7 @@
               <option value="">Choose</option>
               {% for other in row.siblings %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
             </select>
-            <button type="submit" class="btn btn-outline-primary">Merge {{ row.live_count }} product{{ row.live_count|pluralize }}</button>
+            <button type="submit" class="btn btn-outline-secondary">Merge {{ row.live_count }} product{{ row.live_count|pluralize }}</button>
           </form>
         </details>
         {% endif %}

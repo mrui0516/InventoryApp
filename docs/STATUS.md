@@ -11,7 +11,7 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2099 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 自动化测试 | ✅ 2112 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
 | 数据库迁移 | ✅ 最新 `0104_company_settings`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2099 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2112 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -71,6 +71,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-16: **常用页面重做，全站样式统一**（无迁移，改了 CSS）：Today、订单、Orders、Products、产品页、Customers、Dashboard 重新排版，加近 14 天 / 近 12 周柱状图、付款占比条、与上周同日比较、库存还能卖几天；所有员工页面的颜色、表单、按钮、标题、金额和日期写法一致，由 `stock/test_ui_consistency.py` 检查。PRD F2.1.10、F2.1.11，UI_COMPONENTS 第 6 节。
 - 2026-12-16: **公司信息改成设置**（迁移 0104）：Shop settings 最上面填公司名、传标志，侧边栏、登录页、标签页标题、数据库备份文件名都跟着变；单据抬头和付款方式不再有写死的默认值，空数据库不会带第一家店的资料。PRD F2.12.1。
 - 2026-12-16: **代码整理**：`views.py`（7026 行）按业务拆成 15 个页面模块和 2 个共用模块，函数体未改；删掉没用的导入、两个一次性命令（import_notino_perfume_images、move_sales_to_store）和 10 个没引用的 Bootstrap 文件。新增 [MODULES.md](MODULES.md)：作为 ERP 销售的模块化分析。
 - 2026-12-16: **修复：Inbound 新建入库单无法确认**。54abaaa（分批收货）误删了页面脚本里的 IVA 税率，加商品后报错，确认按钮一直不可用。已补回并加了检查。

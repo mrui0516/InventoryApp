@@ -8,80 +8,80 @@
             --danger-soft:var(--app-danger-soft); color:var(--ink); }
   .pd-head{ display:flex; align-items:baseline; gap:.75rem; flex-wrap:wrap; margin-bottom:.85rem; }
   .pd-head h2{ margin:0; font-weight:900; letter-spacing:-.01em; color:var(--ink); }
-  .pd-card{ border:1px solid var(--border); border-radius:.85rem; background:#fff;
-            box-shadow:0 1px 6px rgba(0,0,0,.04); padding:.9rem 1rem; margin-bottom:.85rem; }
+  .pd-card{ border:1px solid var(--border); border-radius:var(--app-radius); background:#fff;
+            box-shadow:var(--app-shadow); padding:.9rem 1rem; margin-bottom:.85rem; }
   .pd-card h3{ font-size:.95rem; font-weight:800; color:var(--ink); margin:0 0 .7rem; }
   .pd-grid{ display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); }
-  .pd-field label{ display:block; font-size:.86rem; font-weight:700; color:var(--label); margin-bottom:.25rem; }
+  .pd-field label{ display:block; font-size:.9rem; font-weight:600; color:var(--label); margin-bottom:.25rem; }
   .pd-field input, .pd-field select, .pd-field textarea{
-    width:100%; border:1px solid var(--border); border-radius:.55rem;
+    width:100%; border:1px solid var(--border); border-radius:var(--app-radius-sm);
     padding:.48rem .6rem; font-size:.95rem; background:#fff; color:var(--ink); }
   .pd-field input:focus, .pd-field select:focus, .pd-field textarea:focus{
-    outline:none; border-color:#93c5fd; box-shadow:0 0 0 .2rem rgba(59,166,241,.14); }
+    outline:none; border-color:var(--app-accent-line); box-shadow:0 0 0 .2rem rgba(59,166,241,.14); }
 
   .pd-search{ position:relative; }
   .pd-sugg{ position:absolute; z-index:40; left:0; right:0; top:100%; margin-top:.2rem;
-            background:#fff; border:1px solid var(--border); border-radius:.6rem;
-            box-shadow:0 10px 24px rgba(0,0,0,.12); max-height:320px; overflow:auto; }
+            background:#fff; border:1px solid var(--border); border-radius:var(--app-radius);
+            box-shadow:var(--app-shadow-md); max-height:320px; overflow:auto; }
   .pd-sugg button{ display:block; width:100%; text-align:left; border:0; background:none;
-                   padding:.5rem .65rem; font-size:.9rem; border-bottom:1px solid #f5f5f4; }
-  .pd-sugg button:hover, .pd-sugg button:focus{ background:#eff6ff; }
-  .pd-sugg .s2{ display:block; font-size:.84rem; color:var(--label); }
+                   padding:.5rem .65rem; font-size:.9rem; border-bottom:1px solid var(--app-surface-2); }
+  .pd-sugg button:hover, .pd-sugg button:focus{ background:var(--app-accent-soft); }
+  .pd-sugg .s2{ display:block; font-size:.85rem; color:var(--label); }
 
   .pd-table{ width:100%; border-collapse:collapse; }
-  .pd-table th{ font-size:.76rem; text-transform:uppercase; letter-spacing:.05em;
+  .pd-table th{ font-size:.85rem;
                 color:var(--label); font-weight:800; text-align:left;
                 padding:.3rem .4rem; border-bottom:1px solid var(--border); white-space:nowrap; }
-  .pd-table td{ padding:.35rem .4rem; border-bottom:1px solid #f5f5f4; vertical-align:middle; }
+  .pd-table td{ padding:.35rem .4rem; border-bottom:1px solid var(--app-surface-2); vertical-align:middle; }
   .pd-table .num{ text-align:right; }
-  .pd-table input{ width:100%; border:1px solid var(--border); border-radius:.45rem;
+  .pd-table input{ width:100%; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm);
                    padding:.34rem .45rem; font-size:.95rem; font-weight:700; color:var(--ink); text-align:right; }
   .pd-name{ font-weight:800; font-size:.98rem; color:var(--ink); }
-  .pd-ean{ font-size:.82rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pd-ean{ font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
   .pd-avail{ font-size:.86rem; font-weight:600; color:var(--label); white-space:nowrap; }
   .pd-tester{ display:inline-flex; align-items:center; gap:.35rem; margin-top:.2rem; min-height:28px; font-size:.86rem; font-weight:700; color:var(--label); cursor:pointer; }
   /* .pd-table input makes every field full width; the tick keeps its own size */
   .pd-table .pd-tester input{ width:1.05em; height:1.05em; max-width:none; padding:0; border-radius:.25em; flex:none; }
   .pd-table .line{ font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
-  .pd-label{ display:block; font-size:.86rem; font-weight:700; color:var(--label); margin-bottom:.35rem; }
+  .pd-label{ display:block; font-size:.9rem; font-weight:600; color:var(--label); margin-bottom:.35rem; }
   .pd-row.needs-price{ background:var(--danger-soft); }
   .pd-row.needs-price input.price{ border-color:var(--danger); }
-  .pd-why{ display:none; font-size:.84rem; color:var(--danger); font-weight:700; }
+  .pd-why{ display:none; font-size:.85rem; color:var(--danger); font-weight:700; }
   .pd-row.needs-price .pd-why{ display:block; }
-  .pd-picker{ border:1.5px solid var(--app-primary); border-radius:.7rem; background:var(--app-surface-2, #f8fafc);
+  .pd-picker{ border:1.5px solid var(--app-primary); border-radius:var(--app-radius); background:var(--app-surface-2, var(--app-surface-2));
                padding:.7rem .8rem; margin-bottom:.8rem; }
   .pd-picker-head{ display:flex; flex-wrap:wrap; gap:.15rem .6rem; align-items:baseline; margin-bottom:.5rem; }
   .pd-picker-head b{ font-size:.98rem; color:var(--ink); }
   .pd-picker-hint{ font-size:.86rem; color:var(--label); }
-  .pd-picker input[type=search]{ width:100%; border:1px solid var(--border); border-radius:.55rem;
+  .pd-picker input[type=search]{ width:100%; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm);
                                  padding:.48rem .6rem; font-size:.95rem; background:#fff; color:var(--ink); }
   .pd-picker-hits{ display:grid; gap:.25rem; margin:.4rem 0; max-height:220px; overflow:auto; }
   .pd-picker-hits:empty{ display:none; }
-  .pd-picker-hits button{ text-align:left; border:1px solid var(--border); background:#fff; border-radius:.5rem;
+  .pd-picker-hits button{ text-align:left; border:1px solid var(--border); background:#fff; border-radius:var(--app-radius-sm);
                           padding:.45rem .6rem; font-size:.9rem; color:var(--ink); }
-  .pd-picker-hits button:hover, .pd-picker-hits button:focus{ background:#eff6ff; }
-  .pd-picker-hits .s2{ display:block; font-size:.82rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pd-picker-hits button:hover, .pd-picker-hits button:focus{ background:var(--app-accent-soft); }
+  .pd-picker-hits .s2{ display:block; font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
   .pd-picker-none{ font-size:.88rem; color:var(--label); padding:.3rem .1rem; }
   .pd-picker-list{ display:grid; gap:.3rem; }
   .pd-pick{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; align-items:center; background:#fff;
-            border:1px solid #e7e5e4; border-radius:.5rem; padding:.25rem .3rem .25rem .6rem; }
+            border:1px solid var(--app-border); border-radius:var(--app-radius-sm); padding:.25rem .3rem .25rem .6rem; }
   .pd-pick .nm{ font-size:.92rem; font-weight:700; color:var(--ink); overflow-wrap:anywhere; }
   .pd-step{ display:inline-flex; align-items:center; gap:.2rem; }
-  .pd-step button{ width:38px; height:38px; border:1px solid var(--border); background:#fff; border-radius:.45rem;
+  .pd-step button{ width:38px; height:38px; border:1px solid var(--border); background:#fff; border-radius:var(--app-radius-sm);
                    font-weight:900; font-size:1.05rem; color:var(--ink); }
-  .pd-step input{ width:54px; height:38px; border:1px solid var(--border); border-radius:.45rem; text-align:center;
+  .pd-step input{ width:54px; height:38px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); text-align:center;
                   font-size:.95rem; font-weight:800; color:var(--ink); }
   .pd-picker-foot{ display:flex; align-items:center; gap:.5rem; margin-top:.6rem; }
   .pd-picker-foot .tot{ margin-right:auto; font-size:.92rem; color:var(--label); }
   .pd-picker-foot .tot b{ color:var(--ink); font-size:1rem; }
   .pd-picks{ margin-top:.2rem; font-size:.86rem; color:var(--ink); line-height:1.35; }
   .pd-picks:empty{ display:none; }
-  .pd-pick-edit{ border:0; background:none; padding:0; font-size:.84rem; font-weight:700; color:var(--accent);
+  .pd-pick-edit{ border:0; background:none; padding:0; font-size:.85rem; font-weight:700; color:var(--accent);
                  text-decoration:underline; cursor:pointer; }
-  .pd-need{ display:none; font-size:.84rem; color:var(--danger); font-weight:700; }
+  .pd-need{ display:none; font-size:.85rem; color:var(--danger); font-weight:700; }
   .pd-row.needs-picks{ background:var(--danger-soft); }
   .pd-row.needs-picks .pd-need{ display:block; }
-  .pd-table input.qty[readonly]{ background:#f5f5f4; color:var(--ink); }
+  .pd-table input.qty[readonly]{ background:var(--app-surface-2); color:var(--ink); }
   .pd-x{ border:0; background:none; color:var(--danger); font-weight:900;
          font-size:1.05rem; line-height:1; padding:.2rem .4rem; cursor:pointer; }
   .pd-empty{ color:var(--label); font-size:.92rem; padding:.6rem .2rem; }
@@ -93,27 +93,27 @@
   .pd-totals tr.grand td{ border-top:2px solid var(--ink); font-size:1.35rem;
                           font-weight:900; color:var(--ink); padding-top:.5rem; }
   .pd-extra-row{ display:grid; grid-template-columns:minmax(0,1fr) 110px 34px; gap:.4rem; margin-bottom:.4rem; }
-  .pd-extra-row input{ border:1px solid var(--border); border-radius:.45rem; padding:.38rem .5rem; font-size:.95rem; color:var(--ink); }
+  .pd-extra-row input{ border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); padding:.38rem .5rem; font-size:.95rem; color:var(--ink); }
   .pd-extra-row input.amt{ text-align:right; }
-  .pd-add{ border:1px dashed var(--border); background:none; border-radius:.5rem;
-           padding:.35rem .7rem; font-size:.82rem; font-weight:800; color:var(--accent); cursor:pointer; }
+  .pd-add{ border:1px dashed var(--border); background:none; border-radius:var(--app-radius-sm);
+           padding:.35rem .7rem; min-height:38px; font-size:.85rem; font-weight:800; color:var(--accent); cursor:pointer; }
   .pd-actions{ display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
-  .pd-errors{ border:1px solid #fecaca; background:var(--danger-soft); color:#7f1d1d;
-              border-radius:.7rem; padding:.7rem .9rem; margin-bottom:.85rem; font-size:.9rem; }
+  .pd-errors{ border:1px solid var(--app-danger-line); background:var(--danger-soft); color:var(--app-danger);
+              border-radius:var(--app-radius); padding:.7rem .9rem; margin-bottom:.85rem; font-size:.9rem; }
   .pd-errors ul{ margin:.3rem 0 0; padding-left:1.1rem; }
 
   .pd-head .pd-new{ margin-left:auto; font-size:.9rem; font-weight:700; }
   .qi-label-row{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.35rem; } .qi-label-row .form-label, .qi-label-row label{ margin:0; } .qi-open{ display:inline-flex; align-items:center; gap:.35rem; font-weight:700; min-height:36px; white-space:nowrap; flex:0 0 auto; }
   .pd-editing{ font-size:.92rem; font-weight:700; color:var(--accent); }
-  .pd-src{ padding:0 .45rem; font-size:.78rem; font-weight:800; border-radius:4px; }
-  .pd-src.b2b{ color:#1e40af; background:#dbeafe; }
-  .pd-src.app{ color:#57534e; background:#f5f5f4; }
+  .pd-src{ padding:0 .45rem; font-size:.85rem; font-weight:800; border-radius:4px; }
+  .pd-src.b2b{ color:var(--app-accent-ink); background:var(--app-accent-soft); }
+  .pd-src.app{ color:var(--app-primary); background:var(--app-surface-2); }
   .pd-all{ font-size:.88rem; font-weight:700; }
   .pd-saved{ font-size:.9rem; font-weight:700; color:var(--app-good); }
 
   /* Vender / Apagar on an open draft */
   .pd-draft-btn{ display:inline-flex; align-items:center; min-height:34px; padding:.2rem .65rem;
-                 border:1px solid var(--border); border-radius:.5rem; background:#fff;
+                 border:1px solid var(--border); border-radius:var(--app-radius-sm); background:#fff;
                  font-size:.86rem; font-weight:800; color:var(--ink); text-decoration:none; cursor:pointer; }
   .pd-draft-btn.is-sell{ background:var(--app-accent); border-color:var(--app-accent); color:#fff; }
   .pd-draft-btn.is-del{ color:var(--danger); }
@@ -125,7 +125,7 @@
   .pd-disc-f input{ width:5rem; min-height:36px; text-align:right; }
   #pd-disc-all{ min-height:36px; padding:.2rem .8rem; border:1px solid var(--app-border-strong); border-radius:999px; background:var(--app-surface); font-weight:600; font-size:.88rem; cursor:pointer; }
   /* what this customer paid last time, under the price box */
-  .pd-last{ display:block; margin-top:.2rem; font-size:.82rem; font-weight:700; color:var(--accent); white-space:nowrap; }
+  .pd-last{ display:block; margin-top:.2rem; font-size:.85rem; font-weight:700; color:var(--accent); white-space:nowrap; }
   .pd-last button{ border:0; background:none; padding:0 0 0 .3rem; font:inherit; color:var(--accent);
                    text-decoration:underline; cursor:pointer; }
 
@@ -133,11 +133,11 @@
     .pd-foot{ grid-template-columns:1fr; }
     .pd-table thead{ display:none; }
     .pd-table tr{ display:grid; grid-template-columns:1fr auto; gap:.2rem .5rem;
-                  padding:.5rem 0; border-bottom:1px solid #f5f5f4; }
+                  padding:.5rem 0; border-bottom:1px solid var(--app-surface-2); }
     .pd-table td{ border:0; padding:.1rem .2rem; }
     .pd-table td:first-child{ grid-column:1 / -1; }
     .pd-table td.num{ text-align:left; }
-    .pd-table td[data-l]::before{ content:attr(data-l) " "; font-size:.78rem;
+    .pd-table td[data-l]::before{ content:attr(data-l) " "; font-size:.85rem;
                                   color:var(--label); font-weight:700; }
     .pd-table input{ text-align:left; max-width:150px; }
   }
@@ -161,7 +161,7 @@
         <form method="post" action="{% url 'set_active_store' %}" class="d-flex flex-wrap gap-2 mt-2">
           {% csrf_token %}
           {% for s in available_stores %}
-            <button type="submit" name="store" value="{{ s.id }}" class="btn btn-sm btn-warning">{{ s.name }}</button>
+            <button type="submit" name="store" value="{{ s.id }}" class="btn btn-sm btn-outline-secondary">{{ s.name }}</button>
           {% endfor %}
         </form>
       {% endif %}
@@ -217,7 +217,7 @@
       <div class="pd-field pd-search" style="margin-bottom:.7rem;">
         <div class="qi-label-row">
           <label for="pd-prod-q">Adicionar produto (nome, marca, EAN)</label>
-          <button type="button" class="btn btn-sm btn-outline-primary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
         </div>
         <input type="text" id="pd-prod-q" autocomplete="off" placeholder="Escreva para procurar">
         <div class="pd-sugg" id="pd-prod-sugg" hidden></div>
@@ -298,7 +298,7 @@
             <tr class="grand"><td>TOTAL</td><td class="num" id="pd-t-total">0,00 EUR</td></tr>
           </table>
           <div class="pd-actions" style="margin-top:.8rem;">
-            <button type="button" class="btn btn-outline-primary" id="pd-save" disabled>Guardar</button>
+            <button type="button" class="btn btn-outline-secondary" id="pd-save" disabled>Guardar</button>
             <button type="submit" class="btn btn-primary" id="pd-submit" disabled {% if pedido_blocked %}data-blocked="1"{% endif %}>Descarregar PDF</button>
             <span class="pd-why" id="pd-block" style="display:none;">Preencha os preços em falta.</span>
           </div>

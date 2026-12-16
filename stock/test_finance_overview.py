@@ -34,7 +34,7 @@ class PayingTests(PaidStateMixin, TestCase):
         self.assertEqual(finance.bill(order)["ask"], D("25.00"))
         html = self.panel(order).content.decode()
         self.assertIn('value="25.00"', html)
-        self.assertIn("All &euro;100.00", html)
+        self.assertIn("All €100.00", html)
 
     def test_a_payment_returns_to_the_page_it_was_made_from(self):
         order = self.order()

@@ -151,9 +151,6 @@ def _price(raw):
     return value.quantize(Decimal('0.01')), True
 
 
-AVATAR_TINTS = 6
-
-
 def customer_initials(name):
     """First and last initial - "Kapaika Perfumes" reads as KP.
 
@@ -166,11 +163,6 @@ def customer_initials(name):
     if len(parts) == 1:
         return parts[0][:2].upper()
     return (parts[0][0] + parts[-1][0]).upper()
-
-
-def customer_avatar_tint(name):
-    """A colour index that never changes for a given name."""
-    return sum(ord(char) for char in (name or '')) % AVATAR_TINTS
 
 
 def _querystring(**params):

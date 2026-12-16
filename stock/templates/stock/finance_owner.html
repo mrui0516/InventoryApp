@@ -1,9 +1,10 @@
 {% extends 'stock/finance_base.html' %}
+{% load math_extras %}
 {% block finance %}
 <div class="fin-kpis">
-  <div class="fin-kpi hi"><span class="k">Still invested</span><span class="v">&euro;{{ summary.net|floatformat:2 }}</span></div>
-  <div class="fin-kpi"><span class="k">Put in</span><span class="v">&euro;{{ summary.invested|floatformat:2 }}</span>{% if summary.paid_by_owner %}<span class="s">&euro;{{ summary.paid_by_owner|floatformat:2 }} from own pocket</span>{% endif %}</div>
-  <div class="fin-kpi"><span class="k">Taken out</span><span class="v">&euro;{{ summary.out|floatformat:2 }}</span></div>
+  <div class="fin-kpi hi"><span class="k">Still invested</span><span class="v">{{ summary.net|eur }}</span></div>
+  <div class="fin-kpi"><span class="k">Put in</span><span class="v">{{ summary.invested|eur }}</span>{% if summary.paid_by_owner %}<span class="s">{{ summary.paid_by_owner|eur }} from own pocket</span>{% endif %}</div>
+  <div class="fin-kpi"><span class="k">Taken out</span><span class="v">{{ summary.out|eur }}</span></div>
 </div>
 
 <div class="fin-bar"><span></span><button type="button" class="btn btn-sm btn-primary" data-layer="own-new">+ Add</button></div>
@@ -12,7 +13,7 @@
   {% for r in rows %}
     <button type="button" class="fin-row" data-layer="own-{{ r.id }}">
       <span class="main">{{ r.get_kind_display }}{% if r.note %} &middot; {{ r.note }}{% endif %}</span>
-      <span class="amt{% if r.kind == 'out' %} neg{% endif %}">{% if r.kind == 'out' %}-{% endif %}&euro;{{ r.amount|floatformat:2 }}</span>
+      <span class="amt{% if r.kind == 'out' %} neg{% endif %}">{% if r.kind == 'out' %}-{% endif %}{{ r.amount|eur }}</span>
       <span class="sub">{{ r.date|date:"j M Y" }}{% if not shop %} &middot; {{ r.store.name }}{% endif %}</span>
       <span class="sub">{{ r.get_method_display }}</span>
     </button>
@@ -20,7 +21,7 @@
       <div data-part="title">{{ r.get_kind_display }} &middot; {{ r.date|date:"j M Y" }}</div>
       <div data-part="body">{% include "stock/_finance_owner_form.html" with row=r %}</div>
       <div data-part="foot">
-        <form method="post" action="{% url 'finance_owner_delete' r.id %}" onsubmit="return confirm('Delete this entry of €{{ r.amount|floatformat:2 }}?');">
+        <form method="post" action="{% url 'finance_owner_delete' r.id %}" onsubmit="return confirm('Delete this entry of {{ r.amount|eur }}?');">
           {% csrf_token %}<button type="submit" class="btn btn-outline-danger">Delete</button>
         </form>
       </div>

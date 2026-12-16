@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Order Correction Center{% endblock %}
 
 {% block content %}
@@ -11,10 +12,10 @@
 
   .cc-head{ display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.7rem; }
   .cc-head .spacer{ flex:1 1 auto; }
-  .cc-tag{ font-size:.74rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+  .cc-tag{ font-size:.85rem; font-weight:800;
            color:var(--acc-ink); background:var(--app-accent-soft); border:1px solid var(--app-accent-line);
            border-radius:999px; padding:.15rem .55rem; }
-  .cc-store{ font-size:.82rem; font-weight:700; color:var(--app-primary); background:var(--app-surface-2);
+  .cc-store{ font-size:.85rem; font-weight:700; color:var(--app-primary); background:var(--app-surface-2);
              border:1px solid var(--line); border-radius:999px; padding:.15rem .6rem; }
 
   .cc-query{ border:1px solid var(--line); border-radius:var(--app-radius); background:var(--app-surface);
@@ -45,17 +46,17 @@
   .cc-open .t{ color:var(--muted); }
   .cc-open .i{ font-weight:800; color:var(--app-primary); }
   .cc-open .c{ font-weight:600; }
-  .cc-open .c small{ display:block; font-size:.82rem; font-weight:600; color:var(--muted);
+  .cc-open .c small{ display:block; font-size:.85rem; font-weight:600; color:var(--muted);
                      overflow:hidden; text-overflow:ellipsis; }
   .cc-open .s{ color:var(--app-primary); font-size:.88rem; }
   .cc-open .q,.cc-open .a{ text-align:right; }
-  .cc-open .q small{ color:var(--muted); }
+  .cc-open .q small{ font-size:.85rem; color:var(--muted); }
   .cc-open .a{ font-weight:800; }
   .cc-print{ flex:0 0 4.4rem; display:grid; place-items:center; font-size:.86rem; font-weight:700;
              color:var(--acc-ink); text-decoration:none; border-left:1px solid var(--line); }
   .cc-print:hover{ background:var(--app-accent-soft); }
   .cc-headrow{ background:var(--app-surface-2); }
-  .cc-headrow .cc-open{ font-size:.74rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em;
+  .cc-headrow .cc-open{ font-size:.85rem; font-weight:800;
                         color:var(--muted); cursor:default; }
   .cc-headrow .cc-open:hover{ background:none; }
   .cc-day{ display:flex; justify-content:space-between; gap:.6rem; flex-wrap:wrap; padding:.38rem .75rem;
@@ -76,10 +77,10 @@
   .cc-log-item{ padding:.5rem .75rem; border-bottom:1px solid var(--line); font-size:.9rem; }
   .cc-log-item:last-child{ border-bottom:0; }
   .cc-log-top{ display:flex; justify-content:space-between; gap:.5rem; align-items:baseline; }
-  .cc-act{ font-size:.74rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em;
+  .cc-act{ font-size:.85rem; font-weight:800;
            padding:.08rem .45rem; border-radius:999px; background:var(--app-accent-soft); color:var(--acc-ink); }
   .cc-act.delete{ background:var(--app-danger-soft); color:var(--app-danger); }
-  .cc-when{ font-size:.84rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .cc-when{ font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
   .cc-log-item .who{ color:var(--app-primary); font-weight:600; }
   .cc-log-item .why{ color:var(--ink); margin-top:.15rem; }
   .cc-log-item a{ font-weight:700; color:var(--acc-ink); text-decoration:none; }
@@ -137,7 +138,7 @@
       {% for group in order_date_groups %}
         <div class="cc-day">
           <span class="d">{{ group.date|date:"D j M Y" }}</span>
-          <span class="tot">{{ group.count }} order{{ group.count|pluralize }} &middot; EUR {{ group.amount|floatformat:2 }}</span>
+          <span class="tot">{{ group.count }} order{{ group.count|pluralize }} &middot; {{ group.amount|eur }}</span>
         </div>
         {% for order in group.orders %}
           <div class="cc-row{% if store_is_all %} with-store{% endif %}">
@@ -147,7 +148,7 @@
               <span class="c">{% if order.customer %}{{ order.customer.name }}{% else %}Walk-in{% endif %}{% if order.note %}<small>{{ order.note }}</small>{% endif %}</span>
               {% if store_is_all %}<span class="s">{{ order.view_store }}</span>{% endif %}
               <span class="q">{{ order.view_total_qty }}<small> pcs</small></span>
-              <span class="a">EUR {{ order.view_total_amount|floatformat:2 }}</span>
+              <span class="a">{{ order.view_total_amount|eur }}</span>
             </a>
             <a class="cc-print" href="{% url 'sale_order_detail' order.id %}">Print</a>
           </div>
@@ -173,7 +174,7 @@
           <div class="cc-log-top">
             <span><span class="cc-act{% if log.action == 'delete' %} delete{% endif %}">{{ log.action }}</span>
               {% if log.order %}<a href="{% url 'sale_order_correction_edit' log.order.id %}">#{{ log.order_id_snapshot }}</a>{% else %}<b>#{{ log.order_id_snapshot }}</b>{% endif %}</span>
-            <span class="cc-when">{{ log.created_at|date:"Y-m-d H:i" }}</span>
+            <span class="cc-when">{{ log.created_at|date:"j M Y H:i" }}</span>
           </div>
           <div class="who">{% if log.changed_by %}{{ log.changed_by.username }}{% else %}Unknown{% endif %}</div>
           {% if log.reason %}<div class="why">{{ log.reason }}</div>{% endif %}

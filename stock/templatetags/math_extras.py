@@ -35,3 +35,13 @@ def eur_pt(value):
         return money(Decimal(str(value)))
     except Exception:
         return ''
+
+
+@register.filter
+def eur(value):
+    """``1234.5`` -> ``€1,234.50``: every amount on the staff's screens."""
+    try:
+        amount = Decimal(str(value if value not in (None, '') else 0)).quantize(Decimal('0.01'))
+    except Exception:
+        return ''
+    return f"{'-' if amount < 0 else ''}€{abs(amount):,.2f}"

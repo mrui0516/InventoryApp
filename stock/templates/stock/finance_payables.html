@@ -1,22 +1,23 @@
 {% extends 'stock/finance_base.html' %}
+{% load math_extras %}
 {% block finance %}
 <div class="fin-kpis">
-  <div class="fin-kpi hi"><span class="k">Owed to suppliers</span><span class="v">&euro;{{ owed|floatformat:"2g" }}</span></div>
-  <div class="fin-kpi"><span class="k">Overdue</span><span class="v{% if overdue %} neg{% endif %}">&euro;{{ overdue|floatformat:"2g" }}</span></div>
-  {% for s in by_shop %}<div class="fin-kpi"><span class="k">{{ s.label }}</span><span class="v">&euro;{{ s.owed|floatformat:"2g" }}</span></div>{% endfor %}
+  <div class="fin-kpi hi"><span class="k">Owed to suppliers</span><span class="v">{{ owed|eur }}</span></div>
+  <div class="fin-kpi"><span class="k">Overdue</span><span class="v{% if overdue %} neg{% endif %}">{{ overdue|eur }}</span></div>
+  {% for s in by_shop %}<div class="fin-kpi"><span class="k">{{ s.label }}</span><span class="v">{{ s.owed|eur }}</span></div>{% endfor %}
 </div>
 {% if forecast %}<section class="fin-card" aria-label="When it is due"><h2>When it is due</h2>{% include "stock/_finance_forecast.html" %}</section>{% endif %}
 
 {% for g in groups %}
   <section class="fin-card" aria-label="{{ g.supplier }}">
-    <div class="fin-top"><h2>{{ g.supplier }}</h2><b>&euro;{{ g.owed|floatformat:"2g" }}</b></div>
+    <div class="fin-top"><h2>{{ g.supplier }}</h2><b>{{ g.owed|eur }}</b></div>
     {% for o in g.orders %}
       <div class="fin-bill{% if o.overdue %} late{% endif %}" data-panel="{% url 'finance_payment_panel' o.order.id %}?next={{ request.get_full_path|urlencode }}">
         <span class="fin-day">{% if o.next_due %}<b>{{ o.next_due|date:"j" }}</b>{{ o.next_due|date:"M" }}{% else %}&ndash;{% endif %}</span>
         <span class="what"><b>#{{ o.order.id }}{% if o.order.invoice_no %} &middot; {{ o.order.invoice_no }}{% endif %}</b>
-          <small>{% if o.next_due %}<span class="{% if o.overdue %}neg{% endif %}">{% if o.overdue %}Overdue{% else %}Due{% endif %} {{ o.next_due|date:"j M Y" }}</span>{% else %}Paid too much{% endif %}{% if o.order.pay_instalments > 1 %} &middot; {{ o.order.pay_instalments }} instalments{% endif %}{% if o.order.status == 'pending_receipt' %} &middot; on the way{% endif %}{% if o.paid %} &middot; paid &euro;{{ o.paid|floatformat:"2g" }} of &euro;{{ o.due|floatformat:"2g" }}{% endif %}</small>
-          {% if not shop %}<small>{% for s in o.shops %}{{ s.label }} {% if s.unpaid or s.owed < -1 %}<b class="sh">&euro;{{ s.owed|floatformat:"2g" }}</b>{% else %}paid{% endif %}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</small>{% endif %}</span>
-        <span class="fig{% if o.owed < 0 %} neg{% endif %}">&euro;{{ o.owed|floatformat:"2g" }}</span>
+          <small>{% if o.next_due %}<span class="{% if o.overdue %}neg{% endif %}">{% if o.overdue %}Overdue{% else %}Due{% endif %} {{ o.next_due|date:"j M Y" }}</span>{% else %}Paid too much{% endif %}{% if o.order.pay_instalments > 1 %} &middot; {{ o.order.pay_instalments }} instalments{% endif %}{% if o.order.status == 'pending_receipt' %} &middot; on the way{% endif %}{% if o.paid %} &middot; paid {{ o.paid|eur }} of {{ o.due|eur }}{% endif %}</small>
+          {% if not shop %}<small>{% for s in o.shops %}{{ s.label }} {% if s.unpaid or s.owed < -1 %}<b class="sh">{{ s.owed|eur }}</b>{% else %}paid{% endif %}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</small>{% endif %}</span>
+        <span class="fig{% if o.owed < 0 %} neg{% endif %}">{{ o.owed|eur }}</span>
         <button type="button" class="btn btn-sm {% if o.owed > 0 %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-panel="{% url 'finance_payment_panel' o.order.id %}?next={{ request.get_full_path|urlencode }}" aria-label="{% if o.owed > 0 %}Pay{% else %}Open{% endif %} #{{ o.order.id }}">{% if o.owed > 0 %}Pay{% else %}Open{% endif %}</button>
       </div>
     {% endfor %}
@@ -30,9 +31,9 @@
   {% for p in recent %}
     <div class="fin-row">
       <span class="main">#{{ p.inbound_order_id }}{% if p.inbound_order.supplier %} &middot; {{ p.inbound_order.supplier.name }}{% endif %}</span>
-      <span class="amt">&euro;{{ p.amount|floatformat:2 }}</span>
+      <span class="amt">{{ p.amount|eur }}</span>
       <span class="sub">{{ p.paid_on|date:"j M" }} &middot; {{ p.store.name }} &middot; {{ p.get_method_display }}</span>
-      <form method="post" action="{% url 'finance_payment_delete' p.id %}" onsubmit="return confirm('Delete this payment of €{{ p.amount|floatformat:2 }}?');" style="justify-self:end">
+      <form method="post" action="{% url 'finance_payment_delete' p.id %}" onsubmit="return confirm('Delete this payment of {{ p.amount|eur }}?');" style="justify-self:end">
         {% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
       </form>
       {% if p.parts %}<div class="fin-split-row">{% include "stock/_payment_split.html" with next="" %}</div>{% endif %}

@@ -167,6 +167,19 @@ def page_url(params, **changes):
     return f"{base}?{urlencode(clean)}" if clean else base
 
 
+def range_text(start, end):
+    """``16 Dec 2026``, ``1 – 16 Dec 2026``, ``16 Nov – 16 Dec 2026``."""
+    last = f'{end.day} {end:%b %Y}'
+    if start == end:
+        return last
+    first = f'{start.day}'
+    if start.year != end.year:
+        first += f' {start:%b %Y}'
+    elif start.month != end.month:
+        first += f' {start:%b}'
+    return f'{first} – {last}'
+
+
 # ---------------------------------------------------------------- sales
 def _pay_display(pay):
     return [
@@ -753,6 +766,7 @@ def orders_page(request):
         'layout': params['layout'],
         'calendar_mode': params['layout'] == 'calendar',
         'start_date': start.isoformat(),
+        'range_text': range_text(start, end),
         'end_date': end.isoformat(),
         'q': params['q'],
         'payment': params['payment'],
@@ -1036,7 +1050,7 @@ def inbound_order_pdf(request, order_id):
         summary.append((f'IVA {order.iva_rate:.0f}%', 'included'))
     if order.shipping:
         summary.append(('Shipping', 'its share included' if store is not None
-                        else f'EUR {order.shipping:,.2f} included'))
+                        else f'€{order.shipping:,.2f} included'))
     pdf = inbound_report_pdf.build_inbound_doc_pdf(
         profile=PrintProfile.get_for_store(store),
         title=f'INBOUND #{order.id}',

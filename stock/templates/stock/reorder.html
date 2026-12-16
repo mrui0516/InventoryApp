@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load l10n %}
 {% block title %}Reorder{% endblock %}
 {% block content %}
@@ -20,7 +21,7 @@
   .ro-cols.mv, .ro-row.mv{ grid-template-columns:44px minmax(0,1fr) 7rem 5.4rem 5.4rem 4.4rem 5.2rem; }
   .ro-cols span.q{ text-align:center; }
   .ro-row{ border-top:1px solid var(--app-border); }
-  .ro-img{ width:44px; height:44px; object-fit:contain; border-radius:6px; background:#fff; border:1px solid var(--app-border); }
+  .ro-img{ width:44px; height:44px; object-fit:contain; border-radius:var(--app-radius-xs); background:#fff; border:1px solid var(--app-border); }
   .ro-name{ min-width:0; }
   .ro-name a{ display:block; color:var(--app-text); font-weight:700; text-decoration:none; overflow-wrap:anywhere; line-height:1.3; }
   .ro-name a:hover{ text-decoration:underline; }
@@ -74,7 +75,7 @@
     <input type="hidden" name="supplier" value="{{ b.supplier_id|default_if_none:''|unlocalize }}">
     <div class="ro-top"><b>{{ b.name|default:"No supplier yet" }}</b><small>{{ b.lines|length }} product{{ b.lines|length|pluralize }}{% if b.out %}, {{ b.out }} out of stock{% endif %}</small><small>{% if b.measured %}Delivers in {{ b.lead }} days{% else %}Delivery time not measured, {{ b.lead }} days used{% endif %}</small></div>
     {% include 'stock/_reorder_lines.html' with lines=b.lines move=None %}
-    <div class="ro-foot"><span data-ro-sum>{{ b.units }} units &middot; &euro;{{ b.amount|floatformat:2 }}</span><button type="submit" class="btn btn-primary">Open in Inbound</button></div>
+    <div class="ro-foot"><span data-ro-sum>{{ b.units }} units &middot; {{ b.amount|eur }}</span><button type="submit" class="btn btn-primary">Open in Inbound</button></div>
   </form>
   {% empty %}<div class="ro-card ro-none">Nothing to buy now.</div>{% endfor %}
 </div>

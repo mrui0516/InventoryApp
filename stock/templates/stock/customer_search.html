@@ -1,9 +1,10 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load contact_tags %}
-{% block title %}Customer Management{% endblock %}
+{% block title %}Customers{% endblock %}
 
 {% block content %}
-<div class="container my-3 cl-page">
+<div class="cl-page">
 <style>
   /* Colours come from app.css, not from this page: the previous pass invented
      its own greys and the secondary text ended up too pale to read. */
@@ -21,50 +22,20 @@
     --warn:var(--app-warn);
   }
   /* Three sizes only, and secondary text keeps real contrast. */
-  .cl-page{ --t-body:.95rem; --t-sub:.86rem; --t-cap:.74rem; }
+  .cl-page{ --t-body:.95rem; --t-sub:.86rem; --t-cap:.85rem; }
 
   .cl-top{ display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.65rem; }
   .cl-top h1{ margin:0; font-size:1.25rem; font-weight:800; letter-spacing:-.01em; color:var(--ink); }
   .cl-top .spacer{ flex:1 1 auto; }
 
-  .cl-stats{ display:flex; gap:1.15rem; flex-wrap:wrap; align-items:baseline;
-             border:1px solid var(--line); border-radius:var(--app-radius);
-             background:var(--surface); padding:.5rem .8rem; margin-bottom:.65rem; }
-  .cl-stat{ display:flex; align-items:baseline; gap:.35rem; font-size:var(--t-sub);
-            color:var(--muted); font-weight:600; }
-  .cl-stat b{ font-size:1rem; color:var(--ink); font-weight:800;
-              font-variant-numeric:tabular-nums; }
-  .cl-stat.debt b{ color:var(--danger); }
-
   .cl-filters{ border:1px solid var(--line); border-radius:var(--app-radius);
                background:var(--surface); padding:.65rem .8rem; margin-bottom:.65rem;
                display:grid; gap:.55rem; }
-  /* The search field was the whole width; it needs about 20 characters, not a
-     whole row, so the chips can share the line on a wide screen. */
-  .cl-searchrow{ display:flex; gap:.4rem; align-items:center; }
-  .cl-searchrow input{ flex:0 1 22rem; min-width:0; border:1px solid var(--line-strong);
-                       border-radius:var(--app-radius-sm); padding:.42rem .65rem;
-                       font-size:var(--t-body); color:var(--ink); }
-  .cl-searchrow input:focus{ outline:none; border-color:#93c5fd;
-                             box-shadow:0 0 0 .18rem rgba(59,166,241,.16); }
-  .cl-chiprow{ display:flex; gap:.9rem; flex-wrap:wrap; }
-  .cl-chipset{ display:flex; gap:.25rem; flex-wrap:wrap; align-items:center; }
-  .cl-chipset .cap{ font-size:var(--t-cap); font-weight:800; text-transform:uppercase;
-                    letter-spacing:.06em; color:var(--muted); margin-right:.1rem; }
-  .cl-chip{ display:inline-flex; align-items:center; gap:.28rem; padding:.26rem .6rem;
-            border-radius:999px; border:1px solid var(--line-strong);
-            background:var(--surface); color:var(--app-primary);
-            font-size:var(--t-sub); font-weight:700; text-decoration:none; white-space:nowrap; }
-  .cl-chip:hover{ border-color:var(--accent); color:var(--accent-ink); }
-  .cl-chip.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
-  .cl-chip .n{ font-variant-numeric:tabular-nums; font-weight:800; opacity:.85; }
-
   .cl-tablewrap{ border:1px solid var(--line); border-radius:var(--app-radius);
                  background:var(--surface); overflow:hidden; box-shadow:var(--app-shadow); }
   .cl-scroll{ overflow-x:auto; }
   table.cl{ width:100%; border-collapse:collapse; }
-  table.cl th{ font-size:var(--t-cap); text-transform:uppercase; letter-spacing:.05em;
-               color:var(--muted); font-weight:800; text-align:left; white-space:nowrap;
+  table.cl th{ font-size:var(--t-cap); color:var(--muted); font-weight:700; text-align:left; white-space:nowrap;
                padding:.5rem .6rem; border-bottom:1px solid var(--line-strong);
                background:var(--surface-2); }
   table.cl th a{ color:inherit; text-decoration:none; }
@@ -81,14 +52,8 @@
      customer always wears the same colour. */
   .cl-who{ display:flex; align-items:center; gap:.55rem; min-width:0; }
   .cl-av{ flex:0 0 auto; width:34px; height:34px; border-radius:50%;
-          display:grid; place-items:center; font-size:.76rem; font-weight:800;
-          letter-spacing:.02em; border:1px solid rgba(0,0,0,.06); }
-  .cl-av[data-t="0"]{ background:#e0e7ff; color:#3730a3; }
-  .cl-av[data-t="1"]{ background:#dcfce7; color:#14532d; }
-  .cl-av[data-t="2"]{ background:#fef3c7; color:#78350f; }
-  .cl-av[data-t="3"]{ background:#ede9fe; color:#4c1d95; }
-  .cl-av[data-t="4"]{ background:#cffafe; color:#164e63; }
-  .cl-av[data-t="5"]{ background:#ffe4e6; color:#881337; }
+          display:grid; place-items:center; font-size:.85rem; font-weight:700;
+          background:var(--surface-2); color:var(--app-primary); border:1px solid var(--line); }
   .cl-whotext{ min-width:0; }
   .cl-name{ font-weight:700; color:var(--ink); text-decoration:none;
             font-size:var(--t-body); }
@@ -99,10 +64,6 @@
   .cl-money{ font-variant-numeric:tabular-nums; font-weight:700; }
   .cl-debt{ color:var(--danger); font-weight:800; }
   .cl-zero{ color:var(--muted); font-weight:600; }
-  .cl-tag{ display:inline-block; margin-left:.3rem; padding:.08rem .4rem;
-           border-radius:var(--app-radius-xs); font-size:var(--t-cap); font-weight:800;
-           background:#ede9fe; color:#4c1d95; border:1px solid #c4b5fd;
-           vertical-align:.08em; }
   .cl-state{ font-size:var(--t-sub); font-weight:700; }
   .cl-state.success{ color:var(--good); }
   .cl-state.warning{ color:var(--warn); }
@@ -151,49 +112,28 @@
     .cl-m-fig{ display:block; margin-left:auto; text-align:right; white-space:nowrap;
                font-weight:800; font-size:.98rem; font-variant-numeric:tabular-nums; color:var(--ink); }
     .cl-m-fig.debt{ color:var(--danger); }
-    .cl-m-fig small{ display:block; font-size:.72rem; font-weight:800; color:var(--muted);
-                     text-transform:uppercase; letter-spacing:.04em; }
+    .cl-m-fig small{ display:block; font-size:.85rem; font-weight:600; color:var(--muted); }
     table.cl td.cl-glance{ display:flex; gap:.2rem .65rem; flex-wrap:wrap; align-items:baseline; width:auto;
                 margin:.2rem 0 0 calc(34px + .55rem); font-size:var(--t-sub);
                 color:var(--app-primary); font-weight:600; }
     table.cl tbody tr[data-panel]:active{ background:var(--app-accent-soft); }
     .cl-hide-sm{ display:none !important; }
-    .cl-sortbar{ display:flex !important; }
-    .cl-searchrow input{ flex:1 1 auto; }
-    .cl-stats{ gap:.75rem; padding:.45rem .65rem; }
-    .cl-chiprow{ gap:.5rem; }
   }
-  /* Status and sort are folded on a phone; on a wide screen the fold is
-     always open and its label hidden, so nothing changes there. */
-  .cl-fold > summary{ display:none; cursor:pointer; font-size:.88rem; font-weight:700;
-                      color:var(--accent-ink); margin-bottom:.35rem; }
-  .cl-fold{ display:contents; }
-  @media (max-width: 860px){
-    /* after the base rule on purpose: same specificity, so order decides */
-    .cl-fold > summary{ display:list-item; }
-    .cl-fold{ display:block; width:100%; }
-    .cl-fold[open] .cl-chipset + .cl-chipset{ margin-top:.45rem; }
-  }
-  .cl-sortbar{ display:none; }
 </style>
 
   <div class="cl-top">
-    <h1>Customer Management</h1>
+    <h1>Customers</h1>
     <div class="spacer"></div>
     {% if show_sensitive %}
       <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCustomerModal">+&nbsp;Add<span class="d-none d-sm-inline">&nbsp;customer</span></button>
     {% endif %}
   </div>
 
-  <div class="cl-stats">
-    <div class="cl-stat"><b>{{ customer_summary.customer_count }}</b> shown</div>
-    <div class="cl-stat"><b>{{ customer_summary.active_count }}</b> active (60d)</div>
-    <div class="cl-stat"><b>{{ customer_summary.new_count }}</b> no orders</div>
-    {% if show_sensitive %}
-      <div class="cl-stat debt"><b>EUR {{ customer_summary.open_balance_total|floatformat:2 }}</b> open in {{ customer_summary.open_balance_count }}</div>
-    {% else %}
-      <div class="cl-stat"><b>{{ customer_summary.with_orders_count }}</b> returning</div>
-    {% endif %}
+  <div class="op-kpis">
+    {% if show_sensitive %}<a class="op-kpi" href="?{{ qs_without_status }}status=debt"><span class="k">Open balance</span><span class="v">{{ customer_summary.open_balance_total|eur }}</span><span class="s">{{ customer_summary.open_balance_count }} customer{{ customer_summary.open_balance_count|pluralize }}</span></a>{% endif %}
+    <a class="op-kpi" href="?{{ qs_without_status }}status=active"><span class="k">Active</span><span class="v">{{ customer_summary.active_count }}</span><span class="s">of {{ customer_summary.customer_count }}, 60 days</span></a>
+    <a class="op-kpi m-hide" href="?{{ qs_without_status }}status=new"><span class="k">No orders yet</span><span class="v">{{ customer_summary.new_count }}</span></a>
+    {% if not show_sensitive %}<div class="op-kpi"><span class="k">Returning</span><span class="v">{{ customer_summary.with_orders_count }}</span></div>{% endif %}
   </div>
 
   <div class="cl-filters">
@@ -268,25 +208,23 @@
             <tr data-panel="{% url 'customer_panel' customer.id %}" data-focus="c-{{ customer.id }}">
               <td class="cl-cell-who">
                 <div class="cl-who">
-                  <span class="cl-av" data-t="{{ customer.avatar_tint }}" aria-hidden="true">{{ customer.initials }}</span>
+                  <span class="cl-av" aria-hidden="true">{{ customer.initials }}</span>
                   <span class="cl-whotext">
                     <a class="cl-name" href="{% url 'customer_detail' customer.id %}" data-panel="{% url 'customer_panel' customer.id %}">{{ customer.name }}</a>
-                    {% if customer.is_revenda %}<span class="cl-tag">Revenda</span>{% endif %}
+                    {% if customer.is_revenda %}<span class="ch-tag revenda">Revenda</span>{% endif %}
                     {% if show_sensitive and customer.nif %}<div class="cl-sub">NIF {{ customer.nif }}</div>{% endif %}
                   </span>
                 </div>
                 {% if show_sensitive and customer.balance_due > 0 %}
-                  <span class="cl-m-fig debt">EUR {{ customer.balance_due|floatformat:"2g" }}<small>owes</small></span>
+                  <span class="cl-m-fig debt">{{ customer.balance_due|eur }}<small>owes</small></span>
                 {% elif show_sales_sensitive %}
-                  <span class="cl-m-fig">EUR {{ customer.total_spent|floatformat:"2g" }}<small>spent</small></span>
+                  <span class="cl-m-fig">{{ customer.total_spent|eur }}<small>spent</small></span>
                 {% endif %}
               </td>
 
               {# Phone only: the line you scan without opening anything. #}
               <td class="cl-glance">
-                {% if customer.phone %}<span>{{ customer.phone }}</span>{% endif %}
-                <span>{{ customer.total_orders }} order{{ customer.total_orders|pluralize }}</span>
-                {% if customer.last_order_at %}<span>{{ customer.last_order_at|date:"Y-m-d" }}</span>{% endif %}
+                <span>{{ customer.total_orders }} order{{ customer.total_orders|pluralize }}{% if customer.last_order_at %} &middot; {{ customer.last_order_at|date:"j M Y" }}{% endif %}</span>
                 <span class="cl-state {{ customer.activity_class }}">{{ customer.activity_label }}</span>
               </td>
 
@@ -299,17 +237,17 @@
               <td class="num cl-num cl-hide-sm">{{ customer.total_orders }}</td>
               <td class="cl-hide-sm">
                 {% if customer.last_order_at %}
-                  <span class="cl-num">{{ customer.last_order_at|date:"Y-m-d" }}</span>
+                  <span class="cl-num">{{ customer.last_order_at|date:"j M Y" }}</span>
                 {% else %}
                   <span class="cl-sub">&mdash;</span>
                 {% endif %}
                 <span class="cl-state {{ customer.activity_class }}">{{ customer.activity_label }}</span>
               </td>
               {% if show_sales_sensitive %}
-                <td class="num cl-money cl-hide-sm{% if not customer.total_spent %} cl-zero{% endif %}">{{ customer.total_spent|floatformat:2 }}</td>
+                <td class="num cl-money cl-hide-sm{% if not customer.total_spent %} cl-zero{% endif %}">{{ customer.total_spent|eur }}</td>
               {% endif %}
               {% if show_sensitive %}
-                <td class="num cl-money cl-hide-sm{% if customer.balance_due > 0 %} cl-debt{% else %} cl-zero{% endif %}">{{ customer.balance_due|floatformat:2 }}</td>
+                <td class="num cl-money cl-hide-sm{% if customer.balance_due > 0 %} cl-debt{% else %} cl-zero{% endif %}">{{ customer.balance_due|eur }}</td>
               {% endif %}
               <td class="cl-hide-sm">
                 <a class="cl-act" href="{% url 'customer_detail' customer.id %}">Profile</a>
@@ -358,12 +296,6 @@
   </div>
 
 </div>
-
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    // A tap on a row (or the name) opens the side panel (base.html).
-  });
-</script>
 
 {% if show_sensitive %}{% include 'stock/_add_customer_modal.html' %}{% endif %}
 {% endblock %}

@@ -95,6 +95,7 @@ InventoryApp/
     │   ├── submissions.py            # 一次性提交令牌：在记录的同一事务里写入 FormSubmission
     │   ├── summaries.py              # DailySalesSummary 重算
     │   ├── dashboard.py              # 月度快照、环比、销售目标、多店对比
+    │   ├── sales_bars.py             # 小柱状图的数据：by_day（近 14 天）、by_week（近 12 周）；由 _bars.html 画成纯 HTML
     │   ├── audit.py                  # Settings → Audit 各页面的数据
     │   ├── names.py                  # 品牌 / 系列 / 名称的统一写法（每词首字母大写，缩写与代码保留）
     │   ├── sell_through.py           # 看板 Sell-through：近 90 天到货 → 跌破低库存线用了几天
@@ -665,6 +666,7 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 
 ### 5.0g 补货建议（2026-12-16，迁移 0103，两个设置字段）
 
+- `services/reorder.py` 的 `days_left(product_id)` 给产品页估算还能卖几天，与 `suggestions()` 用同一窗口和天数。`services/dashboard.py` 的 `payment_rows(totals)` 是付款占比条的唯一数据来源（Today、订单页）。
 - `services/reorder.py` 的 `suggestions()` 只读，返回 `moves`（店 → 店）和 `buys`（按供应商）。常量 `WINDOW` 60、`SAFETY` 7、`MIN_DAYS` 14、`LONGEST` 45；`BusinessSettings.reorder_cover_days` / `reorder_lead_days` 在 Rules 改。
 - 可卖数用 `full_price_units`（扣掉样品）；在途用 `InboundPendingItem.quantity`，有 `allocation` 的算到对应店铺，避免给快到货的店再调货。没有店铺的批次只算进总数，不能调。
 - 调货表单直接 POST 到 `stock_transfers`（`action=move`，`next=/reorder/`）。买货由 `reorder_views.reorder_view` 存进 session `reorder_to_inbound`，转到 `/inbound/?reorder=1`；`inbound_prefill` 输出 `reorderLines`，页面触发和 Quick import 同一个 `quickimport:apply` 事件。下单成功后才清掉，所以刷新不丢。
@@ -803,6 +805,8 @@ Excel 和 PDF 用**同一套判断和同一组颜色**，两份文件不会互�
 - **出货/POS 视觉-工艺重设计（2026-07，impeccable `shape`）**：`outbound.html` 内联 `<style>` 全量硬编码色收敛到 `app.css` 令牌（`--app-accent*`/`--app-surface-2`/`--app-border*`/语义 `--app-warn/danger/good` + `-soft`），移除装饰渐变（`.review-stat.highlight` 渐变→纯 `--app-accent-soft`）；确认按钮 `btn-danger`→`btn-primary`（红仅留给破坏性删行）；移除 chrome emoji；Review 侧栏改收据式（label/value 单行 + `tabular-nums` + 放大 Total 锚点）；`.operation-card` 圆角对齐 `--app-radius`、字重从铺满 `900` 收敛为层级；购物车 `thead` 改小号大写数据表头；新增 `.pos-title`（`--font-display`）。**仅视觉层，交互/数据契约/校验/弹窗不变**。项目根新增 `PRODUCT.md`（impeccable `init`：register=product、品牌人格 sharp·data-confident、anti-ref、5 条设计原则、WCAG AA）作为设计决策锚点。
 - **图表调色板令牌化**：`--chart-1..5` 定为易读分类色（`#2563eb/#10b981/#f59e0b/#7c3aed/#64748b`）；`base.html` 头部一次性读入 `window.CHART_PALETTE`（含硬编码回退），支付占比 doughnut（`sales_records`/`customer_detail`）改读之。
 - **仍待**：部分页面其余 `border-radius` 字面值（`1rem`/`.85rem` 等，卡片外元素）、更多 Chart.js 单序列颜色改读 `window.CHART_PALETTE`、彻底消除内联 `<style>`（把共享片段收敛为 `app.css` 组件）。
+
+**一致性由测试守住**（`stock/test_ui_consistency.py`，2026-12-16）：员工模板里写死颜色、字号小于 .85rem、用三种以外的按钮、金额不走 `|eur` 过滤器，测试都会失败。图表配色、WhatsApp 绿、小票灰度在测试的例外表里。客户页面（`wholesale_*`、`portal_*`、`catalog.html`）不受此约束。
 
 ### 6.1 整体布局：左侧固定侧边栏（经典 ERP 布局）
 - `base.html` 采用左侧固定侧边栏（`.erp-sidebar`，深色，宽 `--sidebar-w:248px`）+ 右侧内容区（`.erp-content`，`margin-left:248px`）的经典 ERP 布局，替代原先的顶部水平导航栏。

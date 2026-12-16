@@ -17,7 +17,7 @@
     border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
   .aud-tabs a.on{ color:var(--app-text); border-bottom-color:var(--app-accent); }
   .aud-badge{ display:inline-block; min-width:1.2rem; padding:0 .3rem; margin-left:.25rem; border-radius:999px;
-    background:#b42318; color:#fff; font-size:.72rem; line-height:1.2rem; text-align:center; }
+    background:var(--app-danger); color:#fff; font-size:.85rem; line-height:1.2rem; text-align:center; }
   .aud-filters{ display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:.7rem; }
   .aud-filters form{ flex:0 1 18rem; }
   .aud-filters input[type=search]{ width:100%; }
@@ -26,8 +26,8 @@
   .aud-seg a.on{ background:var(--app-text); color:#fff; }
 
   .aud-list{ background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
-  .aud-day{ padding:.4rem .75rem; font-size:.85rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
-    color:var(--app-muted); background:var(--app-bg, #f6f7f9); border-bottom:1px solid var(--app-border); }
+  .aud-day{ padding:.4rem .75rem; font-size:.85rem; font-weight:800;
+    color:var(--app-muted); background:var(--app-bg, var(--app-surface-2)); border-bottom:1px solid var(--app-border); }
   .aud-row{ display:grid; grid-template-columns:3.2rem minmax(0,1fr) auto; gap:.2rem .75rem; align-items:baseline;
     padding:.55rem .75rem; border-bottom:1px solid var(--app-border); }
   .aud-row:last-child{ border-bottom:0; }
@@ -38,9 +38,9 @@
   .aud-tag{ font-size:.85rem; font-weight:800; padding:.08rem .45rem; border-radius:999px; white-space:nowrap; }
   .aud-tag.info{ background:var(--app-accent-soft); color:var(--app-accent-ink, var(--app-accent)); }
   .aud-tag.warn{ background:var(--app-warn-soft); color:var(--app-warn); }
-  .aud-tag.danger{ background:#fdecec; color:#b42318; }
-  .aud-tag.ok{ background:#e7f6ec; color:#1a7f3c; }
-  .aud-tag.muted{ background:var(--app-bg, #f1f3f5); color:var(--app-muted); }
+  .aud-tag.danger{ background:var(--app-danger-soft); color:var(--app-danger); }
+  .aud-tag.ok{ background:var(--app-good-soft); color:var(--app-good); }
+  .aud-tag.muted{ background:var(--app-bg, var(--app-surface-2)); color:var(--app-muted); }
   .aud-name{ font-weight:700; color:var(--app-text); text-decoration:none; overflow-wrap:anywhere; }
   a.aud-name:hover{ text-decoration:underline; }
   .aud-detail{ color:var(--app-primary, var(--app-text)); font-size:.88rem; font-variant-numeric:tabular-nums; }
@@ -52,8 +52,8 @@
   .aud-more summary{ font-size:.85rem; color:var(--app-accent); cursor:pointer; margin-top:.15rem; }
   .aud-side{ font-size:.85rem; color:var(--app-muted); white-space:nowrap; text-align:right; }
   .aud-fig{ font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
-  .aud-fig.down{ color:#b42318; }
-  .aud-fig.up{ color:#1a7f3c; }
+  .aud-fig.down{ color:var(--app-danger); }
+  .aud-fig.up{ color:var(--app-good); }
   .aud-empty{ padding:2rem 1rem; text-align:center; color:var(--app-muted); }
   .aud-pages{ display:flex; justify-content:center; align-items:center; gap:.75rem; margin-top:.75rem; font-size:.9rem; }
   .aud-section{ font-size:1rem; font-weight:800; margin:1.2rem 0 .5rem; color:var(--app-text); }

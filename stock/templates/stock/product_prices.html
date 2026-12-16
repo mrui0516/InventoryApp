@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Edit prices{% endblock %}
 {% block content %}
 <div class="qp-page">
@@ -13,7 +14,7 @@
       <option value="">All brands</option>
       {% for b in brands %}<option value="{{ b }}"{% if b == brand %} selected{% endif %}>{{ b }}</option>{% endfor %}
     </select>
-    <button type="submit" class="btn btn-outline-primary">Find</button>
+    <button type="submit" class="btn btn-outline-secondary">Find</button>
   </form>
 
   <form method="post" id="qpForm">
@@ -24,7 +25,7 @@
       {% for p in page_obj %}
         <div class="qp-row" data-qp-row>
           <span class="qp-name"><small>{{ p.brand }} &middot; {{ p.barcode }}</small><b>{{ p.list_name }}</b></span>
-          <span class="qp-cost r">{% if p.current_cost %}&euro;{{ p.current_cost|floatformat:2 }}{% else %}&mdash;{% endif %}</span>
+          <span class="qp-cost r">{% if p.current_cost %}{{ p.current_cost|eur }}{% else %}&mdash;{% endif %}</span>
           <label class="qp-in"><span class="qp-k">Wholesale</span>
             <input type="text" inputmode="decimal" name="wholesale-{{ p.id }}" value="{{ p.wholesale_price|default_if_none:''|floatformat:2 }}" class="form-control" aria-label="Wholesale {{ p.list_name }}">
             <input type="hidden" name="was-wholesale-{{ p.id }}" value="{{ p.wholesale_price|default_if_none:''|floatformat:2 }}"></label>
@@ -54,7 +55,7 @@
   .qp-list{ background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius); overflow:hidden; }
   .qp-row{ display:grid; grid-template-columns:minmax(0,1fr) 6rem 8rem 8rem 4.5rem; gap:.6rem; align-items:center; padding:.4rem .85rem; border-top:1px solid var(--app-border); }
   .qp-row:first-child{ border-top:0; }
-  .qp-row.changed{ background:#fffbeb; }
+  .qp-row.changed{ background:var(--app-warn-soft); }
   .qp-headrow{ font-size:.85rem; font-weight:700; color:var(--app-muted); background:var(--app-surface-2); }
   .qp-name small{ display:block; font-size:.85rem; color:var(--app-muted); }
   .qp-name b{ display:block; font-weight:700; overflow-wrap:anywhere; }
@@ -63,12 +64,12 @@
   .qp-in{ margin:0; }
   .qp-in .qp-k{ display:none; }
   .qp-in input{ min-height:36px; text-align:right; font-variant-numeric:tabular-nums; }
-  .qp-in input.bad{ border-color:#dc2626; background:#fef2f2; }
+  .qp-in input.bad{ border-color:var(--app-danger); background:var(--app-danger-soft); }
   .qp-lock input{ width:1.15rem; height:1.15rem; }
   .qp-cost{ color:var(--app-muted); }
   .qp-empty{ margin:0; padding:1rem; color:var(--app-muted); }
   .qp-bar{ position:sticky; bottom:calc(var(--tabbar-live, 0px) + .5rem); z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; padding:.55rem .85rem;
-    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:var(--app-shadow-md); }
   .qp-changed{ font-weight:700; }
   .qp-pages{ color:var(--app-muted); }
   .qp-pages a{ margin-left:.4rem; font-weight:800; text-decoration:none; }

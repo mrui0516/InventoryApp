@@ -198,7 +198,7 @@ class OneShopTests(PaidStateMixin, TestCase):
         html = response.content.decode()
         self.assertIn('class="op-row is-unpaid"', html)
         self.assertIn('<span class="ch-tag pay-unpaid">Part paid', html)
-        self.assertIn("<dt>Owing</dt><dd>EUR 90.00</dd>", html)
+        self.assertIn("<dt>Owing</dt><dd>€90.00</dd>", html)
 
     def test_paid_in_full_is_paid_in_every_shop(self):
         order = self.split_order()

@@ -1,134 +1,97 @@
 {% extends 'stock/base.html' %}
-{% load math_extras %}
-{% block title %}Receipt #{{ order.id }}{% endblock %}
+{% load math_extras contact_tags %}
+{% block title %}{% if order.is_return %}Return{% else %}Order{% endif %} #{{ order.id }}{% endblock %}
 
 {% block content %}
+{% if print_layout == 'a4' %}
+<div class="rec-page">
+  <section class="rec-card rec-head">
+    <div>
+      <h1>{% if order.is_return %}Return{% else %}Order{% endif %} #{{ order.id }}{% if order.customer and order.customer.kind == 'revenda' %}<span class="ch-tag revenda">Revenda</span>{% endif %}</h1>
+      <div class="rec-meta">{{ order.created_at|date:"j M Y H:i" }}{% if order.store %} &middot; {{ order.store.name }}{% endif %}{% if order.created_by %} &middot; {% if order.is_return %}Taken back{% else %}Sold{% endif %} by <b>{{ order.created_by.get_full_name|default:order.created_by.username }}</b>{% endif %}</div>
+    </div>
+    <div class="rec-total">{% if show_order_financials %}{{ grand_total|eur }}<small>{{ total_qty }} item{{ total_qty|pluralize }}</small>{% else %}{{ total_qty }}<small>item{{ total_qty|pluralize }}</small>{% endif %}</div>
+    {% if order.return_of_id or order.exchange_return_id or returns %}
+    <div class="rec-links">
+      {% if order.return_of_id %}<span>Return of <a href="{% url 'sale_order_detail' order.return_of_id %}">order #{{ order.return_of_id }}</a></span>{% endif %}
+      {% if order.exchange_return_id %}<span>In exchange for <a href="{% url 'sale_order_detail' order.exchange_return_id %}">return #{{ order.exchange_return_id }}</a></span>{% endif %}
+      {% for back in returns %}<span>Goods came back: <a href="{% url 'sale_order_detail' back.id %}">return #{{ back.id }}</a>, {{ back.created_at|date:"j M Y H:i" }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="rec-acts">
+      {% if can_print_receipt %}
+        <a href="{{ print_a4_url }}" target="_blank" rel="noopener" class="btn btn-primary">Print A4</a>
+        <a href="{{ print_pos_url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">Print POS (48mm)</a>
+      {% endif %}
+      {% if not order.is_return %}<a href="{% url 'sale_order_return' order.id %}" class="btn btn-outline-secondary">Return or exchange</a>{% endif %}
+      {% if can_admin_correct %}<a href="{% url 'sale_order_correction_edit' order.id %}" class="btn btn-outline-secondary">Correct this order</a>{% endif %}
+    </div>
+  </section>
+
+  <div class="rec-cols">
+    <section class="rec-card">
+      <h2>Items <small>{{ items|length }} line{{ items|length|pluralize }}</small></h2>
+      {% for it in items %}
+        <div class="rec-line">
+          {% if it.image_url %}<img class="rec-thumb" src="{{ it.image_url }}" alt="" width="44" height="44" loading="lazy">{% else %}<span class="rec-thumb" aria-hidden="true">&mdash;</span>{% endif %}
+          <div>
+            <a class="rec-name" href="{% url 'product_detail' it.product_id %}">{{ it.display_name }}</a>
+            <div class="rec-sub">{{ it.product.barcode }}{% if it.is_sample %} <span class="tag-sample">Sample</span>{% endif %}{% if it.damaged %} <span class="ch-tag ret">Damaged</span>{% endif %}</div>
+          </div>
+          <div class="rec-fig">{% if show_order_financials %}{{ it.line_total|eur }}<small>{{ it.quantity }} &times; {{ it.unit_price|eur }}</small>{% else %}&times;{{ it.quantity }}{% endif %}</div>
+        </div>
+      {% empty %}
+        <div class="rec-sub">No items.</div>
+      {% endfor %}
+    </section>
+
+    <div class="rec-side">
+      {% if show_order_financials %}
+      <section class="rec-card">
+        <h2>Total</h2>
+        <dl class="rec-sums">
+          {% if charges %}
+            <div><dt>Goods</dt><dd>{{ total_amount|eur }}</dd></div>
+            {% for c in charges %}<div><dt>{{ c.label }}</dt><dd>{{ c.amount|eur }}</dd></div>{% endfor %}
+          {% endif %}
+          <div class="grand"><dt>Grand Total</dt><dd>{{ grand_total|eur }}</dd></div>
+        </dl>
+        {% if payment_rows %}
+        <div class="paybar" aria-label="Payments">
+          <div class="bar">{% for p in payment_rows %}<span class="seg pay-{{ p.code }}" style="width:{{ p.pct|stringformat:'.1f' }}%"></span>{% endfor %}</div>
+          <div class="legend">{% for p in payment_rows %}<span><i class="dot pay-{{ p.code }}"></i>{{ p.label }} <b>{{ p.amount|eur }}</b></span>{% endfor %}</div>
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <section class="rec-card">
+        <h2>Customer</h2>
+        {% if order.customer %}
+          <a class="rec-name" href="{% url 'customer_detail' order.customer_id %}">{{ order.customer.name }}</a>
+          {% if show_sensitive %}
+            {% if order.customer.phone %}<div class="rec-sub"><a class="wa-link" href="{{ order.customer.phone|whatsapp_url }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ order.customer.phone }}">{% include "stock/_wa_icon.html" %}{{ order.customer.phone }}</a></div>{% endif %}
+            {% if order.customer.nif %}<div class="rec-sub">NIF: {{ order.customer.nif }}</div>{% endif %}
+            {% if order.customer.email %}<div class="rec-sub">Email: {{ order.customer.email }}</div>{% endif %}
+          {% endif %}
+        {% else %}<div class="rec-sub">Walk-in</div>{% endif %}
+      </section>
+
+      {% if order.note %}
+      <section class="rec-card">
+        <h2>Notes</h2>
+        <div style="white-space:pre-line; overflow-wrap:anywhere;">{{ order.note }}</div>
+      </section>
+      {% endif %}
+      {% if can_admin_correct %}<a class="rec-meta" href="{{ edit_print_profile_url }}">Edit the print header</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if print_layout == 'pos' %}
 <div class="invoice container my-4">
   <style>
-    .receipt-actions{
-      display:flex;
-      gap:.65rem;
-      flex-wrap:wrap;
-    }
-    .a4-receipt{
-      max-width:980px;
-      margin:0 auto;
-      background:#fff;
-      border:1px solid rgba(15,23,42,.08);
-      border-radius:1.25rem;
-      box-shadow:0 20px 48px rgba(15,23,42,.08);
-      overflow:hidden;
-    }
-    .a4-head{
-      display:grid;
-      grid-template-columns:minmax(0,1.45fr) minmax(260px,.75fr);
-      gap:1.25rem;
-      padding:1.6rem 1.7rem 1.2rem;
-      background:linear-gradient(180deg,#fbfdff,#f2f7fd);
-      border-bottom:1px solid rgba(15,23,42,.08);
-    }
-    .a4-brand{
-      font-size:1.8rem;
-      font-weight:900;
-      color:#1c1917;
-      line-height:1.05;
-    }
-    .a4-meta{
-      margin-top:.55rem;
-      color:#556579;
-      line-height:1.7;
-    }
-    .a4-head-box{
-      border:1px solid rgba(15,23,42,.1);
-      border-radius:1rem;
-      background:#fff;
-      padding:1rem 1.05rem;
-    }
-    .a4-head-label{
-      font-size:.78rem;
-      font-weight:900;
-      letter-spacing:.06em;
-      text-transform:uppercase;
-      color:#78716c;
-    }
-    .a4-head-value{
-      margin-top:.45rem;
-      color:#1c1917;
-      font-size:1.2rem;
-      font-weight:900;
-    }
-    .a4-body{
-      padding:1.35rem 1.7rem 1.7rem;
-      display:grid;
-      gap:1rem;
-    }
-    .a4-info-grid{
-      display:grid;
-      grid-template-columns:repeat(2,minmax(0,1fr));
-      gap:1rem;
-    }
-    .a4-info-card{
-      border:1px solid rgba(15,23,42,.08);
-      border-radius:1rem;
-      background:#fff;
-      padding:1rem 1.05rem;
-    }
-    .a4-info-title{
-      font-size:.78rem;
-      font-weight:900;
-      letter-spacing:.06em;
-      text-transform:uppercase;
-      color:#78716c;
-      margin-bottom:.55rem;
-    }
-    .a4-items{
-      border:1px solid rgba(15,23,42,.08);
-      border-radius:1rem;
-      overflow:hidden;
-      background:#fff;
-    }
-    .a4-items table{margin-bottom:0}
-    @media screen and (max-width:575.98px){ .a4-items{overflow-x:auto;} .a4-items table{min-width:30rem;} }
-    .a4-items thead th{
-      background:#f4f7fb;
-      color:#223246;
-      font-size:.8rem;
-      font-weight:900;
-      letter-spacing:.05em;
-      text-transform:uppercase;
-      border-bottom:1px solid rgba(15,23,42,.08);
-    }
-    .a4-items td,.a4-items th{padding:.85rem .9rem;vertical-align:top}
-    .a4-item-name{font-weight:800;color:#1c1917}
-    .a4-item-meta{margin-top:.18rem;font-size:.84rem;color:#78716c}
-    .a4-payments{
-      display:flex;
-      gap:.5rem;
-      flex-wrap:wrap;
-    }
-    .a4-pay-pill{
-      display:inline-flex;
-      align-items:center;
-      padding:.35rem .65rem;
-      border-radius:999px;
-      background:#eff4ff;
-      border:1px solid #d7e2f5;
-      color:#173761;
-      font-weight:800;
-      font-size:.84rem;
-    }
-    .a4-note{
-      border:1px solid rgba(15,23,42,.08);
-      border-radius:1rem;
-      padding:1rem 1.05rem;
-      background:#fff;
-    }
-    .a4-foot{
-      padding-top:.25rem;
-      color:#78716c;
-      font-size:.9rem;
-      text-align:center;
-    }
     .pos-wrap{
       width:48mm;
       font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
@@ -158,22 +121,7 @@
     }
     .pos-total{font-weight:700;margin-top:8px;font-size:14.5px;}
     .pos-note{white-space:pre-wrap;}
-    {% if print_mode and print_layout == 'a4' %}
-    @page{size:A4;margin:10mm;}
-    body{background:#fff !important;}
-    .invoice.container{
-      max-width:none;
-      margin:0 auto;
-      padding:0;
-    }
-    .a4-receipt{
-      max-width:none;
-      border:0;
-      border-radius:0;
-      box-shadow:none;
-    }
-    {% endif %}
-    {% if print_mode and print_layout == 'pos' %}
+    {% if print_mode %}
     @page{size:48mm auto;margin:2mm;}
     .invoice.container{
       max-width:52mm;
@@ -182,145 +130,7 @@
     }
     {% endif %}
   </style>
-
-  {% if not print_mode %}
-    {% if order.created_by %}<div class="d-print-none mb-2">{% if order.is_return %}Taken back{% else %}Sold{% endif %} by <b>{{ order.created_by.get_full_name|default:order.created_by.username }}</b> &middot; {{ order.created_at|date:"j M Y H:i" }}</div>{% endif %}
-    {% if order.return_of_id %}<div class="d-print-none mb-2">Return of <a href="{% url 'sale_order_detail' order.return_of_id %}">order #{{ order.return_of_id }}</a></div>{% endif %}
-    {% if order.exchange_return_id %}<div class="d-print-none mb-2">In exchange for <a href="{% url 'sale_order_detail' order.exchange_return_id %}">return #{{ order.exchange_return_id }}</a></div>{% endif %}
-    {% for back in order.returns.all %}<div class="d-print-none mb-2">Goods came back: <a href="{% url 'sale_order_detail' back.id %}">return #{{ back.id }}</a>, {{ back.created_at|date:"j M Y H:i" }}</div>{% endfor %}
-    <div class="d-print-none mb-3 receipt-actions">
-      {% if can_print_receipt %}
-        <a href="{{ print_a4_url }}" target="_blank" rel="noopener" class="btn btn-primary">Print A4</a>
-        <a href="{{ print_pos_url }}" target="_blank" rel="noopener" class="btn btn-secondary">Print POS (48mm)</a>
-      {% endif %}
-      {% if not order.is_return %}<a href="{% url 'sale_order_return' order.id %}" class="btn btn-outline-secondary">Return or exchange</a>{% endif %}
-      {% if can_admin_correct %}
-        {# Correcting starts from the order you are looking at, instead of     #}
-        {# going to the audit page and finding the same order again.          #}
-        <a href="{% url 'sale_order_correction_edit' order.id %}" class="btn btn-outline-danger">Correct this order</a>
-        <a href="{{ edit_print_profile_url }}" class="btn btn-warning">Edit Header Info</a>
-      {% endif %}
-    </div>
-  {% endif %}
-
-  {% if print_layout == 'a4' %}
-    <div id="a4-receipt" class="a4-receipt">
-      <div class="a4-head">
-        <div>
-          <div class="a4-brand">{{ shop.name|default:"A Sua Loja" }}</div>
-          <div class="a4-meta">
-            {% if shop.address %}<div>{{ shop.address }}</div>{% endif %}
-            {% if shop.phone or shop.email %}
-              <div>
-                {% if shop.phone %}{{ shop.phone }}{% endif %}
-                {% if shop.phone and shop.email %} / {% endif %}
-                {% if shop.email %}{{ shop.email }}{% endif %}
-              </div>
-            {% endif %}
-            {% if show_sensitive and shop.nif %}<div>NIF: {{ shop.nif }}</div>{% endif %}
-          </div>
-        </div>
-        <div class="a4-head-box">
-          <div class="a4-head-label">{% if order.is_return %}Return{% else %}Receipt{% endif %}</div>
-          <div class="a4-head-value">#{{ order.id }}</div>
-          <div class="small text-muted mt-2">Printed {{ order.created_at|date:"d/m/Y H:i" }}</div>
-        </div>
-      </div>
-
-      <div class="a4-body">
-        <div class="a4-info-grid">
-          <div class="a4-info-card">
-            <div class="a4-info-title">Customer</div>
-            {% if order.customer %}
-              <div><strong>{{ order.customer.name }}</strong></div>
-              {% if show_sensitive %}
-                {% if order.customer.nif %}<div class="text-muted mt-1">NIF: {{ order.customer.nif }}</div>{% endif %}
-                {% if order.customer.phone %}<div class="text-muted">Phone: {{ order.customer.phone }}</div>{% endif %}
-                {% if order.customer.email %}<div class="text-muted">Email: {{ order.customer.email }}</div>{% endif %}
-              {% endif %}
-            {% else %}
-              <div class="text-muted"><em>No customer linked</em></div>
-            {% endif %}
-          </div>
-          <div class="a4-info-card">
-            <div class="a4-info-title">Summary</div>
-            <div class="d-flex justify-content-between align-items-center mb-2"><span class="text-muted">Items</span><strong>{{ total_qty }}</strong></div>
-            {% if show_order_financials %}
-              <div class="d-flex justify-content-between align-items-center mb-2"><span class="text-muted">Payments</span><strong>{{ pay_break|length }}</strong></div>
-              {% if charges %}
-                <div class="d-flex justify-content-between align-items-center mb-2"><span class="text-muted">Goods</span><strong>EUR {{ total_amount|floatformat:2 }}</strong></div>
-                {% for c in charges %}<div class="d-flex justify-content-between align-items-center mb-2"><span class="text-muted">{{ c.label }}</span><strong>EUR {{ c.amount|floatformat:2 }}</strong></div>{% endfor %}
-              {% endif %}
-              <div class="d-flex justify-content-between align-items-center"><span class="text-muted">Grand Total</span><strong>EUR {{ grand_total|floatformat:2 }}</strong></div>
-            {% endif %}
-          </div>
-        </div>
-
-        <div class="a4-items">
-          <table class="table table-sm">
-            <thead>
-              <tr>
-                <th style="width:46%">Product</th>
-                <th style="width:10%" class="text-end">Qty</th>
-                {% if show_order_financials %}
-                  <th style="width:14%" class="text-end">Unit</th>
-                  <th style="width:16%">Payment</th>
-                  <th style="width:14%" class="text-end">Subtotal</th>
-                {% endif %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for it in items %}
-                <tr>
-                  <td>
-                    <div class="a4-item-name">{{ it.display_name }}</div>
-                    <div class="a4-item-meta">Barcode: {{ it.product.barcode }} <span class="tag-sample{% if not it.is_sample %} is-off{% endif %}">Sample</span></div>
-                  </td>
-                  <td class="text-end">{{ it.quantity }}</td>
-                  {% if show_order_financials %}
-                    <td class="text-end">EUR {{ it.unit_price|floatformat:2 }}</td>
-                    <td>
-                      {% if it.payment_method == 'cash' %}Cash
-                      {% elif it.payment_method == 'card' %}Card
-                      {% elif it.payment_method == 'mbway' %}MB Way
-                      {% else %}{{ it.payment_method|capfirst }}{% endif %}
-                    </td>
-                    <td class="text-end fw-bold">EUR {{ it.unit_price|mul:it.quantity|floatformat:2 }}</td>
-                  {% endif %}
-                </tr>
-              {% empty %}
-                <tr><td colspan="{% if show_order_financials %}5{% else %}2{% endif %}" class="text-center py-4">No items.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-
-        {% if show_order_financials and pay_break %}
-          <div class="a4-info-card">
-            <div class="a4-info-title">Payment split</div>
-            <div class="a4-payments">
-              {% for k,v in pay_break.items %}
-                <span class="a4-pay-pill">
-                  {% if k == 'cash' %}Cash{% elif k == 'card' %}Card{% elif k == 'mbway' %}MB Way{% else %}{{ k|capfirst }}{% endif %}: EUR {{ v|floatformat:2 }}
-                </span>
-              {% endfor %}
-            </div>
-          </div>
-        {% endif %}
-
-        {% if order.note %}
-          <div class="a4-note">
-            <div class="a4-info-title">Notes</div>
-            <div>{{ order.note }}</div>
-          </div>
-        {% endif %}
-
-        <div class="a4-foot">{{ shop.footer_note|default:"Thank you for your purchase." }}</div>
-      </div>
-    </div>
-  {% endif %}
-
-  {% if print_layout == 'pos' and show_receipt_amounts %}
+  {% if show_receipt_amounts %}
     <div id="pos-receipt">
       <div class="pos-wrap">
         <div class="pos-center pos-title">{{ shop.name|default:"A Sua Loja" }}</div>
@@ -396,6 +206,7 @@
     </div>
   {% endif %}
 </div>
+{% endif %}
 
 <script>
   {% if print_mode %}

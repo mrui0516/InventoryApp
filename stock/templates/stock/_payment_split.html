@@ -1,6 +1,6 @@
-{# A payment that covers more than the paying shop's goods: p.parts ({label, cost}); one part: all of it was another shop's. #}
-<form method="post" action="{% url 'finance_payment_split' p.id %}" class="pay-split" onsubmit="return confirm('Record €{{ p.amount|floatformat:2 }} as paid by {% for s in p.parts %}{{ s.label }} €{{ s.cost|floatformat:2 }}{% if not forloop.last %}, {% endif %}{% endfor %}?');">
+{% load math_extras %}{# A payment that covers more than the paying shop's goods: p.parts ({label, cost}); one part: all of it was another shop's. #}
+<form method="post" action="{% url 'finance_payment_split' p.id %}" class="pay-split" onsubmit="return confirm('Record {{ p.amount|eur }} as paid by {% for s in p.parts %}{{ s.label }} {{ s.cost|eur }}{% if not forloop.last %}, {% endif %}{% endfor %}?');">
   {% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-  <span>For {% for s in p.parts %}{{ s.label }} &euro;{{ s.cost|floatformat:2 }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</span>
-  <button type="submit" class="btn btn-sm btn-outline-primary">{% if p.parts|length > 1 %}Split by shop{% else %}Paid by {{ p.parts.0.label }}{% endif %}</button>
+  <span>For {% for s in p.parts %}{{ s.label }} {{ s.cost|eur }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</span>
+  <button type="submit" class="btn btn-sm btn-outline-secondary">{% if p.parts|length > 1 %}Split by shop{% else %}Paid by {{ p.parts.0.label }}{% endif %}</button>
 </form>

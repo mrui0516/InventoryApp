@@ -237,7 +237,7 @@ class FinanceAndRecordsTests(InboundCostsMixin):
         session.save()
         html = self.client.get(reverse("sales_records"), {"view": "purchases"}).content.decode()
         self.assertIn("IVA 23%", html)
-        self.assertIn("<dt>Shipping</dt><dd>EUR 5.00</dd>", html)
+        self.assertIn("<dt>Shipping</dt><dd>€5.00</dd>", html)
         self.assertIn(reverse("inbound_invoice", args=[order.id]), html)
 
     def test_the_inbound_page_offers_all_three(self):
@@ -262,7 +262,7 @@ class PendingListTests(InboundCostsMixin):
         InboundOrder.objects.filter(pk=received.pk).update(total_amount=Decimal("99"), status="received")
         response = self.client.get(reverse("inbound"))
         self.assertEqual(response.context["pending_total"], Decimal("123.50"))
-        self.assertContains(response, "Total &euro;123.50")
+        self.assertContains(response, "Total €123.50")
 
     def test_the_total_is_there_after_a_refused_post_too(self):
         self.order((self.a, 1, "10", "0"))

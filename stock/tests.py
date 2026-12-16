@@ -594,7 +594,7 @@ class SalesRecordsViewTests(TestCase):
         self.assertNotContains(response, "vs purchases")
         self.assertNotContains(response, "<canvas")
         # The day's order and its amount are still shown.
-        self.assertContains(response, "EUR 30.00")
+        self.assertContains(response, "€30.00")
         self.assertContains(response, "Record Customer")
         self.assertContains(response, 'name="date"')
 
@@ -858,7 +858,7 @@ class DashboardViewTests(TestCase):
         self.assertNotContains(response, "Top customers")
         self.assertNotContains(response, "Gross Profit")
         self.assertContains(response, "Sales today")           # KPI strip
-        self.assertContains(response, "EUR 30.00")             # order total is visible to employee
+        self.assertContains(response, "€30.00")             # order total is visible to employee
         self.assertContains(response, "Dashboard Customer")    # order card renders the customer
         # The employee still has a way to each of their jobs. The menu groups
         # were renamed by task on 2026-10-16 (Operations / Sales & Clients ->
@@ -955,7 +955,7 @@ class DashboardViewTests(TestCase):
         self.assertNotContains(old_response, "Email:")
         self.assertNotContains(old_response, "Order amounts, prices, and payment details are hidden for employee accounts.")
         self.assertContains(old_response, "Grand Total")
-        self.assertContains(old_response, "EUR 14.00")
+        self.assertContains(old_response, "€14.00")
         self.assertContains(old_response, "Card")
 
     def test_regular_user_can_open_printable_sale_order(self):
@@ -975,7 +975,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(detail_response, "Print A4")
         self.assertContains(detail_response, "Print POS (48mm)")
         self.assertContains(detail_response, "Grand Total")
-        self.assertContains(detail_response, "EUR 14.00")
+        self.assertContains(detail_response, "€14.00")
 
     def test_dashboard_uses_order_datetime_for_today_bucket(self):
         drift_order = SaleOrder.objects.create(customer=self.customer)
@@ -1246,9 +1246,9 @@ class ProductArchitectureTests(TestCase):
         response = self.client.get(reverse("product_list"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Retail / Wholesale")
-        self.assertContains(response, "EUR 29.00")
-        self.assertContains(response, "EUR 17.00")
+        self.assertContains(response, '<th class="num">Wholesale</th>')
+        self.assertContains(response, "€29.00")
+        self.assertContains(response, "€17.00")
         self.assertNotContains(response, "Best selling")
 
     def test_product_list_shows_shopify_export_for_manager(self):
@@ -3489,7 +3489,7 @@ class EmployeeCustomerOrdersTests(TestCase):
         resp = self.client.get(reverse("customer_detail", args=[self.customer.id]))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Recon Cust")
-        self.assertContains(resp, "EUR 15.00")
+        self.assertContains(resp, "€15.00")
         self.assertContains(resp, reverse("sale_order_detail", args=[self.order.id]))
         self.assertNotContains(resp, "<canvas")
 
@@ -3517,7 +3517,7 @@ class EmployeeSalesViewTests(TestCase):
         resp = self.client.get(reverse("sales_records"))
 
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "EUR 20.00")       # order/day total shown
+        self.assertContains(resp, "€20.00")       # order/day total shown
         self.assertContains(resp, 'name="date"')      # single-day date picker
         self.assertNotContains(resp, "<canvas")       # no charts at all
 
@@ -6433,7 +6433,7 @@ class SalesCalendarViewTests(TestCase):
         resp = self.client.get(reverse("sales_records"), {"product_q": "zzz-nomatch"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["orders"], [])
-        self.assertIn("No orders from", resp.content.decode("utf-8"))
+        self.assertIn("No orders in", resp.content.decode("utf-8"))
 
     def test_year_view_shows_trend(self):
         resp = self.client.get(reverse("sales_records"), {"view": "year"})
@@ -6600,7 +6600,7 @@ class ProductDetailRecentSalesTests(TestCase):
         resp = self.client.get(reverse("product_detail", args=[product.id]))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["sales"]), 1)          # only the recent one
-        self.assertEqual(resp.context["sales_older_count"], 1)   # the 40-day-old one hidden
+        self.assertEqual(resp.context["sales_more"], 1)          # the 40-day-old one, behind the link
         html = resp.content.decode("utf-8")
         self.assertIn("All sales", html)                         # 2026-10-30 product page
         self.assertIn(reverse("product_sales_history"), html)
@@ -7941,14 +7941,6 @@ class CustomerAvatarTests(TestCase):
         self.assertEqual(customer_initials(""), "?")
         self.assertEqual(customer_initials(None), "?")
 
-    def test_the_tint_never_moves_for_the_same_name(self):
-        """A customer changing colour between pages would be worse than having
-        no colour at all."""
-        from stock.view_helpers import AVATAR_TINTS, customer_avatar_tint
-        first = customer_avatar_tint("Kapaika Perfumes")
-        self.assertEqual(first, customer_avatar_tint("Kapaika Perfumes"))
-        self.assertTrue(0 <= first < AVATAR_TINTS)
-
     def test_the_row_carries_the_initials(self):
         manager = get_user_model().objects.create_superuser("avmgr", password="pw123456")
         self.client.login(username="avmgr", password="pw123456")
@@ -8749,7 +8741,7 @@ class PagePolishTests(TestCase):
                             unit_price=Decimal("10"), payment_method="cash")
         response = self.client.get(reverse("sales_records"))
         self.assertContains(response, 'class="op-kpi hi"')
-        self.assertContains(response, 'class="op-pay"')
+        self.assertContains(response, 'class="paybar"')
         pay = response.context["summary"]["pay_display"]
         self.assertEqual(pay[0]["share"], 100.0)
         self.assertEqual(response.context["summary"]["margin"], 100)  # no cost recorded
@@ -10326,7 +10318,7 @@ class SidePanelTests(TestCase):
         for part in ('data-part="title"', 'data-part="body"', 'data-part="foot"'):
             self.assertIn(part, body)
         self.assertIn("#%d" % self.order.id, body)
-        self.assertIn("&euro;80.00", body)               # spent
+        self.assertIn("€80.00", body)               # spent
         self.assertIn("SP Oud", body)                    # buys most
         self.assertIn(reverse("customer_detail", args=[self.customer.id]), body)
 
@@ -10346,13 +10338,13 @@ class SidePanelTests(TestCase):
         self.assertIn("6290000000888", body)
         self.assertIn("<b>4</b>", body)
         self.assertIn("+6 on the way", body)
-        self.assertIn("&euro;17.25", body)              # FIFO cost
+        self.assertIn("€17.25", body)              # FIFO cost
         self.assertIn(reverse("edit_product", args=[self.product.id]), body)
 
     def test_an_employee_never_sees_the_cost(self):
         self.client.force_login(self.employee)
         body = self.client.get(reverse("product_panel", args=[self.product.id])).content.decode()
-        self.assertIn("&euro;45.00", body)
+        self.assertIn("€45.00", body)
         self.assertNotIn("17.25", body)
         self.assertNotIn("FIFO", body)
         self.assertNotIn(reverse("edit_product", args=[self.product.id]), body)
@@ -10680,12 +10672,12 @@ class BackToTheRecordTests(TestCase):
         body = self.client.get(reverse("edit_product", args=[p.id])).content.decode()
         self.assertIn(f'data-back-parent="{reverse("product_detail", args=[p.id])}"', body)
 
-    def test_view_opens_the_product_and_the_row_opens_the_panel(self):
+    def test_the_row_opens_the_panel_and_the_panel_the_product(self):
         body = self.client.get(reverse("product_list")).content.decode()
         p = self.products[-1]
         self.assertIn(f'data-focus="p-{p.id}" data-panel="{reverse("product_panel", args=[p.id])}"', body)
-        view = body[body.index(f'href="{reverse("product_detail", args=[p.id])}" class="btn btn-sm btn-outline-primary"'):]
-        self.assertNotIn("data-panel", view[:view.index(">View<")])
+        panel = self.client.get(reverse("product_panel", args=[p.id])).content.decode()
+        self.assertIn(f'href="{reverse("product_detail", args=[p.id])}', panel)
 
     def test_the_product_page_has_the_bell_and_full_history_rows(self):
         p = self.products[0]

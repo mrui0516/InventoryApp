@@ -34,7 +34,7 @@
   .erp-tabbar :has(> .nav-dot){ position:relative; }
   .fold-more{ display:block; width:100%; margin-top:.35rem; padding:.45rem; font-size:.88rem; font-weight:700; color:var(--app-accent);
     background:var(--app-surface); border:1px dashed var(--app-border-strong); border-radius:var(--app-radius-sm); }
-  .erp-tabbar .nav-dot{ position:absolute; top:.3rem; right:calc(50% - 1rem); width:.6rem; height:.6rem; background:#dc2626; border-radius:999px; }
+  .erp-tabbar .nav-dot{ position:absolute; top:.3rem; right:calc(50% - 1rem); width:.6rem; height:.6rem; background:var(--app-danger); border-radius:999px; }
 </style>
 </head>
 <body class="bg-light theme-stone{% if not user.is_authenticated %} anon{% endif %}">
@@ -45,7 +45,7 @@
     <header class="erp-topbar">
       <button class="erp-burger" type="button" aria-label="Toggle navigation"
               onclick="document.body.classList.toggle('erp-nav-open')">&#9776;</button>
-      <a class="erp-topbar-brand" href="{% url 'home' %}">{{ company.name }}</a>
+      <a class="erp-topbar-brand" href="{% url 'home' %}">{{ company.first }}{% if company.rest %}<span> {{ company.rest }}</span>{% endif %}</a>
       {% if user|is_manager_user %}
         <button type="button" class="erp-bell" data-bs-toggle="offcanvas" data-bs-target="#alertsPanel"
                 aria-controls="alertsPanel" aria-label="Low stock alerts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="erp-bell-n js-alert-n" hidden></span></button>

@@ -1,18 +1,18 @@
-<style>
-  .ledger-recon{border-radius:.7rem;padding:.75rem 1rem;margin:.25rem 0 1rem;font-size:.92rem;line-height:1.5;}
-  .ledger-recon.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;}
-  .ledger-recon.warn{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;}
+{% load math_extras %}<style>
+  .ledger-recon{border-radius:var(--app-radius);padding:.75rem 1rem;margin:.25rem 0 1rem;font-size:.92rem;line-height:1.5;}
+  .ledger-recon.ok{background:var(--app-good-soft);border:1px solid var(--app-good-line);color:var(--app-good);}
+  .ledger-recon.warn{background:var(--app-danger-soft);border:1px solid var(--app-danger-line);color:var(--app-danger);}
   .ledger-table td,.ledger-table th{vertical-align:middle;}
-  .lp{display:inline-block;font-size:.72rem;font-weight:800;border-radius:.35rem;padding:.05rem .4rem;letter-spacing:.02em;}
-  .lp-in{background:#dcfce7;color:#166534;}
-  .lp-out{background:#fee2e2;color:#991b1b;}
-  .lp-adj{background:#e0e7ff;color:#3730a3;}
+  .lp{display:inline-block;font-size:.85rem;font-weight:800;border-radius:var(--app-radius-xs);padding:.05rem .4rem;}
+  .lp-in{background:var(--app-good-soft);color:var(--app-good);}
+  .lp-out{background:var(--app-danger-soft);color:var(--app-danger);}
+  .lp-adj{background:var(--app-accent-soft);color:var(--app-accent-ink);}
   .ledger-table .pos{color:#16a34a;font-weight:800;}
-  .ledger-table .neg{color:#dc2626;font-weight:800;}
+  .ledger-table .neg{color:var(--app-danger);font-weight:800;}
   .ledger-table .num{font-variant-numeric:tabular-nums;}
   .ledger-table tr.ledger-nostock{opacity:.6;}
-  .ledger-table tbody tr.ledger-sale td{background:#fcfdff;}
-  .ledger-bal{font-weight:800;background:#f5f5f4;}
+  .ledger-table tbody tr.ledger-sale td{background:var(--app-surface-2);}
+  .ledger-bal{font-weight:800;background:var(--app-surface-2);}
 </style>
 <div class="card-shell p-4">
   <div class="panel-head">
@@ -56,7 +56,7 @@
       <tbody>
         {% for e in stock_ledger.events %}
           <tr class="ledger-{{ e.kind }}{% if e.no_stock %} ledger-nostock{% endif %}">
-            <td class="small">{{ e.at|date:"Y-m-d H:i" }}</td>
+            <td class="small">{{ e.at|date:"j M Y H:i" }}</td>
             <td>
               {% if e.kind == 'purchase' %}<span class="lp lp-in">Purchase</span>
               {% elif e.kind == 'sale' %}<span class="lp lp-out">Sale</span>
@@ -77,10 +77,10 @@
             <td class="text-end">{% if e.out_qty %}<span class="neg">-{{ e.out_qty }}</span>{% endif %}</td>
             <td class="text-end ledger-bal num">{{ e.balance }}</td>
             {% if ledger_detailed %}
-              <td class="text-end num">{% if e.unit_price is not None %}EUR {{ e.unit_price|floatformat:2 }}{% else %}—{% endif %}</td>
-              <td class="text-end num">{% if e.line_total is not None %}EUR {{ e.line_total|floatformat:2 }}{% else %}—{% endif %}</td>
+              <td class="text-end num">{% if e.unit_price is not None %}{{ e.unit_price|eur }}{% else %}—{% endif %}</td>
+              <td class="text-end num">{% if e.line_total is not None %}{{ e.line_total|eur }}{% else %}—{% endif %}</td>
               <td class="small">{% if e.payment %}<span class="pay-pill">{{ e.payment }}</span>{% else %}—{% endif %}</td>
-              {% if show_profit %}<td class="text-end num {% if e.profit and e.profit < 0 %}text-danger{% endif %}">{% if e.profit is not None %}EUR {{ e.profit|floatformat:2 }}{% else %}—{% endif %}</td>{% endif %}
+              {% if show_profit %}<td class="text-end num {% if e.profit and e.profit < 0 %}text-danger{% endif %}">{% if e.profit is not None %}{{ e.profit|eur }}{% else %}—{% endif %}</td>{% endif %}
             {% endif %}
             <td class="small muted">{{ e.note }}{% if e.kind == 'purchase' and e.batch_remaining is not None %}{% if e.note %} &middot; {% endif %}remaining {{ e.batch_remaining }}{% endif %}</td>
           </tr>

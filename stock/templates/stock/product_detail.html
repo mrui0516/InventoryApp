@@ -8,23 +8,24 @@
      history as two-line rows that never cut a word off. */
   .pdp{ display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }
   .pdp-card{ background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius); padding:1rem; min-width:0; }
-  .pdp-card > h2{ font-size:.75rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--app-muted);
+  .pdp-card > h2{ font-size:.95rem; font-weight:800; color:var(--app-text);
     margin:0 0 .5rem; display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; }
-  .pdp-card > h2 a{ text-transform:none; letter-spacing:0; font-size:.85rem; font-weight:700; }
+  .pdp-card > h2 a, .pdp-card > h2 span{ font-size:.85rem; font-weight:600; }
+  .pdp-card > h2 span{ color:var(--app-muted); }
 
   .pdp-head{ display:grid; grid-template-columns:112px minmax(0,1fr) auto; gap:1rem; align-items:start; }
   .pdp-photo{ width:112px; height:112px; border-radius:var(--app-radius-sm); border:1px solid var(--app-border); background:#fff;
     object-fit:contain; cursor:zoom-in; display:block; }
-  .pdp-photo.empty{ display:flex; align-items:center; justify-content:center; color:var(--app-muted); font-size:.8rem; cursor:default; }
-  .pdp-brand{ display:inline-block; font-size:.72rem; font-weight:800; padding:.12rem .55rem; border-radius:999px;
+  .pdp-photo.empty{ display:flex; align-items:center; justify-content:center; color:var(--app-muted); font-size:.85rem; cursor:default; }
+  .pdp-brand{ display:inline-block; font-size:.85rem; font-weight:700; padding:.12rem .55rem; border-radius:999px;
     background:var(--app-surface-2); color:var(--app-primary); }
   .pdp-title{ font-size:1.35rem; font-weight:800; margin:.3rem 0 .2rem; color:var(--app-text); line-height:1.25; overflow-wrap:anywhere; }
   .pdp-code{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--app-muted); font-size:.92rem; }
   .pdp-tags{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
   .pdp-links{ display:grid; gap:.15rem; margin-top:.5rem; font-size:.88rem; overflow-wrap:anywhere; }
   .pdp-links .n{ color:var(--app-muted); font-variant-numeric:tabular-nums; }
-  .pdp-tags span{ font-size:.78rem; font-weight:700; padding:.12rem .55rem; border-radius:999px; border:1px solid var(--app-border-strong); color:var(--app-primary); }
-  .pdp-tags .archived{ border-color:#f1c7c7; color:#b42318; }
+  .pdp-tags span{ font-size:.85rem; font-weight:700; padding:.12rem .55rem; border-radius:999px; border:1px solid var(--app-border-strong); color:var(--app-primary); }
+  .pdp-tags .archived{ border-color:var(--app-danger-line); color:var(--app-danger); }
   .pdp-actions{ display:flex; flex-direction:column; gap:.4rem; align-items:stretch; }
   .pdp-actions form{ margin:0; }
   .pdp-actions .btn{ width:100%; }
@@ -46,15 +47,17 @@
   .pdp-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.15rem .9rem; align-items:baseline;
     padding:.55rem 0; border-top:1px solid var(--app-border); }
   .pdp-row:first-of-type{ border-top:0; }
+  .pdp-sale{ align-items:center; }
+  .pdp-sale .l1{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pdp-row .l1{ font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
   .pdp-row .l1 a{ color:inherit; }
   .pdp-row .l2{ font-size:.86rem; color:var(--app-primary); overflow-wrap:anywhere; }
   .pdp-row .fig{ text-align:right; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .pdp-row .fig small{ display:block; font-weight:600; color:var(--app-muted); font-size:.8rem; }
+  .pdp-row .fig small{ display:block; font-weight:600; color:var(--app-muted); font-size:.85rem; }
   .pdp-fold summary{ color:var(--app-accent); font-weight:700; cursor:pointer; padding:.5rem 0 .2rem; }
   .pdp-shops{ font-weight:500; color:var(--app-muted); white-space:nowrap; }
-  .pdp-left{ display:inline-block; font-size:.78rem; font-weight:800; padding:.05rem .45rem; border-radius:999px; background:#e7f6ec; color:#1a7f3c; }
-  .pdp-left.low{ background:#fff7ed; color:#c2410c; }
+  .pdp-left{ display:inline-block; font-size:.85rem; font-weight:800; padding:.05rem .45rem; border-radius:999px; background:var(--app-good-soft); color:var(--app-good); }
+  .pdp-left.low{ background:var(--app-warn-soft); color:var(--app-warn); }
   .pdp-left.none{ background:var(--app-surface-2); color:var(--app-muted); }
   .pdp-empty{ color:var(--app-muted); margin:0; padding:.4rem 0; }
   .pdp-more{ font-size:.86rem; margin:.5rem 0 0; color:var(--app-muted); }
@@ -79,7 +82,9 @@
     .pdp-actions{ grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; }
     .pdp-actions .btn, .pdp-actions form{ flex:1 1 0; width:auto; }
     .pdp-actions .btn{ white-space:nowrap; font-size:.88rem; padding:.3rem .5rem; }
+    .pdp-actions form .btn{ width:100%; }
     .pdp-kpis{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .pdp-kpis > :last-child:nth-child(odd){ grid-column:1 / -1; }
     .pdp-card{ padding:.85rem; }
   }
 </style>
@@ -98,7 +103,7 @@
         {% if product.concentration %}<span>{{ product.concentration.name }}</span>{% endif %}
         {% if product.volume_ml %}<span>{{ product.volume_ml }} ml</span>{% endif %}
         {% if product.scent_gender %}<span>{{ product.scent_gender_label }}</span>{% endif %}
-        {% if product.archived_at %}<span class="archived">Deleted {{ product.archived_at|date:"Y-m-d" }}</span>{% endif %}
+        {% if product.archived_at %}<span class="archived">Deleted {{ product.archived_at|date:"j M Y" }}</span>{% endif %}
       </div>
       {% if links.scent_source or links.contents or links.also_in %}
       <div class="pdp-links">
@@ -132,30 +137,36 @@
   </section>
 
   <div class="pdp-kpis">
-    <div class="sp-kpi{% if total_stock <= 0 %} neg{% elif total_stock < 5 %} warn{% endif %}"><span>In stock</span><b>{% if total_stock > 0 %}{{ total_stock }}{% else %}Out{% endif %}</b>{% if shop_split %}<small>{% for s in shop_split %}{{ s.label }} {{ s.units }}{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% endif %}{% if in_transit %}<small>+{{ in_transit }} on the way</small>{% endif %}</div>
-    <div class="sp-kpi"><span>Retail</span><b>{% if product.default_price %}&euro;{{ product.default_price|floatformat:2 }}{% else %}&mdash;{% endif %}</b></div>
-    <div class="sp-kpi"><span>Wholesale</span><b>{% if product.wholesale_price %}&euro;{{ product.wholesale_price|floatformat:2 }}{% else %}&mdash;{% endif %}</b></div>
-    {% if show_sensitive %}<div class="sp-kpi"><span>FIFO cost</span><b>{% if fifo_price %}&euro;{{ fifo_price|floatformat:2 }}{% else %}&mdash;{% endif %}</b>{% if product.price_locked %}<small>prices locked</small>{% endif %}</div>{% endif %}
+    <div class="sp-kpi{% if total_stock <= 0 %} neg{% elif total_stock < 5 %} warn{% endif %}"><span>In stock</span><b>{% if total_stock > 0 %}{{ total_stock }}{% else %}Out{% endif %}</b>{% if shop_split %}<small>{% for s in shop_split %}{{ s.label }} {{ s.units }}{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% endif %}{% if in_transit %}<small>+{{ in_transit }} on the way</small>{% endif %}{% if lasts is not None %}<small>lasts about {{ lasts }} day{{ lasts|pluralize }}</small>{% endif %}</div>
+    <div class="sp-kpi"><span>Retail</span><b>{% if product.default_price %}{{ product.default_price|eur }}{% else %}&mdash;{% endif %}</b></div>
+    <div class="sp-kpi"><span>Wholesale</span><b>{% if product.wholesale_price %}{{ product.wholesale_price|eur }}{% else %}&mdash;{% endif %}</b></div>
+    {% if show_sensitive %}<div class="sp-kpi"><span>FIFO cost</span><b>{% if fifo_price %}{{ fifo_price|eur }}{% else %}&mdash;{% endif %}</b>{% if product.price_locked %}<small>prices locked</small>{% endif %}</div>{% endif %}
     {% if show_sales_sensitive %}<div class="sp-kpi"><span>Sold</span><b>{{ sold_30d }}</b><small>in 30 days &middot; {{ sold_total }} in all</small></div>{% endif %}
   </div>
 
   <div class="pdp-cols">
     <div class="pdp" style="gap:1rem;">
       {% if show_sales_sensitive %}
+        {% if weekly.any %}
+        <section class="pdp-card" aria-label="Units sold by week">
+          <h2>Sold by week <span>average {{ weekly.average }}</span></h2>
+          {% include "stock/_bars.html" with bars=weekly unit="units" %}
+        </section>
+        {% endif %}
         <section class="pdp-card" aria-label="Sales history">
           <h2>Sales &middot; last 30 days {% if full_sales_url %}<a href="{{ full_sales_url }}">All sales &rarr;</a>{% endif %}</h2>
-          {% for s in sales %}
-            <div class="pdp-row">
-              <div>
-                <div class="l1">{{ s.business_at|date:"d M Y H:i" }}{% if s.order_id %} &middot; <a href="{% url 'sale_order_detail' s.order_id %}">#{{ s.order_id }}</a>{% endif %}</div>
-                <div class="l2">{% if s.customer %}{{ s.customer.name }}{% elif s.order.customer %}{{ s.order.customer.name }}{% else %}Walk-in{% endif %}{% if s.order.store %} &middot; {{ s.order.store.name }}{% elif s.store %} &middot; {{ s.store.name }}{% endif %} &middot; {{ s.quantity }} &times; &euro;{{ s.unit_price|floatformat:2 }} <span class="tag-sample{% if not s.is_sample %} is-off{% endif %}">Sample</span></div>
+          {% for s in sales|slice:":10" %}
+            <div class="pdp-row pdp-sale">
+              <div style="min-width:0">
+                <div class="l1">{% if s.customer %}{{ s.customer.name }}{% elif s.order.customer %}{{ s.order.customer.name }}{% else %}Walk-in{% endif %}</div>
+                <div class="l2">{% if s.order_id %}<a href="{% url 'sale_order_detail' s.order_id %}">#{{ s.order_id }}</a> &middot; {% endif %}{{ s.business_at|date:"j M H:i" }}{% if s.shop_label %} &middot; {{ s.shop_label }}{% endif %}{% if s.is_sample %} <span class="tag-sample">Sample</span>{% endif %}</div>
               </div>
-              <div class="fig">&euro;{{ s.unit_price|mul:s.quantity|floatformat:2 }}<small>{{ s.payment_method|default:""|capfirst }}</small></div>
+              <div class="fig">{{ s.unit_price|mul:s.quantity|eur }}<small>{{ s.quantity }} &times; {{ s.unit_price|eur }}</small></div>
             </div>
           {% empty %}
             <p class="pdp-empty">No sales in the last 30 days.</p>
           {% endfor %}
-          {% if sales_older_count %}<p class="pdp-more">{{ sales_older_count }} older sale{{ sales_older_count|pluralize }} &middot; <a href="{{ full_sales_url }}">see them all</a></p>{% endif %}
+          {% if sales_more %}<p class="pdp-more"><a href="{{ full_sales_url }}">{{ sales_more }} more sale{{ sales_more|pluralize }}</a></p>{% endif %}
         </section>
       {% endif %}
 
@@ -194,7 +205,7 @@
             {% if product.spec %}<div><dt>Spec</dt><dd>{{ product.spec }}</dd></div>{% endif %}
           {% endif %}
           {% if product.color %}<div><dt>Colour</dt><dd>{{ product.color }}</dd></div>{% endif %}
-          <div><dt>Added</dt><dd>{{ product.created_at|date:"Y-m-d" }}</dd></div>
+          <div><dt>Added</dt><dd>{{ product.created_at|date:"j M Y" }}</dd></div>
         </dl>
         {% if product.description %}
           <div class="pdp-desc" id="descText">{{ product.description|linebreaksbr }}</div>
@@ -211,9 +222,9 @@
             <div class="pdp-row">
               <div>
                 <div class="l1">{% if s.supplier_id %}<a href="{% url 'supplier_detail' s.supplier_id %}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if s.supplier_id == cheapest_supplier_id %} <span class="pdp-left">Cheapest</span>{% endif %}</div>
-                <div class="l2">{{ s.batches }} batch{{ s.batches|pluralize:"es" }} &middot; {{ s.units }} units{% if s.min_cost is not None %} &middot; &euro;{{ s.min_cost|floatformat:2 }}&ndash;{{ s.max_cost|floatformat:2 }}{% endif %}</div>
+                <div class="l2">{{ s.batches }} batch{{ s.batches|pluralize:"es" }} &middot; {{ s.units }} units{% if s.min_cost is not None %} &middot; {{ s.min_cost|eur }}&ndash;{{ s.max_cost|floatformat:2 }}{% endif %}</div>
               </div>
-              <div class="fig">{% if s.last_cost is not None %}&euro;{{ s.last_cost|floatformat:2 }}{% else %}&mdash;{% endif %}<small>{% if s.last_date %}last {{ s.last_date|date:"d M Y" }}{% endif %}</small></div>
+              <div class="fig">{% if s.last_cost is not None %}{{ s.last_cost|eur }}{% else %}&mdash;{% endif %}<small>{% if s.last_date %}last {{ s.last_date|date:"d M Y" }}{% endif %}</small></div>
             </div>
           {% endfor %}
         </section>

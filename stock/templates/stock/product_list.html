@@ -1,35 +1,26 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load brands %}
 {% load filterbar %}
 {% block title %}Products{% endblock %}
 
 {% block content %}
 <style>
-  /* Two rows only: category chips, then one control row. Field labels are
-     dropped — each select names itself through its first option. */
-  .toolbar{ display:grid; gap:.55rem; }
-  .cat-chips{ display:flex; flex-wrap:wrap; gap:.35rem; }
-  .cat-chips .btn{ flex:0 0 auto; font-weight:600; white-space:nowrap; border-radius:999px; padding:.35rem .9rem; }
-  .filter-row{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
-  .fr-search{ flex:2 1 18rem; min-width:0; }
-  /* counters live in the table header now */
-  .table-stats{ display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
-  .tstat{
-    display:inline-flex; align-items:baseline; gap:.3rem;
-    padding:.25rem .6rem; border-radius:999px;
-    background:var(--app-surface-2); border:1px solid var(--pl-border);
-    color:var(--pl-muted); font-size:.78rem; font-weight:600; white-space:nowrap;
-  }
-  .tstat b{ color:var(--pl-text); font-weight:800; font-variant-numeric:tabular-nums; }
-  /* One primary (Apply), one outline disclosure, one plain link. */
-  .filter-row .mf-btn{ display:inline-flex; align-items:center; gap:.35rem; }
-  .filter-row .reset-btn{ text-decoration:none; font-weight:600; color:var(--pl-muted); }
-  .filter-row .apply-btn{ font-weight:700; }
-  /* The secondary selects collapse on phones but sit inline on desktop. */
-  @media (min-width:576px){
-    #moreFilters.mf-collapse{ display:contents !important; }
-    .filter-row .form-select{ flex:1 1 9rem; min-width:0; max-width:15rem; }
-  }
+  .pl-top{ display:flex; align-items:center; gap:.5rem; margin-bottom:.65rem; }
+  .pl-top h1{ margin:0 auto 0 0; font-size:1.35rem; font-weight:800; line-height:1.2; }
+  .pl-top h1 small{ display:block; font-size:.88rem; font-weight:600; color:var(--app-muted); letter-spacing:0; font-variant-numeric:tabular-nums; }
+  /* a row: bell, photo, who it is; then one figure a column */
+  .pl-table td{ padding:.45rem .6rem; }
+  .pl-table th{ font-size:.85rem; }
+  .pl-table .num{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .pl-table td.num b{ font-weight:800; }
+  .pl-table .sub{ display:block; font-size:.85rem; color:var(--app-muted); font-weight:600; }
+  .product-block.has-bell, .product-block{ gap:.7rem; }
+  .pl-table .thumb, .pl-table .thumb-empty{ width:46px; height:46px; object-fit:contain; background:#fff; }
+  .pl-table .product-name{ font-size:.97rem; line-height:1.3; }
+  .pl-table .product-meta{ margin:0; font-size:.86rem; }
+  .pl-edit{ display:inline-grid; place-items:center; width:36px; height:36px; border-radius:var(--app-radius-sm); color:var(--app-muted); }
+  .pl-edit:hover{ background:var(--app-surface-2); color:var(--app-text); }
   /* Export is occasional — keep it folded so it never pushes the list down */
   .xp{ margin-top:.75rem; border-top:1px solid var(--app-border); padding-top:.5rem; }
   .xp > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:.45rem; font-weight:700; color:var(--app-text); padding:.35rem 0; }
@@ -39,7 +30,7 @@
   .xp-sub{ font-weight:500; color:var(--app-muted); font-size:.85rem; }
   .xp-body{ display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:.75rem; margin-top:.5rem; }
   .xp-card{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); padding:.8rem .9rem; display:grid; gap:.6rem; align-content:start; }
-  .xp-card h3{ font-size:.75rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--app-muted); margin:0; }
+  .xp-card h3{ font-size:.85rem; font-weight:800; color:var(--app-muted); margin:0; }
   .xp-row{ display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
   .xp-label{ font-size:.88rem; font-weight:600; color:var(--app-text); margin:0; }
   .xp-seg{ display:inline-flex; border:1px solid var(--app-border-strong); border-radius:999px; overflow:hidden; }
@@ -53,14 +44,13 @@
   .xp-money input{ border:0; width:6.5rem; padding:.35rem .5rem; font-size:.9rem; }
   .xp-check{ display:flex; align-items:center; gap:.5rem; font-size:.9rem; margin:0; cursor:pointer; }
   .xp-check input{ width:1.05rem; height:1.05rem; }
-  .xp-actions{ display:flex; gap:.5rem; margin-top:.15rem; }
-  .xp-actions .btn{ min-width:6rem; }
+  .xp-actions{ display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.15rem; }
+  .xp-actions .btn{ min-width:6rem; white-space:nowrap; }
   @media (max-width:767.98px){ .xp-body{ grid-template-columns:minmax(0,1fr); } }
   .th-sort{ color:inherit; text-decoration:none; white-space:nowrap; }
-  .th-sort span{ color:var(--app-muted); font-size:.85em; margin-left:.15rem; }
+  .th-sort span{ color:var(--app-muted); font-size:1em; margin-left:.15rem; }
   .th-sort:hover, .th-sort.on{ color:var(--app-accent-ink, var(--app-accent)); }
   .th-sort.on span{ color:inherit; }
-  .export-details > summary{ cursor:pointer; font-weight:700; color:var(--app-accent-ink); padding:.5rem .1rem; }
 
   @media (max-width:575.98px){
     /* Products read as a dense tappable list instead of tall stacked cards:
@@ -74,43 +64,21 @@
     .pm-item{ display:flex; align-items:stretch; }
     .pm-row{
       flex:1 1 auto; min-width:0;
-      display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:.65rem; align-items:center;
-      padding:.6rem .65rem; text-decoration:none; color:inherit;
+      display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:.6rem; align-items:center;
+      padding:.55rem .6rem .55rem .5rem; text-decoration:none; color:inherit;
     }
     .pm-row:active{ background:var(--app-surface-2); }
-    .pm-thumb{ width:52px; height:52px; border-radius:var(--app-radius-sm); object-fit:cover; border:1px solid var(--pl-border); background:var(--app-surface-2); }
-    .pm-thumb-empty{ display:grid; place-items:center; color:var(--pl-muted); font-size:.75rem; }
+    .pm-thumb{ width:48px; height:48px; border-radius:var(--app-radius-sm); object-fit:contain; border:1px solid var(--pl-border); background:#fff; }
+    .pm-thumb-empty{ display:grid; place-items:center; color:var(--pl-muted); font-size:.85rem; }
     .pm-body{ min-width:0; }
-    .pm-brand{ font-size:.67rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--pl-muted); line-height:1.2; }
+    .pm-brand{ font-size:.85rem; font-weight:700; color:var(--pl-muted); line-height:1.25; }
     .pm-name{
       font-size:.92rem; font-weight:700; color:var(--pl-text); line-height:1.25;
       display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
     }
-    .pm-spec{ font-size:.72rem; color:var(--pl-muted); font-weight:600; line-height:1.25; }
-    .pm-sub{ font-size:.68rem; color:var(--pl-muted); line-height:1.3; font-variant-numeric:tabular-nums;
-      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .table-stats{ gap:.3rem; }
-    .tstat{ padding:.2rem .5rem; font-size:.7rem; }
-    /* filters: chips share one row, selects fold away two-up */
-    .toolbar .form-control,.toolbar .form-select{ padding:.45rem .6rem; }
-    .fr-search{ flex:1 1 100%; }
-    #moreFilters{ flex:1 1 100%; }
-    #moreFilters.show{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
-    .cat-chips{ flex-wrap:nowrap; }
-    .cat-chips .btn{ flex:1 1 0; min-width:0; font-size:.72rem; padding:.38rem .3rem; }
-    .filter-row .mf-btn{ flex:0 0 auto; font-size:.78rem; padding:.4rem .65rem; min-height:36px; }
-    .filter-row .reset-btn{ margin-left:auto; font-size:.78rem; padding:.4rem .5rem; min-height:36px; }
-    .filter-row .apply-btn{ flex:1 1 8rem; min-height:38px; }
-    /* compact page header: small title, short button labels */
-    .page-head{ align-items:center; gap:.5rem; }
-    .page-title{ font-size:1.15rem; }
-    .head-actions{ gap:.4rem !important; }
-    .head-actions .btn{ padding:.4rem .65rem; font-size:.8rem; min-height:36px; }
+    .pm-sub{ display:flex; flex-wrap:wrap; gap:0 .6rem; font-size:.86rem; color:var(--pl-muted); line-height:1.35; font-variant-numeric:tabular-nums; }
+    .pm-sub b{ color:var(--pl-text); font-weight:800; font-size:.95rem; }
     .pm-fig{ display:flex; flex-direction:column; align-items:flex-end; gap:.15rem; white-space:nowrap; }
-    .pm-price{ font-size:.95rem; font-weight:800; color:var(--pl-text); font-variant-numeric:tabular-nums; }
-    .pm-whs{ font-size:.7rem; font-weight:600; color:var(--pl-muted); font-variant-numeric:tabular-nums; }
-    .pm-edit{ flex:0 0 44px; display:grid; place-items:center; color:var(--pl-muted); border-left:1px solid var(--pl-border); }
-    .pm-edit:active{ background:var(--app-surface-2); }
   }
   .pl-warn{ display:inline-flex; align-items:center; gap:.4rem; margin-top:.6rem; padding:.3rem .7rem; border-radius:999px;
              background:var(--app-warn-soft); color:var(--app-warn); font-size:.88rem; font-weight:700; text-decoration:none; max-width:100%; }
@@ -121,25 +89,13 @@
 
 <div class="page-shell">
   <section class="page-card pad">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">Products</h1>
-      </div>
-      <div class="d-flex flex-wrap gap-2 head-actions">
-        {% if can_manage %}
-          {% if can_manage %}<a class="btn btn-sm btn-outline-primary" href="{% url 'product_prices' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}">Edit prices</a>{% endif %}
-          <form method="post" action="{% url 'sync_all_perfumes_to_shopify' %}" class="d-inline"
-                onsubmit="return confirm('Sync ALL perfumes to Shopify? This runs in the background and updates prices, inventory and descriptions.');">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-sm btn-outline-secondary"><span class="d-none d-sm-inline">Sync all perfumes to Shopify</span><span class="d-sm-none">Sync Shopify</span></button>
-          </form>
-        {% endif %}
-        {% if can_manage %}<a href="{% url 'add_product' %}" class="btn btn-sm btn-primary">+&nbsp;<span class="d-none d-sm-inline">Add product</span><span class="d-sm-none">Add</span></a>{% endif %}
-      </div>
+    <div class="pl-top">
+      <h1>Products<small>{{ total_types }} &middot; {{ in_stock_types }} in stock</small></h1>
+      {% if can_manage %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'product_prices' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}">Edit prices</a>
+        <a href="{% url 'add_product' %}" class="btn btn-sm btn-primary">+&nbsp;Add<span class="d-none d-sm-inline">&nbsp;product</span></a>
+      {% endif %}
     </div>
-  </section>
-
-  <section class="page-card pad">
     {% include "stock/_fbar.html" with placeholder="Barcode, brand, model, name, spec or color" panel="fb-panel" on=filters_on %}
     <nav class="ftabs" aria-label="Type">
       <a class="{% if not perfume_type %}on{% endif %}" href="{% querystring type=None page=None %}">All <span class="n">{{ type_total }}</span></a>
@@ -204,7 +160,7 @@
     <details class="xp">
       <summary>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
-        Export <span class="xp-sub">Excel &middot; PDF{% if can_manage %} &middot; Shopify{% endif %} &middot; the list as filtered</span>
+        Export <span class="xp-sub">Excel &middot; PDF{% if can_manage %} &middot; Shopify{% endif %}</span>
       </summary>
       <div class="xp-body">
         <form class="xp-card" method="get" action="{% url 'export_product_list_excel' %}">
@@ -233,7 +189,7 @@
           <label class="xp-check"><input type="checkbox" name="only_in_stock" value="1"{% if export_defaults.only_in_stock %} checked{% endif %}> Only with stock or on the way</label>
           <label class="xp-check"><input type="checkbox" name="include_images" value="1"{% if export_defaults.include_images %} checked{% endif %}> Include photos</label>
           <div class="xp-actions">
-            <button type="submit" class="btn btn-sm btn-success">Excel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Excel</button>
             {# xlsx photos are floating drawings; phone viewers skip them #}
             <button type="submit" name="format" value="pdf" class="btn btn-sm btn-outline-secondary" title="Photos always show - use this for WhatsApp">PDF</button>
           </div>
@@ -243,37 +199,34 @@
           {% keep_params "page" %}
           <h3>For Shopify</h3>
           <label class="xp-check"><input type="checkbox" name="only_in_stock" value="1"{% if shopify_export_defaults.only_in_stock %} checked{% endif %}> Only in stock</label>
-          <div class="xp-actions"><button type="submit" class="btn btn-sm btn-outline-secondary">Shopify product CSV</button></div>
+          <div class="xp-actions">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Shopify product CSV</button>
+            <button type="submit" form="syncAllForm" class="btn btn-sm btn-outline-secondary">Sync all perfumes</button>
+          </div>
         </form>
         {% endif %}
       </div>
     </details>
+    {% if can_manage %}
+    <form method="post" id="syncAllForm" action="{% url 'sync_all_perfumes_to_shopify' %}" hidden
+          onsubmit="return confirm('Sync ALL perfumes to Shopify? This runs in the background and updates prices, inventory and descriptions.');">{% csrf_token %}</form>
+    {% endif %}
   </section>
 
-  <section class="page-card pad">
-    <div class="strip-head mb-3">
-      <div>
-        <h2 class="h5 mb-1">Product Table</h2>
-      </div>
-      <div class="table-stats">
-        <span class="tstat"><b>{{ total_types }}</b> products</span>
-        <span class="tstat"><b>{{ in_stock_types }}</b> in stock</span>
-        <span class="tstat"><b>{{ total_stock }}</b> units on page</span>
-      </div>
-    </div>
-
+  <section class="page-card">
     <div class="table-wrap">
       <div class="table-responsive">
-        <table class="table table-hover align-middle table-card mb-0">
+        <table class="table table-hover align-middle table-card pl-table mb-0">
           <thead>
             <tr>
               <th><a class="th-sort{% if sort_by == 'name_asc' or sort_by == 'name_desc' %} on{% endif %}" href="{% if sort_by == 'name_asc' %}{% querystring sort='name_desc' page=None %}{% else %}{% querystring sort='name_asc' page=None %}{% endif %}">Product <span aria-hidden="true">{% if sort_by == 'name_asc' %}&uarr;{% elif sort_by == 'name_desc' %}&darr;{% else %}&#8597;{% endif %}</span></a></th>
               {% if show_sales_sensitive %}
-                <th class="text-center"><a class="th-sort{% if sort_by == 'sales_desc' or sort_by == 'sales_asc' %} on{% endif %}" href="{% if sort_by == 'sales_desc' %}{% querystring sort='sales_asc' page=None %}{% else %}{% querystring sort='sales_desc' page=None %}{% endif %}">Sales <span aria-hidden="true">{% if sort_by == 'sales_desc' %}&darr;{% elif sort_by == 'sales_asc' %}&uarr;{% else %}&#8597;{% endif %}</span></a></th>
+                <th class="num"><a class="th-sort{% if sort_by == 'sales_desc' or sort_by == 'sales_asc' %} on{% endif %}" href="{% if sort_by == 'sales_desc' %}{% querystring sort='sales_asc' page=None %}{% else %}{% querystring sort='sales_desc' page=None %}{% endif %}">Sold <span aria-hidden="true">{% if sort_by == 'sales_desc' %}&darr;{% elif sort_by == 'sales_asc' %}&uarr;{% else %}&#8597;{% endif %}</span></a></th>
               {% endif %}
-              <th class="text-end"><a class="th-sort{% if sort_by == 'price_desc' or sort_by == 'price_asc' %} on{% endif %}" href="{% if sort_by == 'price_desc' %}{% querystring sort='price_asc' page=None %}{% else %}{% querystring sort='price_desc' page=None %}{% endif %}">Retail / Wholesale <span aria-hidden="true">{% if sort_by == 'price_desc' %}&darr;{% elif sort_by == 'price_asc' %}&uarr;{% else %}&#8597;{% endif %}</span></a></th>
+              <th class="num"><a class="th-sort{% if sort_by == 'price_desc' or sort_by == 'price_asc' %} on{% endif %}" href="{% if sort_by == 'price_desc' %}{% querystring sort='price_asc' page=None %}{% else %}{% querystring sort='price_desc' page=None %}{% endif %}">Retail <span aria-hidden="true">{% if sort_by == 'price_desc' %}&darr;{% elif sort_by == 'price_asc' %}&uarr;{% else %}&#8597;{% endif %}</span></a></th>
+              <th class="num">Wholesale</th>
               <th class="text-center"><a class="th-sort{% if sort_by == 'stock_desc' or sort_by == 'stock_asc' %} on{% endif %}" href="{% if sort_by == 'stock_desc' %}{% querystring sort='stock_asc' page=None %}{% else %}{% querystring sort='stock_desc' page=None %}{% endif %}">Stock <span aria-hidden="true">{% if sort_by == 'stock_desc' %}&darr;{% elif sort_by == 'stock_asc' %}&uarr;{% else %}&#8597;{% endif %}</span></a></th>
-              <th style="min-width:170px">Actions</th>
+              {% if can_manage %}<th><span class="visually-hidden">Edit</span></th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -288,17 +241,11 @@
                       {% if product.primary_image_url %}
                         <img src="{{ product.primary_image_url }}" alt="{{ product.display_name }}" class="thumb js-zoom" data-src="{{ product.primary_image_url }}">
                       {% else %}
-                        <div class="thumb-empty">No Img</div>
+                        <div class="thumb-empty" aria-hidden="true">&mdash;</div>
                       {% endif %}
                       <div>
-                        <div class="mini-row">
-                          <span class="brand-pill">{{ product.brand }}</span>
-                          {% if show_sales_sensitive and product.total_sold_qty > 0 %}
-                            <span class="metric-pill">Sold {{ product.total_sold_qty }}</span>
-                          {% endif %}
-                        </div>
-                        <a class="product-name mt-2 d-block text-reset text-decoration-none" href="{% url 'product_detail' product.id %}" data-panel="{% url 'product_panel' product.id %}">{{ product.list_name }}</a>
-                        <div class="product-meta">{{ product.barcode }}</div>
+                        <a class="product-name d-block text-decoration-none" href="{% url 'product_detail' product.id %}" data-panel="{% url 'product_panel' product.id %}">{{ product.list_name }}</a>
+                        <div class="product-meta">{% if product.brand %}{{ product.brand }} &middot; {% endif %}{{ product.barcode }}</div>
                         {% if product.missing %}<div class="pl-missing">Missing {{ product.missing|join:", " }}</div>{% endif %}
                       </div>
                     </div>
@@ -314,50 +261,30 @@
                         <div class="pm-body">
                           <div class="pm-brand">{{ product.brand }}</div>
                           <div class="pm-name">{{ product.list_name }}</div>
-                          <div class="pm-sub">{{ product.barcode }}{% if show_sales_sensitive %} · Sold {{ product.total_sold_qty }} · 30d {{ product.recent_sold_qty }}{% endif %}</div>
+                          <div class="pm-sub"><b>{% if product.default_price %}{{ product.default_price|eur }}{% else %}&mdash;{% endif %}</b>{% if product.wholesale_price %}<span>Whs {{ product.wholesale_price|eur }}</span>{% endif %}{% if show_sales_sensitive %}<span>{{ product.recent_sold_qty }} in 30 d</span>{% endif %}</div>
                           {% if product.missing %}<div class="pl-missing">Missing {{ product.missing|join:", " }}</div>{% endif %}
                         </div>
                         <div class="pm-fig">
-                          <span class="pm-price">{% if product.default_price %}€{{ product.default_price|floatformat:2 }}{% else %}&mdash;{% endif %}</span>
-                          <span class="pm-whs">Whs {% if product.wholesale_price %}€{{ product.wholesale_price|floatformat:2 }}{% else %}&mdash;{% endif %}</span>
                           {% include "stock/_stock_badge.html" %}
                           {% if product.in_transit %}<span class="transit-pill" title="{{ product.in_transit }} on the way - on an inbound order not received yet" aria-label="{{ product.in_transit }} on the way"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v11H1z"/><path d="M14 8h4l3 3v4h-7z"/><circle cx="5.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>+{{ product.in_transit }}</span>{% endif %}
                         </div>
                       </a>
-                                            {% if can_manage %}<a class="pm-edit" href="{% url 'edit_product' product.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" aria-label="Edit {{ product.display_name }}">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                      </a>{% endif %}
                     </div>
                   </td>
                   {% if show_sales_sensitive %}
-                    <td class="text-center d-none d-sm-table-cell">
-                      <div class="sales-stack">
-                        <span class="sales-main">{{ product.total_sold_qty }} total</span>
-                        <span class="sales-sub">{{ product.recent_sold_qty }} in last 30d</span>
-                        <span class="sales-sub">{% if product.last_sold_at %}{{ product.last_sold_at|date:"Y-m-d" }}{% else %}No sales yet{% endif %}</span>
-                      </div>
-                    </td>
+                    <td class="num d-none d-sm-table-cell"><b>{{ product.recent_sold_qty }}</b> in 30 days<span class="sub">{% if product.total_sold_qty %}{{ product.total_sold_qty }} in all &middot; last {{ product.last_sold_at|date:"j M Y" }}{% else %}no sales yet{% endif %}</span></td>
                   {% endif %}
-                  <td class="text-end d-none d-sm-table-cell">
-                    <div class="price-stack">
-                      <span class="price-main">Retail: {% if product.default_price %}EUR {{ product.default_price|floatformat:2 }}{% else %}-{% endif %}</span>
-                      <span class="price-sub">Wholesale: {% if product.wholesale_price %}EUR {{ product.wholesale_price|floatformat:2 }}{% else %}-{% endif %}</span>
-                    </div>
-                  </td>
+                  <td class="num d-none d-sm-table-cell"><b class="price-stack">{% if product.default_price %}{{ product.default_price|eur }}{% else %}&mdash;{% endif %}</b></td>
+                  <td class="num d-none d-sm-table-cell">{% if product.wholesale_price %}{{ product.wholesale_price|eur }}{% else %}&mdash;{% endif %}</td>
                   <td class="text-center d-none d-sm-table-cell">
                     <div class="stock-cell">{% include "stock/_stock_badge.html" %}</div>
                     {% if product.in_transit %}<span class="transit-pill" title="{{ product.in_transit }} on the way - on an inbound order not received yet" aria-label="{{ product.in_transit }} on the way"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v11H1z"/><path d="M14 8h4l3 3v4h-7z"/><circle cx="5.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>+{{ product.in_transit }}</span>{% endif %}
                   </td>
-                  <td class="d-none d-sm-table-cell">
-                    <div class="actions">
-                      <a href="{% url 'product_detail' product.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-sm btn-outline-primary">View</a>
-                      {% if can_manage %}<a href="{% url 'edit_product' product.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
-                    </div>
-                  </td>
+                  {% if can_manage %}<td class="num d-none d-sm-table-cell"><a class="pl-edit" href="{% url 'edit_product' product.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" aria-label="Edit {{ product.display_name }}" title="Edit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a></td>{% endif %}
                 </tr>
               {% endfor %}
             {% else %}
-              <tr><td colspan="{% if show_sales_sensitive %}5{% else %}4{% endif %}" class="text-center text-muted py-5">No products found for this filter.</td></tr>
+              <tr><td colspan="6" class="text-center text-muted py-5">No products found for this filter.</td></tr>
             {% endif %}
           </tbody>
         </table>
@@ -406,10 +333,11 @@
   .stock-cell{ display:inline-flex; flex-direction:column; align-items:center; }
   td .transit-pill{ display:flex; width:max-content; margin:.3rem auto 0; }
   .pm-fig .transit-pill{ margin-top:.2rem; }
-  .product-block.has-bell{ grid-template-columns:32px 64px minmax(0,1fr); gap:.75rem; }
+  .product-block{ grid-template-columns:46px minmax(0,1fr); }
+  .product-block.has-bell{ grid-template-columns:32px 46px minmax(0,1fr); }
   .xp-cust{ position:relative; flex:1 1 12rem; min-width:0; max-width:18rem; }
   .xp-sugg{ position:absolute; z-index:30; left:0; right:0; top:100%; margin-top:.15rem; max-height:14rem; overflow:auto;
-    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 6px 18px rgba(0,0,0,.12); }
+    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:var(--app-shadow-md); }
   .xp-sugg button{ display:block; width:100%; padding:.5rem .65rem; border:0; background:none; text-align:left; font-size:.9rem; }
   .xp-sugg button:hover{ background:var(--app-surface-2); }
   .xp-sugg small{ display:block; color:var(--app-muted); font-size:.85rem; }
@@ -426,7 +354,7 @@
      colours, it is how the product is told apart */
   tr.is-muted > td{ background:var(--app-surface-2) !important; }
   tr.is-muted .product-name, tr.is-muted .pm-name, tr.is-muted .price-stack,
-  tr.is-muted .stock-pill, tr.is-muted .shop-other, tr.is-muted .sales-stack, tr.is-muted .brand-pill,
+  tr.is-muted .stock-pill, tr.is-muted .shop-other,
   tr.is-muted .product-meta, tr.is-muted .pm-sub, tr.is-muted .pm-fig{ opacity:.55; }
   .restock-bell{ display:inline-grid; place-items:center; width:32px; height:32px; padding:0; border-radius:999px;
                  border:1px solid var(--app-border-strong); background:var(--app-surface); color:var(--app-accent-ink); cursor:pointer; }
@@ -434,19 +362,15 @@
   .restock-bell.is-off{ color:var(--app-muted); background:var(--app-surface-2); }
   .restock-bell.is-off .bell-slash{ display:inline; }
   .restock-bell:disabled{ opacity:.5; }
-  .transit-pill{ display:inline-flex; align-items:center; gap:.25rem; margin-top:.25rem; padding:.05rem .5rem; border-radius:999px; font-size:.8rem; font-weight:700;
-                 background:#dbeafe; color:#1e40af; white-space:nowrap; }
+  .transit-pill{ display:inline-flex; align-items:center; gap:.25rem; margin-top:.25rem; padding:.05rem .5rem; border-radius:999px; font-size:.85rem; font-weight:700;
+                 background:var(--app-accent-soft); color:var(--app-accent-ink); white-space:nowrap; }
   /* phone: a column of its own beside the edit pencil, like it */
   .pm-bell{ flex:0 0 40px; width:40px; height:auto; align-self:stretch; border-radius:0; border:0;
             border-right:1px solid var(--pl-border); background:transparent; }
   .pm-bell.is-off{ background:var(--app-surface-2); }
-  /* phone: the name gets the room - Edit lives on the product page */
   @media (max-width:575.98px){
-    .pm-edit{ display:none; }
     .pm-brand{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   }
-  /* desktop: figures on one line each, so a row is not four lines tall */
-  .price-main,.price-sub,.sales-main,.sales-sub{ white-space:nowrap; }
 </style>
 <script>
 // Export for a customer: picking one fills in how far below wholesale they last bought.

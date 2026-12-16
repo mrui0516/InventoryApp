@@ -25,7 +25,7 @@
   .cx-res{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem 1rem; max-width:26rem; margin:0; font-variant-numeric:tabular-nums; }
   .cx-res dt{ font-weight:400; color:var(--app-muted); overflow-wrap:anywhere; } .cx-res dd{ margin:0; text-align:right; font-weight:700; }
   .cx-res .sum{ padding-top:.35rem; border-top:1px solid var(--app-border); color:var(--app-text); font-weight:800; }
-  .cx .down{ color:var(--app-danger); } .cx .up{ color:#b45309; } .cx .good{ color:#15803d; }
+  .cx .down{ color:var(--app-danger); } .cx .up{ color:var(--app-warn); } .cx .good{ color:var(--app-good); }
   .cx-list{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); overflow:hidden; }
   .cx-head, .cx-row{ display:grid; grid-template-columns:minmax(0,1fr) repeat(4,6.6rem); gap:.15rem .8rem; align-items:center; padding:.6rem .9rem; }
   .cx-head{ font-size:.88rem; font-weight:700; color:var(--app-muted); background:var(--app-surface-2); }
@@ -49,20 +49,20 @@
 
   {% if not store %}
   <div class="alert alert-warning" role="alert"><strong>Pick the shop whose till you count.</strong>
-    <form method="post" action="{% url 'set_active_store' %}" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}{% for s in available_stores %}<button type="submit" name="store" value="{{ s.id }}" class="btn btn-warning">{{ s.name }}</button>{% endfor %}</form></div>
+    <form method="post" action="{% url 'set_active_store' %}" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}{% for s in available_stores %}<button type="submit" name="store" value="{{ s.id }}" class="btn btn-outline-secondary">{{ s.name }}</button>{% endfor %}</form></div>
   {% elif not editing %}
   <div class="cx-card">
     <dl class="cx-res">
-      <dt>In the till before</dt><dd>&euro;{{ done.opening|floatformat:2 }}</dd>
-      <dt>Cash sales</dt><dd>&euro;{{ done.sales|floatformat:2 }}</dd>
-      {% if done.refunds %}<dt>Refunds</dt><dd>&minus;&euro;{{ done.refunds|absval|floatformat:2 }}</dd>{% endif %}
-      {% if done.iou %}<dt>IOU paid in cash</dt><dd>&euro;{{ done.iou|floatformat:2 }}</dd>{% endif %}
-      {% if done.paid_out %}<dt>Paid out: {{ done.paid_note }}</dt><dd>&minus;&euro;{{ done.paid_out|floatformat:2 }}</dd>{% endif %}
-      <dt class="sum">Should be</dt><dd class="sum">&euro;{{ done.expected|floatformat:2 }}</dd>
-      <dt>Counted</dt><dd>&euro;{{ done.counted|floatformat:2 }}</dd>
-      <dt class="sum">Difference</dt><dd class="sum {% if done.difference < 0 %}down{% elif done.difference > 0 %}up{% else %}good{% endif %}">{% if done.difference < 0 %}&minus;{% elif done.difference > 0 %}+{% endif %}&euro;{{ done.difference|absval|floatformat:2 }}</dd>
-      <dt>Taken out to keep</dt><dd>&euro;{{ done.banked|floatformat:2 }}</dd>
-      <dt>Stays in the till</dt><dd>&euro;{{ done.left|floatformat:2 }}</dd>
+      <dt>In the till before</dt><dd>{{ done.opening|eur }}</dd>
+      <dt>Cash sales</dt><dd>{{ done.sales|eur }}</dd>
+      {% if done.refunds %}<dt>Refunds</dt><dd>&minus;{{ done.refunds|absval|eur }}</dd>{% endif %}
+      {% if done.iou %}<dt>IOU paid in cash</dt><dd>{{ done.iou|eur }}</dd>{% endif %}
+      {% if done.paid_out %}<dt>Paid out: {{ done.paid_note }}</dt><dd>&minus;{{ done.paid_out|eur }}</dd>{% endif %}
+      <dt class="sum">Should be</dt><dd class="sum">{{ done.expected|eur }}</dd>
+      <dt>Counted</dt><dd>{{ done.counted|eur }}</dd>
+      <dt class="sum">Difference</dt><dd class="sum {% if done.difference < 0 %}down{% elif done.difference > 0 %}up{% else %}good{% endif %}">{% if done.difference < 0 %}&minus;{% elif done.difference > 0 %}+{% endif %}{{ done.difference|absval|eur }}</dd>
+      <dt>Taken out to keep</dt><dd>{{ done.banked|eur }}</dd>
+      <dt>Stays in the till</dt><dd>{{ done.left|eur }}</dd>
     </dl>
     <div class="cx-sub mt-3">{{ done.counted_at|date:"H:i" }}{% if done.user %} &middot; {{ done.user.username }}{% endif %}{% if done.note %} &middot; {{ done.note }}{% endif %}</div>
     <div class="cx-go"><a class="btn btn-outline-secondary" href="?again=1">Count again</a></div>
@@ -103,8 +103,8 @@
   <div class="cx-list">
     <div class="cx-head"><div>Day</div><div class="cx-n">Should be</div><div class="cx-n">Counted</div><div class="cx-n">Difference</div><div class="cx-n">Kept</div></div>
     {% for c in page_obj %}
-    <div class="cx-row"><div><b>{{ c.day|date:"D j M Y" }}</b><small>{% if show_store %}{{ c.store.name }} &middot; {% endif %}{{ c.counted_at|date:"H:i" }}{% if c.user %} &middot; {{ c.user.username }}{% endif %}{% if c.paid_out %} &middot; paid out &euro;{{ c.paid_out|floatformat:2 }}: {{ c.paid_note }}{% endif %}{% if c.first_counted != c.counted %} &middot; first counted &euro;{{ c.first_counted|floatformat:2 }}{% endif %}{% if c.note %} &middot; {{ c.note }}{% endif %}</small></div>
-      <div class="cx-n"><i>Should be</i>&euro;{{ c.expected|floatformat:2 }}</div><div class="cx-n"><i>Counted</i>&euro;{{ c.counted|floatformat:2 }}</div><div class="cx-n"><i>Difference</i><b class="{% if c.difference < 0 %}down{% elif c.difference > 0 %}up{% else %}good{% endif %}">{% if c.difference < 0 %}&minus;{% elif c.difference > 0 %}+{% endif %}&euro;{{ c.difference|absval|floatformat:2 }}</b></div><div class="cx-n"><i>Kept</i>&euro;{{ c.banked|floatformat:2 }}</div></div>
+    <div class="cx-row"><div><b>{{ c.day|date:"D j M Y" }}</b><small>{% if show_store %}{{ c.store.name }} &middot; {% endif %}{{ c.counted_at|date:"H:i" }}{% if c.user %} &middot; {{ c.user.username }}{% endif %}{% if c.paid_out %} &middot; paid out {{ c.paid_out|eur }}: {{ c.paid_note }}{% endif %}{% if c.first_counted != c.counted %} &middot; first counted {{ c.first_counted|eur }}{% endif %}{% if c.note %} &middot; {{ c.note }}{% endif %}</small></div>
+      <div class="cx-n"><i>Should be</i>{{ c.expected|eur }}</div><div class="cx-n"><i>Counted</i>{{ c.counted|eur }}</div><div class="cx-n"><i>Difference</i><b class="{% if c.difference < 0 %}down{% elif c.difference > 0 %}up{% else %}good{% endif %}">{% if c.difference < 0 %}&minus;{% elif c.difference > 0 %}+{% endif %}{{ c.difference|absval|eur }}</b></div><div class="cx-n"><i>Kept</i>{{ c.banked|eur }}</div></div>
     {% empty %}<div class="cx-none">No cash count yet.</div>{% endfor %}
   </div>
   {% if page_obj.has_other_pages %}<div class="d-flex gap-2 mt-3">{% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}{% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}</div>{% endif %}

@@ -52,7 +52,10 @@
 |---|---|
 | 卡片面板 | `page-card` `dash-card` `panel` `operation-card`（进出库） |
 | 页头/区头 | `page-head` `section-head` `section-top` `strip-head` `operation-card-head` |
-| 指标块 | `snapshot-grid` + `snapshot-card`，内含 `metric-label` `metric-value` `metric-sub`；紧凑版 `today-kpis` + `today-kpi`（`.k` `.v` `.s`） |
+| 指标块 | `op-kpis` + `op-kpi`（主指标加 `hi`，深色填充；整行加 `wide`），内含 `.k` 名称 `.v` 数值 `.s` 说明，涨跌用 `.up` / `.down` |
+| 付款占比 | `paybar`：`.bar` 里每段 `.seg.pay-<方式>`，`.legend` 里 `.dot.pay-<方式>`；放在卡片里加 `is-plain` |
+| 小柱状图 | `{% include "stock/_bars.html" with bars=… unit="money" base="…" %}`，数据来自 `services/sales_bars.py` |
+| 单条记录页（订单、Today） | `rec-head` `rec-cols` `rec-card` `rec-sums` 等 `rec-*` |
 | 统计小胶囊 | `note-pill` `pill` `chip` `status-badge` `summary-badge` `brand-pill` `stock-pill` |
 | 表格 | 外层 `table-wrap` + `table-responsive`，表 `table`；**手机端加 `compact-rows`**（见下） |
 | 表单/筛选 | `toolbar` `toolbar-grid` `toolbar-label` `check-row` `form-actions` |
@@ -76,7 +79,7 @@
     <tr>
       <td>Ana Silva</td>                          <!-- 第一格 = 行标题 -->
       <td data-label="">16:42</td>
-      <td data-label="Total" class="num">EUR 54.00</td>
+      <td data-label="Total" class="num">€54.00</td>
     </tr>
   </tbody>
 </table>
@@ -115,7 +118,8 @@
 --app-bg --app-surface --app-surface-2 --app-text --app-muted
 --app-border --app-border-strong
 --app-accent --app-accent-ink --app-accent-soft --app-accent-line
---app-good --app-warn --app-danger（各有 -soft 版本）
+--app-good --app-warn --app-danger（各有 -soft 底色和 -line 边框）
+--app-ink（深色填充）
 --app-radius --app-radius-sm --app-radius-xs --app-shadow --app-shadow-md
 --sidebar-w --tabbar-h
 ```
@@ -132,14 +136,22 @@
 
 ---
 
-## 6. 现状与遗留（2026-08-20）
+## 6. 表单、按钮、标题、金额（2026-12-16 起全站统一）
 
-- 共享层 `app.css` 约 36 KB / 180 个类；**页面内联 CSS 约 137 KB，分布在 30 个模板**。
-- 与 app.css 冲突的选择器：**首轮清理前 57 个 → 现在 43 个**。已清掉：8 条与 app.css 逐字相同的重复规则，以及 6 个页面对核心元素的私自改写（`.btn` 圆角、`.btn-primary` 光晕、写死颜色的 `.page-title`、重复的 `.pos-title`）。
-- 余下 43 个多为**有意的页面变体**（`.chip`/`.pill` 尺寸、`.table thead th` 配色、打印用 `.pos-title`），需逐页目视确认后再并入或改名收敛。
-- 因此：**新页面按本文写即可**；旧页面要逐个把内联样式并入 app.css 才能真正统一，需逐页目视确认，属于渐进任务。
+| 项目 | 规则 |
+|---|---|
+| 输入框、下拉、日期 | 高 40px，圆角 8px，边框 `--app-border-strong`，聚焦时蓝色光环。没写类名的输入框也自动是这个样子 |
+| 标签 | `form-label`，.9rem 半粗，在输入框上方；表单靠左排 |
+| 按钮 | 只有 `btn-primary`（主操作，一屏一个）、`btn-outline-secondary`（次要）、`btn-outline-danger`（危险）；深色顶栏上用 `btn-outline-light`，删除确认框里用 `btn-danger`。高 40px，`btn-sm` 34px；手机 44 / 38px |
+| 禁用的按钮 | 灰底灰字，仍看得清 |
+| 标题 | h1 1.35rem，h2 / h3 1rem，不全大写，不加字距 |
+| 表头 | 浅灰底，.85rem，`--app-muted`，不全大写 |
+| 金额 | `{{ x\|eur }}` → `€1,234.50`；取整时 `&euro;{{ x\|floatformat:"0g" }}`；不写 `EUR` |
+| 日期 | `j M Y`（16 Dec 2026）；输入框和链接里仍是 `Y-m-d` |
 
-优先清理顺序（按内联体积）：`outbound` 22KB → `sales_records` 20KB → `customer_detail` 16KB → `inbound` 10KB → `customer_search` 9KB → `catalog` 9KB。
+`stock/test_ui_consistency.py` 检查颜色、字号、按钮种类和金额写法。新颜色先加令牌，再使用。
+
+---
 
 ## 品牌 logo
 

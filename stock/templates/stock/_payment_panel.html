@@ -1,4 +1,4 @@
-{% load submissions %}
+{% load math_extras %}{% load submissions %}
 {# Side panel parts: pay an inbound order. finance_views.payment_panel. #}
 <div data-part="title">Pay #{{ order.id }} &middot; {{ order.supplier.name|default:"No supplier" }}</div>
 <div data-part="body">
@@ -16,15 +16,15 @@
     .pay-shop .who b{ display:block; font-size:1rem; color:var(--app-text); overflow-wrap:anywhere; }
     .pay-shop small{ display:block; font-size:.85rem; color:var(--app-muted); overflow-wrap:anywhere; }
     .pay-shop .form-control{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
-    .pay-shop .done{ text-align:right; font-weight:700; color:var(--app-success, #15803d); }
+    .pay-shop .done{ text-align:right; font-weight:700; color:var(--app-success, var(--app-good)); }
     .pay-shop .all{ grid-column:2; min-height:34px; padding-inline:.3rem; white-space:nowrap; }
     .pay-split{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem .75rem; padding:0 .1rem .5rem; font-size:.88rem; color:var(--app-muted); }
     .pay-split .btn{ min-height:36px; }
   </style>
   <div class="sp-kpis">
-    <div class="sp-kpi"><span>Cost</span><b>&euro;{{ bill.due|floatformat:2 }}</b></div>
-    <div class="sp-kpi"><span>Paid</span><b>&euro;{{ bill.paid|floatformat:2 }}</b></div>
-    <div class="sp-kpi{% if bill.unpaid %} neg{% endif %}"><span>Owing</span><b>&euro;{{ bill.owed|floatformat:2 }}</b></div>
+    <div class="sp-kpi"><span>Cost</span><b>{{ bill.due|eur }}</b></div>
+    <div class="sp-kpi"><span>Paid</span><b>{{ bill.paid|eur }}</b></div>
+    <div class="sp-kpi{% if bill.unpaid %} neg{% endif %}"><span>Owing</span><b>{{ bill.owed|eur }}</b></div>
   </div>
   <form method="post" action="{% url 'finance_payment_add' order.id %}" class="pay-form mt-3" id="pay-form" onsubmit="if(!this.querySelector('[name=store]:checked')){ alert('Choose the shop paying.'); return false; }">
     {% csrf_token %}{% submit_token %}
@@ -33,13 +33,13 @@
       {% for r in rows %}
       <div class="pay-shop">
         <label class="who{% if not r.can_pay %} off{% endif %}">{% if r.can_pay %}<input type="checkbox" class="form-check-input" name="store" value="{{ r.shop_id }}"{% if r.ticked %} checked{% endif %}>{% else %}<span></span>{% endif %}
-          <span><b>{{ r.label }}</b><small>{% if r.units %}{{ r.units }} pcs &middot; &euro;{{ r.due|floatformat:2 }}{% else %}No goods split to it{% endif %}{% if r.paid and r.can_pay %} &middot; paid &euro;{{ r.paid|floatformat:2 }}{% endif %}{% if r.next_due %} &middot; <span class="{% if r.overdue %}text-danger fw-bold{% endif %}">{% if r.overdue %}overdue{% else %}due{% endif %} {{ r.next_due|date:"j M" }}</span>{% endif %}</small></span></label>
+          <span><b>{{ r.label }}</b><small>{% if r.units %}{{ r.units }} pcs &middot; {{ r.due|eur }}{% else %}No goods split to it{% endif %}{% if r.paid and r.can_pay %} &middot; paid {{ r.paid|eur }}{% endif %}{% if r.next_due %} &middot; <span class="{% if r.overdue %}text-danger fw-bold{% endif %}">{% if r.overdue %}overdue{% else %}due{% endif %} {{ r.next_due|date:"j M" }}</span>{% endif %}</small></span></label>
         {% if r.can_pay %}<input type="text" inputmode="decimal" name="amount_{{ r.shop_id }}" class="form-control" value="{% if r.ask > 0 %}{{ r.ask|floatformat:'2u' }}{% endif %}" aria-label="Amount paid by {{ r.label }}, &euro;" oninput="this.closest('.pay-shop').querySelector('[name=store]').checked = !!this.value.trim()">
-        {% if r.ask != r.owed and r.ask > 0 %}<button type="button" class="btn btn-sm btn-outline-secondary all" onclick="var f=this.closest('.pay-shop').querySelector('.form-control'); f.value='{{ r.owed|floatformat:'2u' }}'; f.dispatchEvent(new Event('input'))">All &euro;{{ r.owed|floatformat:2 }}</button>{% endif %}
-        {% else %}<span class="done">{% if r.owed < -1 %}&euro;{{ r.owed|floatformat:2 }}{% else %}Paid{% endif %}{% if r.payers %}<small>by {{ r.payers|join:", " }}</small>{% endif %}</span>{% endif %}
+        {% if r.ask != r.owed and r.ask > 0 %}<button type="button" class="btn btn-sm btn-outline-secondary all" onclick="var f=this.closest('.pay-shop').querySelector('.form-control'); f.value='{{ r.owed|floatformat:'2u' }}'; f.dispatchEvent(new Event('input'))">All {{ r.owed|eur }}</button>{% endif %}
+        {% else %}<span class="done">{% if r.owed < -1 %}{{ r.owed|eur }}{% else %}Paid{% endif %}{% if r.payers %}<small>by {{ r.payers|join:", " }}</small>{% endif %}</span>{% endif %}
       </div>
       {% endfor %}
-      {% if loose %}<div class="pay-shop"><small>Not split between the shops &middot; {{ loose.units }} pcs</small><span class="done text-body">&euro;{{ loose.due|floatformat:2 }}</span></div>{% endif %}
+      {% if loose %}<div class="pay-shop"><small>Not split between the shops &middot; {{ loose.units }} pcs</small><span class="done text-body">{{ loose.due|eur }}</span></div>{% endif %}
     </div>
     {% if bill.unpaid %}
     <label>Paid on<input type="date" name="paid_on" class="form-control" value="{{ today|date:'Y-m-d' }}" required></label>
@@ -49,11 +49,11 @@
     {% endif %}
   </form>
   <section class="sp-sec mt-3"><h6>Due</h6>
-    {% for part in bill.schedule %}<div class="sp-row"><span class="sp-row-main">{{ part.on|date:"j M Y" }}{% if part.left and part.on < today %} &middot; <b class="text-danger">overdue</b>{% endif %}</span><span class="sp-row-fig">{% if part.left and bill.unpaid %}&euro;{{ part.left|floatformat:2 }}{% else %}Paid{% endif %}</span></div>{% endfor %}
+    {% for part in bill.schedule %}<div class="sp-row"><span class="sp-row-main">{{ part.on|date:"j M Y" }}{% if part.left and part.on < today %} &middot; <b class="text-danger">overdue</b>{% endif %}</span><span class="sp-row-fig">{% if part.left and bill.unpaid %}{{ part.left|eur }}{% else %}Paid{% endif %}</span></div>{% endfor %}
   </section>
   {% if payments %}
   <section class="sp-sec mt-3"><h6>Payments</h6>
-    {% for p in payments %}<div class="sp-row"><span class="sp-row-main">{{ p.paid_on|date:"j M Y" }} &middot; {{ p.store.name }} &middot; {{ p.get_method_display }}{% if p.note %} &middot; {{ p.note }}{% endif %}</span><span class="sp-row-fig">&euro;{{ p.amount|floatformat:2 }}</span></div>{% if p.parts %}{% include "stock/_payment_split.html" %}{% endif %}{% endfor %}
+    {% for p in payments %}<div class="sp-row"><span class="sp-row-main">{{ p.paid_on|date:"j M Y" }} &middot; {{ p.store.name }} &middot; {{ p.get_method_display }}{% if p.note %} &middot; {{ p.note }}{% endif %}</span><span class="sp-row-fig">{{ p.amount|eur }}</span></div>{% if p.parts %}{% include "stock/_payment_split.html" %}{% endif %}{% endfor %}
   </section>
   {% endif %}
 </div>

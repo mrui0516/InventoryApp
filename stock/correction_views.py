@@ -201,7 +201,7 @@ def _parse_correction_cart(request):
     due = order_revenue + order_charges.charges_total(charges)
     paid_total = sum(payment_totals.values(), Decimal('0.00'))
     if abs(paid_total - due) > Decimal('0.01'):
-        raise ValueError(f'Payments (EUR {paid_total:.2f}) must add up to the order total (EUR {due:.2f}).')
+        raise ValueError(f'Payments (€{paid_total:.2f}) must add up to the order total (€{due:.2f}).')
 
     primary_method = min(payment_totals.items(), key=lambda kv: (-kv[1], method_priority.get(kv[0], 9)))[0]
     line_items = [

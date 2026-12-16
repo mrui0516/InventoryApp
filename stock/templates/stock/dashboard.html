@@ -10,7 +10,7 @@
       <h1 class="dash-title">{% if isManger %}Dashboard{% else %}Today{% endif %}</h1>
     </div>
     <div class="dash-actions">
-      {% if isManger %}<a class="btn btn-outline-primary" href="{{ sales_records_month_url }}">Open month history</a>{% endif %}
+      {% if isManger %}<a class="btn btn-outline-secondary" href="{{ sales_records_month_url }}">Open month history</a>{% endif %}
     </div>
   </div>
 
@@ -51,58 +51,46 @@
           <h2>{{ month_label }}{% if channel_label %} <span class="ch-tag {{ channel }}">{{ channel_label }}</span>{% endif %}</h2>
         </div>
         <div class="quick-tags">
-          {% if best_sales_day %}<span class="note-pill good">Best day {{ best_sales_day.date|date:"Y-m-d" }} · EUR {{ best_sales_day.amount|floatformat:2 }}</span>{% endif %}
+          {% if best_sales_day %}<span class="note-pill good">Best day {{ best_sales_day.date|date:"j M" }} · {{ best_sales_day.amount|eur }}</span>{% endif %}
           <span class="note-pill">Sold SKUs {{ month_sold_product_count }}</span>
           <span class="note-pill">Active customers {{ month_active_customer_count }}</span>
         </div>
       </div>
-      <div class="snapshot-grid">
-        <div class="snapshot-card highlight">
-          <div class="metric-label">Sales Revenue</div>
-          <div class="metric-value">EUR {{ month_sales_amount|floatformat:2 }}</div>
-          <div class="metric-sub">{{ month_order_count }} orders · {{ month_sales_qty }} items · avg ticket EUR {{ month_avg_ticket|floatformat:2 }}</div>
+      <div class="op-kpis">
+        <div class="op-kpi hi">
+          <div class="k">Sales Revenue</div>
+          <div class="v">{{ month_sales_amount|eur }}</div>
+          <div class="s">{{ month_order_count }} orders · {{ month_sales_qty }} items · avg ticket {{ month_avg_ticket|eur }}</div>
           {% if mom_comparison.sales_amount_delta_pct is not None %}
-            <div class="metric-sub mt-1">
-              <span class="note-pill {% if mom_comparison.sales_amount_delta_pct >= 0 %}good{% else %}bad{% endif %}">
-                {% if mom_comparison.sales_amount_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.sales_amount_delta_pct|absval|floatformat:1 }}% vs {{ mom_comparison.prev_month_label }}
-              </span>
-            </div>
+            <div class="s"><span class="{% if mom_comparison.sales_amount_delta_pct >= 0 %}up{% else %}down{% endif %}">{% if mom_comparison.sales_amount_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.sales_amount_delta_pct|absval|floatformat:1 }}%</span> vs {{ mom_comparison.prev_month_label }}</div>
           {% elif mom_comparison %}
-            <div class="metric-sub mt-1"><span class="note-pill">New vs {{ mom_comparison.prev_month_label }} (no prior sales)</span></div>
+            <div class="s">New vs {{ mom_comparison.prev_month_label }} (no prior sales)</div>
           {% endif %}
         </div>
-        <div class="snapshot-card">
-          <div class="metric-label">{% if show_profit %}Gross Profit{% else %}Average Ticket{% endif %}</div>
-          <div class="metric-value">{% if show_profit %}EUR {{ month_sales_profit|floatformat:2 }}{% else %}EUR {{ month_avg_ticket|floatformat:2 }}{% endif %}</div>
-          <div class="metric-sub">{% if show_profit %}Margin {{ month_gross_margin_pct|floatformat:1 }}% · FIFO based{% if month_transfer_margin %} · transfers {% if month_transfer_margin > 0 %}+{% else %}&minus;{% endif %}EUR {{ month_transfer_margin|absval|floatformat:2 }}{% endif %}{% else %}{{ month_active_customer_count }} active customers this month{% endif %}</div>
+        <div class="op-kpi">
+          <div class="k">{% if show_profit %}Gross Profit{% else %}Average Ticket{% endif %}</div>
+          <div class="v">{% if show_profit %}{{ month_sales_profit|eur }}{% else %}{{ month_avg_ticket|eur }}{% endif %}</div>
+          <div class="s">{% if show_profit %}Margin {{ month_gross_margin_pct|floatformat:1 }}% · FIFO based{% if month_transfer_margin %} · transfers {% if month_transfer_margin > 0 %}+{% else %}&minus;{% endif %}{{ month_transfer_margin|absval|eur }}{% endif %}{% else %}{{ month_active_customer_count }} active customers this month{% endif %}</div>
           {% if show_profit and mom_comparison.profit_delta_pct is not None %}
-            <div class="metric-sub mt-1">
-              <span class="note-pill {% if mom_comparison.profit_delta_pct >= 0 %}good{% else %}bad{% endif %}">
-                {% if mom_comparison.profit_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.profit_delta_pct|absval|floatformat:1 }}% vs {{ mom_comparison.prev_month_label }}
-              </span>
-            </div>
+            <div class="s"><span class="{% if mom_comparison.profit_delta_pct >= 0 %}up{% else %}down{% endif %}">{% if mom_comparison.profit_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.profit_delta_pct|absval|floatformat:1 }}%</span> vs {{ mom_comparison.prev_month_label }}</div>
           {% elif not show_profit and mom_comparison.avg_ticket_delta_pct is not None %}
-            <div class="metric-sub mt-1">
-              <span class="note-pill {% if mom_comparison.avg_ticket_delta_pct >= 0 %}good{% else %}bad{% endif %}">
-                {% if mom_comparison.avg_ticket_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.avg_ticket_delta_pct|absval|floatformat:1 }}% vs {{ mom_comparison.prev_month_label }}
-              </span>
-            </div>
+            <div class="s"><span class="{% if mom_comparison.avg_ticket_delta_pct >= 0 %}up{% else %}down{% endif %}">{% if mom_comparison.avg_ticket_delta_pct >= 0 %}▲{% else %}▼{% endif %} {{ mom_comparison.avg_ticket_delta_pct|absval|floatformat:1 }}%</span> vs {{ mom_comparison.prev_month_label }}</div>
           {% endif %}
         </div>
-        <div class="snapshot-card">
-          <div class="metric-label">Purchase Spend</div>
-          <div class="metric-value">EUR {{ month_purchase_amount|floatformat:2 }}</div>
-          <div class="metric-sub">{{ month_purchase_group_count }} purchase groups · {{ month_purchase_qty }} units · {% if channel %}both channels{% else %}{{ month_purchase_to_sales_pct|floatformat:1 }}% of sales{% endif %}</div>
+        <div class="op-kpi">
+          <div class="k">Purchase Spend</div>
+          <div class="v">{{ month_purchase_amount|eur }}</div>
+          <div class="s">{{ month_purchase_group_count }} purchase groups · {{ month_purchase_qty }} units · {% if channel %}both channels{% else %}{{ month_purchase_to_sales_pct|floatformat:1 }}% of sales{% endif %}</div>
         </div>
-        <div class="snapshot-card">
-          <div class="metric-label">IOU Summary{% if channel_label %} · {{ channel_label }}{% endif %}</div>
-          <div class="metric-value">EUR {{ open_receivable_balance|floatformat:2 }}</div>
-          <div class="metric-sub">{{ open_invoice_count }} open · {{ overdue_invoice_count }} overdue · collected {{ receivable_collection_ratio_pct|floatformat:1 }}%</div>
+        <div class="op-kpi">
+          <div class="k">IOU Summary{% if channel_label %} · {{ channel_label }}{% endif %}</div>
+          <div class="v">{{ open_receivable_balance|eur }}</div>
+          <div class="s">{{ open_invoice_count }} open · {{ overdue_invoice_count }} overdue · collected {{ receivable_collection_ratio_pct|floatformat:1 }}%</div>
         </div>
-        <div class="snapshot-card">
-          <div class="metric-label">Perfume Stock</div>
-          <div class="metric-value">{{ perfume_stock_units }}</div>
-          <div class="metric-sub">{{ perfume_stock_sku_count }} perfume SKUs · stock cost EUR {{ perfume_stock_cost|floatformat:2 }}{% if channel %} · both channels{% endif %}</div>
+        <div class="op-kpi">
+          <div class="k">Perfume Stock</div>
+          <div class="v">{{ perfume_stock_units }}</div>
+          <div class="s">{{ perfume_stock_sku_count }} perfume SKUs · stock cost {{ perfume_stock_cost|eur }}{% if channel %} · both channels{% endif %}</div>
         </div>
       </div>
 
@@ -122,9 +110,9 @@
           </div>
           <div class="mix-track mt-2"><div class="mix-fill" style="width: {% if target_progress.progress_pct > 100 %}100{% else %}{{ target_progress.progress_pct|floatformat:2 }}{% endif %}%;"></div></div>
           <div class="tiny mt-2">
-            EUR {{ target_progress.current_amount|floatformat:2 }} of EUR {{ target_progress.target_amount|floatformat:2 }}
+            {{ target_progress.current_amount|eur }} of {{ target_progress.target_amount|eur }}
             {% if target_progress.projected_amount is not None %}
-              · day {{ target_progress.days_elapsed }}/{{ target_progress.days_in_month }} · projected month-end EUR {{ target_progress.projected_amount|floatformat:2 }}
+              · day {{ target_progress.days_elapsed }}/{{ target_progress.days_in_month }} · projected month-end {{ target_progress.projected_amount|eur }}
             {% endif %}
           </div>
         </div>
@@ -147,9 +135,9 @@
         {% for c in channel_split %}
           <a class="ch-card {{ c.kind }}{% if c.active %} on{% endif %}" href="{{ c.url }}" aria-pressed="{% if c.active %}true{% else %}false{% endif %}">
             <div class="ch-head"><i class="ch-dot" aria-hidden="true"></i>{{ c.label }}<span class="ch-share">{{ c.share_pct|floatformat:0 }}%</span></div>
-            <div class="ch-v">EUR {{ c.amount|floatformat:"2g" }}</div>
-            <div class="ch-s">{{ c.orders }} order{{ c.orders|pluralize }} · {{ c.qty }} items · avg EUR {{ c.avg_ticket|floatformat:2 }}</div>
-            {% if show_profit %}<div class="ch-s">Profit EUR {{ c.profit|floatformat:"2g" }} · margin {{ c.margin_pct|floatformat:1 }}%</div>{% endif %}
+            <div class="ch-v">{{ c.amount|eur }}</div>
+            <div class="ch-s">{{ c.orders }} order{{ c.orders|pluralize }} · {{ c.qty }} items · avg {{ c.avg_ticket|eur }}</div>
+            {% if show_profit %}<div class="ch-s">Profit {{ c.profit|eur }} · margin {{ c.margin_pct|floatformat:1 }}%</div>{% endif %}
             <div class="ch-s">{{ c.customers }} named customer{{ c.customers|pluralize }}</div>
           </a>
         {% endfor %}
@@ -173,10 +161,10 @@
             <div class="mini-card h-100">
               <div class="item-head">
                 <span class="item-name">{{ s.name }}</span>
-                <span class="item-value">EUR {{ s.amount|floatformat:2 }}</span>
+                <span class="item-value">{{ s.amount|eur }}</span>
               </div>
               <div class="mix-track mt-2"><div class="mix-fill" style="width: {{ s.height_pct|floatformat:2 }}%;"></div></div>
-              <div class="tiny mt-2">{{ s.share_pct|floatformat:1 }}% of sales · {{ s.order_count }} order{{ s.order_count|pluralize }} · {{ s.qty }} items · avg EUR {{ s.avg_ticket|floatformat:2 }}{% if show_profit %} · profit EUR {{ s.profit|floatformat:2 }}{% endif %}</div>
+              <div class="tiny mt-2">{{ s.share_pct|floatformat:1 }}% of sales · {{ s.order_count }} order{{ s.order_count|pluralize }} · {{ s.qty }} items · avg {{ s.avg_ticket|eur }}{% if show_profit %} · profit {{ s.profit|eur }}{% endif %}</div>
             </div>
           </div>
         {% endfor %}
@@ -191,9 +179,9 @@
             <h3>Sales trend{% if channel_label %} <span class="ch-tag {{ channel }}">{{ channel_label }}</span>{% endif %}</h3>
           </div>
           <div class="quick-tags">
-            <a class="btn btn-sm btn-outline-primary" href="{% url 'sales_records' %}?view=analysis">Full year view</a>
-            <span class="note-pill">Debt added EUR {{ month_receivables_added|floatformat:2 }}</span>
-            <span class="note-pill good">Collected EUR {{ month_receipts_collected|floatformat:2 }}</span>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'sales_records' %}?view=analysis">Full year view</a>
+            <span class="note-pill">Debt added {{ month_receivables_added|eur }}</span>
+            <span class="note-pill good">Collected {{ month_receipts_collected|eur }}</span>
           </div>
         </div>
         <div class="chart-wrap"><canvas id="salesBarChart"></canvas></div>
@@ -207,27 +195,11 @@
                 </div>
               </div>
               {% if month_payment_breakdown %}
-                <div class="pm-bar d-md-none" aria-hidden="true">{% for row in month_payment_breakdown %}<span class="pm-seg pm-{{ forloop.counter }}" style="width:{{ row.share_pct|stringformat:'.2f' }}%"></span>{% endfor %}</div>
-                <ul class="pm-legend d-md-none">
-                  {% for row in month_payment_breakdown %}<li><i class="pm-dot pm-{{ forloop.counter }}"></i>{{ row.label }} <b>EUR {{ row.amount|floatformat:2 }}</b> <small>{{ row.share_pct|floatformat:0 }}%</small></li>{% endfor %}
-                </ul>
-              {% endif %}
-              <div class="mix-list d-none d-md-grid">
-                {% for row in month_payment_breakdown %}
-                  {% if forloop.counter <= 4 %}
-                    <div class="mix-item">
-                      <div class="item-head">
-                        <span class="item-name">{{ row.label }}</span>
-                        <span class="item-value">EUR {{ row.amount|floatformat:2 }}</span>
-                      </div>
-                      <div class="mix-track mt-2"><div class="mix-fill" style="width: {{ row.share_pct|floatformat:2 }}%;"></div></div>
-                      <div class="tiny mt-2">{{ row.share_pct|floatformat:1 }}% of monthly sales</div>
-                    </div>
-                  {% endif %}
-                {% empty %}
-                  <div class="tiny">No sales in this period yet.</div>
-                {% endfor %}
-              </div>
+                <div class="paybar is-plain">
+                  <div class="bar" aria-hidden="true">{% for row in month_payment_breakdown %}<span class="seg pay-{{ row.code }}" style="width:{{ row.share_pct|stringformat:'.2f' }}%"></span>{% endfor %}</div>
+                  <div class="legend">{% for row in month_payment_breakdown %}<span><i class="dot pay-{{ row.code }}"></i>{{ row.label }} <small>{{ row.share_pct|floatformat:0 }}%</small> <b>{{ row.amount|eur }}</b></span>{% endfor %}</div>
+                </div>
+              {% else %}<div class="tiny">No sales in this period yet.</div>{% endif %}
             </div>
           </div>
           <div class="col-lg-6 d-none d-md-block">
@@ -240,13 +212,13 @@
               </div>
               <div class="stack-list">
                 <div class="mix-item">
-                  <div class="mini-head"><span class="muted">Open balance</span><span class="item-value">EUR {{ open_receivable_balance|floatformat:2 }}</span></div>
+                  <div class="mini-head"><span class="muted">Open balance</span><span class="item-value">{{ open_receivable_balance|eur }}</span></div>
                   <div class="mini-head mt-2"><span class="muted">Open invoices</span><span class="item-value">{{ open_invoice_count }}</span></div>
                   <div class="mini-head mt-2"><span class="muted">Overdue invoices</span><span class="item-value">{{ overdue_invoice_count }}</span></div>
                 </div>
                 <div class="mix-item">
-                  <div class="mini-head"><span class="muted">IOUs added</span><span class="item-value">EUR {{ month_receivables_added|floatformat:2 }}</span></div>
-                  <div class="mini-head mt-2"><span class="muted">Receipts collected</span><span class="item-value">EUR {{ month_receipts_collected|floatformat:2 }}</span></div>
+                  <div class="mini-head"><span class="muted">IOUs added</span><span class="item-value">{{ month_receivables_added|eur }}</span></div>
+                  <div class="mini-head mt-2"><span class="muted">Receipts collected</span><span class="item-value">{{ month_receipts_collected|eur }}</span></div>
                   <div class="mini-head mt-2"><span class="muted">Collection ratio</span><span class="item-value">{{ receivable_collection_ratio_pct|floatformat:1 }}%</span></div>
                 </div>
                 {% if ar_scope_note %}<div class="tiny">Open receivable balance stays global and is not reduced by category filtering.</div>{% endif %}
@@ -267,7 +239,7 @@
         <div class="stack-list">
           <div class="inventory-box">
             <div class="mini-head"><span class="muted">Current stock units</span><span class="item-value">{{ current_stock_units }}</span></div>
-            <div class="mini-head mt-2"><span class="muted">Current stock cost</span><span class="item-value">EUR {{ current_stock_cost|floatformat:2 }}</span></div>
+            <div class="mini-head mt-2"><span class="muted">Current stock cost</span><span class="item-value">{{ current_stock_cost|eur }}</span></div>
             <div class="mini-head mt-2"><span class="muted">Current stock SKUs</span><span class="item-value">{{ current_stock_sku_count }}</span></div>
           </div>
           {# Only when it says something else: filtered to Perfumes, these rows #}
@@ -275,7 +247,7 @@
           {% if perfume_stock_units != current_stock_units or perfume_stock_sku_count != current_stock_sku_count %}
           <div class="inventory-box">
             <div class="mini-head"><span class="muted">Perfume units</span><span class="item-value">{{ perfume_stock_units }}</span></div>
-            <div class="mini-head mt-2"><span class="muted">Perfume stock cost</span><span class="item-value">EUR {{ perfume_stock_cost|floatformat:2 }}</span></div>
+            <div class="mini-head mt-2"><span class="muted">Perfume stock cost</span><span class="item-value">{{ perfume_stock_cost|eur }}</span></div>
             <div class="mini-head mt-2"><span class="muted">Perfume SKUs</span><span class="item-value">{{ perfume_stock_sku_count }}</span></div>
           </div>
           {% endif %}
@@ -289,7 +261,7 @@
             <div class="stack-list">
               {% for supplier in month_top_suppliers %}
                 <div>
-                  <div class="mini-head"><span class="item-name">{% if supplier.supplier_id %}<a class="text-decoration-none text-dark" href="{% url 'supplier_detail' supplier.supplier_id %}">{{ supplier.name }}</a>{% else %}{{ supplier.name }}{% endif %}</span><span class="item-value">EUR {{ supplier.amount|floatformat:2 }}</span></div>
+                  <div class="mini-head"><span class="item-name">{% if supplier.supplier_id %}<a class="text-decoration-none text-dark" href="{% url 'supplier_detail' supplier.supplier_id %}">{{ supplier.name }}</a>{% else %}{{ supplier.name }}{% endif %}</span><span class="item-value">{{ supplier.amount|eur }}</span></div>
                   <div class="tiny">{{ supplier.qty }} units · {{ supplier.lines }} line{{ supplier.lines|pluralize }}</div>
                 </div>
               {% empty %}
@@ -334,8 +306,8 @@
           <a class="dl-row" href="{% url 'product_detail' row.product_id %}" data-panel="{% url 'product_panel' row.product_id %}">
             {% if row.image_url %}<img class="dl-img" src="{{ row.image_url }}" alt="" loading="lazy">{% else %}<span class="dl-img"></span>{% endif %}
             <span class="dl-main"><span class="dl-name">{{ row.display_name }}</span>
-              <span class="dl-meta">{{ row.qty }} sold &middot; {{ row.order_count }} order{{ row.order_count|pluralize }} &middot; {{ row.share_pct|floatformat:0 }}% of sales{% if show_profit %} &middot; profit &euro;{{ row.profit|floatformat:2 }}{% endif %}</span></span>
-            <span class="dl-fig">&euro;{{ row.amount|floatformat:2 }}</span>
+              <span class="dl-meta">{{ row.qty }} sold &middot; {{ row.order_count }} order{{ row.order_count|pluralize }} &middot; {{ row.share_pct|floatformat:0 }}% of sales{% if show_profit %} &middot; profit {{ row.profit|eur }}{% endif %}</span></span>
+            <span class="dl-fig">{{ row.amount|eur }}</span>
           </a>
         {% empty %}
           <p class="dl-empty">No sales in this period.</p>
@@ -348,7 +320,7 @@
           <a class="dl-row" href="{% url 'product_detail' row.product_id %}" data-panel="{% url 'product_panel' row.product_id %}">
             {% if row.image_url %}<img class="dl-img" src="{{ row.image_url }}" alt="" loading="lazy">{% else %}<span class="dl-img"></span>{% endif %}
             <span class="dl-main"><span class="dl-name">{{ row.display_name }}</span>
-              <span class="dl-meta">{{ row.stock_qty }} in stock{% if show_profit %} &middot; &euro;{{ row.stock_cost|floatformat:0 }} cost{% endif %} &middot; {% if row.last_sold_at %}last sold {{ row.last_sold_at|date:"d M Y" }}{% else %}never sold{% endif %}</span></span>
+              <span class="dl-meta">{{ row.stock_qty }} in stock{% if show_profit %} &middot; &euro;{{ row.stock_cost|floatformat:"0g" }} cost{% endif %} &middot; {% if row.last_sold_at %}last sold {{ row.last_sold_at|date:"d M Y" }}{% else %}never sold{% endif %}</span></span>
             <span class="dl-fig bad">{{ row.idle_days }} day{{ row.idle_days|pluralize }}</span>
           </a>
         {% empty %}
@@ -363,7 +335,7 @@
             {% if row.image_url %}<img class="dl-img" src="{{ row.image_url }}" alt="" loading="lazy">{% else %}<span class="dl-img"></span>{% endif %}
             <span class="dl-main"><span class="dl-name">{{ row.display_name }}</span>
               <span class="dl-meta">{{ row.stock_qty }} in stock &middot; {{ row.stock_share_pct|floatformat:1 }}% of stock cost &middot; {{ row.period_sales_qty }} sold{% if channel %} {{ channel_label|lower }}{% endif %} this period</span></span>
-            <span class="dl-fig">&euro;{{ row.stock_cost|floatformat:0 }}</span>
+            <span class="dl-fig">&euro;{{ row.stock_cost|floatformat:"0g" }}</span>
           </a>
         {% empty %}
           <p class="dl-empty">No stock to analyse.</p>
@@ -376,7 +348,7 @@
             <span class="dl-img dl-av">{{ row.name|slice:":2"|upper }}</span>
             <span class="dl-main"><span class="dl-name">{{ row.name }}</span>
               <span class="dl-meta">{{ row.order_count }} order{{ row.order_count|pluralize }} &middot; {{ row.qty }} items &middot; {{ row.share_pct|floatformat:0 }}% of sales</span></span>
-            <span class="dl-fig">&euro;{{ row.amount|floatformat:2 }}</span>
+            <span class="dl-fig">{{ row.amount|eur }}</span>
           </a>
         {% empty %}
           <p class="dl-empty">No customer-linked sales in this period.</p>
@@ -386,7 +358,7 @@
             <span class="dl-img dl-av">&mdash;</span>
             <span class="dl-main"><span class="dl-name">Walk-in / no customer</span>
               <span class="dl-meta">{{ month_walk_in_summary.order_count }} orders &middot; {{ month_walk_in_summary.qty }} items</span></span>
-            <span class="dl-fig">&euro;{{ month_walk_in_summary.amount|floatformat:2 }}</span>
+            <span class="dl-fig">{{ month_walk_in_summary.amount|eur }}</span>
           </div>
         {% endif %}
       </div>
@@ -405,14 +377,14 @@
       .dl-pane > .dl-row:first-child, .dl-note + .dl-row{ border-top:0; }
       a.dl-row:hover{ background:var(--app-surface-2); }
       .dl-img{ width:44px; height:44px; border-radius:var(--app-radius-sm); object-fit:contain; background:#fff; border:1px solid var(--app-border); display:block; }
-      .dl-av{ display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.8rem; color:var(--app-primary); background:var(--app-surface-2); }
+      .dl-av{ display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.85rem; color:var(--app-primary); background:var(--app-surface-2); }
       .dl-main{ min-width:0; display:grid; gap:.05rem; }
-      .dl-brand{ font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--app-muted); }
+      .dl-brand{ font-size:.85rem; font-weight:800; color:var(--app-muted); }
       .dl-name{ font-weight:700; font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .dl-meta{ font-size:.85rem; color:var(--app-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .dl-fig{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
-      .dl-fig.good{ color:#1a7f3c; }
-      .dl-fig.bad{ color:#b42318; }
+      .dl-fig.good{ color:var(--app-good); }
+      .dl-fig.bad{ color:var(--app-danger); }
       .dl-empty{ color:var(--app-muted); padding:.75rem .1rem; margin:0; }
       .dl-walkin{ background:var(--app-accent-soft); border-radius:var(--app-radius-sm); }
       @media (max-width:575.98px){ .dl-meta{ white-space:normal; } }
@@ -447,7 +419,7 @@
       </div>
 
       <div class="today-kpis">
-        <div class="today-kpi hl"><div class="k">Sales today</div><div class="v">EUR {{ total_sales_today|floatformat:2 }}</div></div>
+        <div class="today-kpi hl"><div class="k">Sales today</div><div class="v">{{ total_sales_today|eur }}</div></div>
         <div class="today-kpi"><div class="k">Sold</div><div class="v">{{ today_sales_qty }}</div></div>
         <div class="today-kpi"><div class="k">Orders</div><div class="v">{{ today_order_count }}</div></div>
       </div>
@@ -459,7 +431,7 @@
           {% for row in today_payment_breakdown %}
             <div class="today-kpi">
               <div class="k">{{ row.label }}</div>
-              <div class="v">EUR {{ row.amount|floatformat:2 }}</div>
+              <div class="v">{{ row.amount|eur }}</div>
               <div class="s">{{ row.share_pct|floatformat:0 }}% of today</div>
             </div>
           {% endfor %}
@@ -474,7 +446,7 @@
             <div class="order-card">
               <div class="order-card-head">
                 <div class="order-card-id">#{{ o.id }}<span class="order-card-time">{{ o.created_at|date:"H:i" }}</span></div>
-                {% if show_order_financials %}<div class="order-card-total">EUR {{ o.view_total_amount|floatformat:2 }}</div>{% endif %}
+                {% if show_order_financials %}<div class="order-card-total">{{ o.view_total_amount|eur }}</div>{% endif %}
               </div>
               <div class="order-card-meta">
                 <span class="order-card-cust">{% if o.customer %}{{ o.customer.name }}{% else %}Walk-in / no customer{% endif %}</span>
@@ -482,7 +454,7 @@
               </div>
               <div class="order-card-actions">
                 <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#today-order-{{ o.id }}">Items</button>
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'sale_order_detail' o.id %}">Print</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'sale_order_detail' o.id %}">Print</a>
               </div>
               <div class="collapse order-card-items" id="today-order-{{ o.id }}">
                 {% for it in o.view_items_today %}
@@ -502,7 +474,7 @@
                     <div class="order-item-fig">
                       <span class="order-item-qty">×{{ it.quantity }}</span>
                       {% if show_order_financials %}
-                        <span class="order-item-total">EUR {{ it.line_total|floatformat:2 }}</span>
+                        <span class="order-item-total">{{ it.line_total|eur }}</span>
                         <span class="order-item-pay">{{ it.payment_label }}</span>
                       {% endif %}
                     </div>
@@ -558,17 +530,17 @@
   (function () {
     var chartElement = document.getElementById('salesBarChart');
     if (!chartElement || typeof Chart === 'undefined') return;
-    var labels = [{% for point in chart_data %}"{{ point.date|date:'Y-m-d' }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
+    var labels = [{% for point in chart_data %}"{{ point.date|date:'j M' }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
     var salesValues = [{% for point in chart_data %}{{ point.sales|floatformat:2 }}{% if not forloop.last %}, {% endif %}{% endfor %}];
     var detailUrls = [{% for point in chart_data %}"{{ point.detail_url }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
     new Chart(chartElement.getContext('2d'), {
       type: 'bar',
-      data: {labels: labels, datasets: [{label: 'Daily Sales (EUR)', data: salesValues, backgroundColor: '#3ba6f1', hoverBackgroundColor: '#3398e1', borderWidth: 0, borderRadius: 6, maxBarThickness: 28}]},
+      data: {labels: labels, datasets: [{label: 'Sales', data: salesValues, backgroundColor: '#3ba6f1', hoverBackgroundColor: '#3398e1', borderWidth: 0, borderRadius: 6, maxBarThickness: 28}]},
       options: {
-        responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}},
+        responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (c) { return '€' + Number(c.raw).toFixed(2); }}}},
         scales: {
           x: {grid: {display: false}, border: {color: '#e8e6e5'}, ticks: {color: '#78716c', maxRotation: 0, minRotation: 0, autoSkip: true}},
-          y: {beginAtZero: true, border: {display: false}, ticks: {color: '#78716c', callback: function (value) { return 'EUR ' + value; }}, grid: {color: '#f0eeed'}}
+          y: {beginAtZero: true, border: {display: false}, ticks: {color: '#78716c', callback: function (value) { return '€' + value; }}, grid: {color: '#f0eeed'}}
         },
         onClick: function (event, elements) {
           if (!elements.length) return;

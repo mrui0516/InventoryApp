@@ -13,20 +13,20 @@
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:.4rem}
   .stat{padding:.45rem .55rem;border-radius:var(--app-radius-sm);
     background:var(--app-surface-2);border:1px solid var(--app-border);min-width:0}
-  .stat-k{font-size:.62rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  .stat-k{font-size:.85rem;font-weight:800;
     color:var(--app-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stat-v{font-size:1rem;font-weight:800;color:var(--app-text);
     font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .stat .sub{font-size:.64rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .sub{font-size:.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-  .sec-head{font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  .sec-head{font-size:.85rem;font-weight:800;
     color:var(--app-muted);margin:0}
 
   /* contact line reads as chips, not a paragraph of bold labels */
   .meta-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem}
   .meta-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .5rem;
     border-radius:999px;background:var(--app-surface-2);border:1px solid var(--app-border);
-    font-size:.72rem;color:var(--app-text);max-width:100%}
+    font-size:.85rem;color:var(--app-text);max-width:100%}
   .meta-chip b{color:var(--app-muted);font-weight:700}
   .meta-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -36,19 +36,19 @@
   .history-amt{font-size:.95rem;font-weight:800;font-variant-numeric:tabular-nums}
   /* Shown instead of the button when stock from this receipt has moved; the
      tooltip carries the reason so the answer is one hover away. */
-  .rollback-blocked{display:inline-block;font-size:.72rem;font-weight:700;
+  .rollback-blocked{display:inline-block;font-size:.85rem;font-weight:700;
     color:var(--app-muted);border:1px dashed var(--app-border);
     border-radius:var(--app-radius-sm);padding:.15rem .45rem;cursor:help}
-  .thumb-wrap,.thumb-empty{width:34px;height:34px;border-radius:.5rem;
+  .thumb-wrap,.thumb-empty{width:34px;height:34px;border-radius:var(--app-radius-sm);
     border:1px solid var(--app-border);background:var(--app-surface-2)}
   .thumb-wrap{overflow:hidden;display:block}
   .thumb-wrap img{width:100%;height:100%;object-fit:cover}
-  .thumb-empty{display:grid;place-items:center;font-size:.6rem;color:var(--app-muted);font-weight:800}
+  .thumb-empty{display:grid;place-items:center;font-size:.85rem;color:var(--app-muted);font-weight:800}
 
   .lead-list{display:grid;gap:.25rem}
   .lead-row{display:flex;align-items:baseline;gap:.5rem;padding:.28rem .45rem;
     border-radius:var(--app-radius-sm);background:var(--app-surface-2);
-    border:1px solid var(--app-border);font-variant-numeric:tabular-nums;font-size:.8rem}
+    border:1px solid var(--app-border);font-variant-numeric:tabular-nums;font-size:.85rem}
   .lead-order{font-weight:800;color:var(--app-text)}
   .lead-when{flex:1 1 auto;min-width:0;color:var(--app-muted);overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
@@ -57,7 +57,7 @@
   @media (max-width:575.98px){
     .hero{padding:.65rem .7rem}
     .hero h1{font-size:1.1rem}
-    .hero .btn{padding:.3rem .55rem;font-size:.78rem}
+    .hero .btn{padding:.3rem .55rem;font-size:.85rem}
     .stats{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:.3rem}
     .stat{padding:.35rem .45rem}
     .stat-v{font-size:.9rem}
@@ -71,12 +71,12 @@
         <h1>{{ supplier.name }}</h1>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'supplier_edit' supplier.id %}" class="btn btn-outline-primary">Edit supplier</a>
+        <a href="{% url 'supplier_edit' supplier.id %}" class="btn btn-outline-secondary">Edit supplier</a>
       </div>
     </div>
     <div class="meta-chips">
       {% if supplier.contact_person %}<span class="meta-chip"><b>Contact</b><span>{{ supplier.contact_person }}</span></span>{% endif %}
-      {% if supplier.phone %}<span class="meta-chip"><b>Phone</b><span>{{ supplier.phone }}</span><a class="btn btn-sm btn-success py-0 px-1" style="font-size:.62rem" href="https://wa.me/{{ supplier.phone|digits }}" target="_blank" rel="noopener">WA</a></span>{% endif %}
+      {% if supplier.phone %}<span class="meta-chip"><b>Phone</b><span>{{ supplier.phone }}</span><a class="btn btn-sm btn-primary py-0 px-1" style="font-size:.85rem" href="https://wa.me/{{ supplier.phone|digits }}" target="_blank" rel="noopener">WA</a></span>{% endif %}
       {% if supplier.email %}<span class="meta-chip"><b>Email</b><a href="mailto:{{ supplier.email }}">{{ supplier.email }}</a></span>{% endif %}
       {% if supplier.website %}<span class="meta-chip"><b>Web</b><a href="{{ supplier.website }}" target="_blank" rel="noopener">{{ supplier.website }}</a></span>{% endif %}
       {% if supplier.nif %}<span class="meta-chip"><b>Tax ID</b><span>{{ supplier.nif }}</span></span>{% endif %}
@@ -88,13 +88,13 @@
   <section class="panel p-3">
     <div class="d-flex justify-content-between gap-2 flex-wrap align-items-center mb-2">
       <h2 class="sec-head">Scorecard</h2>
-      {% if scorecard.last_purchase %}<span class="sub" style="font-size:.72rem">Last purchase {{ scorecard.last_purchase|date:"Y-m-d" }}</span>{% endif %}
+      {% if scorecard.last_purchase %}<span class="sub" style="font-size:.85rem">Last purchase {{ scorecard.last_purchase|date:"j M Y" }}</span>{% endif %}
     </div>
     <div class="stats">
-      <div class="stat"><div class="stat-k">Lifetime</div><div class="stat-v">&euro;{{ scorecard.lifetime_spend|floatformat:0 }}</div></div>
-      <div class="stat"><div class="stat-k">This year</div><div class="stat-v">&euro;{{ scorecard.year_spend|floatformat:0 }}</div></div>
-      <div class="stat"><div class="stat-k">This month</div><div class="stat-v">&euro;{{ scorecard.month_spend|floatformat:0 }}</div></div>
-      <div class="stat"><div class="stat-k">Avg order</div><div class="stat-v">&euro;{{ scorecard.avg_order_value|floatformat:0 }}</div></div>
+      <div class="stat"><div class="stat-k">Lifetime</div><div class="stat-v">&euro;{{ scorecard.lifetime_spend|floatformat:"0g" }}</div></div>
+      <div class="stat"><div class="stat-k">This year</div><div class="stat-v">&euro;{{ scorecard.year_spend|floatformat:"0g" }}</div></div>
+      <div class="stat"><div class="stat-k">This month</div><div class="stat-v">&euro;{{ scorecard.month_spend|floatformat:"0g" }}</div></div>
+      <div class="stat"><div class="stat-k">Avg order</div><div class="stat-v">&euro;{{ scorecard.avg_order_value|floatformat:"0g" }}</div></div>
       <div class="stat"><div class="stat-k">Orders</div><div class="stat-v">{{ scorecard.order_events }}</div>{% if scorecard.orders_per_month %}<div class="sub">{{ scorecard.orders_per_month|floatformat:1 }}/mo</div>{% endif %}</div>
       <div class="stat"><div class="stat-k">Lead time</div><div class="stat-v">{% if scorecard.lead %}{{ scorecard.lead.avg_label }}{% else %}&mdash;{% endif %}</div><div class="sub">{% if scorecard.lead %}med {{ scorecard.lead.median_label }} &middot; n={{ scorecard.lead.sample }}{% else %}not timed yet{% endif %}</div></div>
       <div class="stat"><div class="stat-k">Fast / slow</div><div class="stat-v">{% if scorecard.lead %}{{ scorecard.lead.min_label }} / {{ scorecard.lead.max_label }}{% else %}&mdash;{% endif %}</div></div>
@@ -102,7 +102,7 @@
       <div class="stat"><div class="stat-k">Units</div><div class="stat-v">{{ scorecard.units }}</div></div>
       <div class="stat"><div class="stat-k">Groups</div><div class="stat-v">{{ history_count }}</div></div>
       <div class="stat"><div class="stat-k">Products</div><div class="stat-v">{{ product_count }}</div></div>
-      <div class="stat"><div class="stat-k">Total spend</div><div class="stat-v">&euro;{{ total_amount|floatformat:0 }}</div></div>
+      <div class="stat"><div class="stat-k">Total spend</div><div class="stat-v">&euro;{{ total_amount|floatformat:"0g" }}</div></div>
     </div>
 
     {% if scorecard.top_products %}
@@ -115,7 +115,7 @@
               <tr>
                 <td><a class="text-decoration-none text-dark fw-semibold" href="{% url 'product_detail' tp.product_id %}">{{ tp.label }}</a></td>
                 <td class="text-end">{{ tp.qty }}</td>
-                <td class="text-end fw-bold">&euro;{{ tp.spend|floatformat:2 }}</td>
+                <td class="text-end fw-bold">{{ tp.spend|eur }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -131,7 +131,7 @@
         {% for row in lead_recent %}
           <div class="lead-row">
             <span class="lead-order">#{{ row.order.id }}</span>
-            <span class="lead-when">{{ row.order.placed_at|date:"Y-m-d" }} &rarr; {{ row.order.received_at|date:"Y-m-d" }}</span>
+            <span class="lead-when">{{ row.order.placed_at|date:"j M Y" }} &rarr; {{ row.order.received_at|date:"j M Y" }}</span>
             <span class="lead-days">{{ row.label }}</span>
           </div>
         {% endfor %}
@@ -142,19 +142,19 @@
   <section class="panel p-3">
     <form method="get" class="row g-3 align-items-end">
       <div class="col-md-4">
-        <label class="form-label fw-bold">Search</label>
+        <label class="form-label">Search</label>
         <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Invoice, barcode, product, brand">
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold">Start date</label>
+        <label class="form-label">Start date</label>
         <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold">End date</label>
+        <label class="form-label">End date</label>
         <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
       </div>
       <div class="col-md-12 d-flex gap-2 flex-wrap">
-        <button class="btn btn-outline-primary">Filter records</button>
+        <button class="btn btn-outline-secondary">Filter records</button>
         <a href="{% url 'supplier_detail' supplier.id %}" class="btn btn-outline-secondary">Reset</a>
       </div>
     </form>
@@ -175,13 +175,13 @@
             {% if row.note %}<div class="sub mt-2">{{ row.note }}</div>{% endif %}
           </div>
           <div class="text-end">
-            <div class="history-amt">&euro;{{ row.amount|floatformat:2 }}</div>
+            <div class="history-amt">{{ row.amount|eur }}</div>
             <div class="sub">{{ row.qty }} units</div>
             {% if row.invoice_url %}
               <a href="{{ row.invoice_url }}" class="btn btn-sm btn-outline-secondary mt-2" target="_blank" rel="noopener">Invoice</a>
             {% endif %}
             {% if row.edit_url %}
-              <a href="{{ row.edit_url }}" class="btn btn-sm btn-outline-primary mt-2">Adjust record</a>
+              <a href="{{ row.edit_url }}" class="btn btn-sm btn-outline-secondary mt-2">Adjust record</a>
             {% endif %}
             {% if row.rollback_url %}
               {% if row.can_rollback %}
@@ -230,8 +230,8 @@ The stock it added will be removed and the lines go back to awaiting receipt.');
                     </div>
                   </td>
                   <td class="text-center">{{ item.quantity }}</td>
-                  <td class="text-end">EUR {{ item.cost_price|floatformat:2 }}</td>
-                  <td class="text-end fw-bold">EUR {{ item.line_total|floatformat:2 }}</td>
+                  <td class="text-end">{{ item.cost_price|eur }}</td>
+                  <td class="text-end fw-bold">{{ item.line_total|eur }}</td>
                   <td class="text-end">
                     {% for link in item.edit_links %}
                       <a href="{{ link.url }}" class="btn btn-sm btn-outline-secondary">Adjust {{ link.label }}</a>

@@ -21,8 +21,8 @@
   .fin-row .main{ font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fin-row .sub{ font-size:.85rem; color:var(--app-muted); min-width:0; }
   .fin-row .amt{ font-weight:800; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
-  .fin-tag{ font-size:.85rem; font-weight:700; text-align:right; color:#0f766e; white-space:nowrap; }
-  .fin-tag.due{ color:#b42318; }
+  .fin-tag{ font-size:.85rem; font-weight:700; text-align:right; color:var(--app-good); white-space:nowrap; }
+  .fin-tag.due{ color:var(--app-danger); }
   .fin-empty{ color:var(--app-muted); margin:.3rem 0; }
   .fin-form{ display:grid; grid-template-columns:repeat(auto-fill, minmax(10rem, 1fr)); gap:.55rem .7rem; align-items:end; }
   .fin-form label{ display:grid; gap:.2rem; margin:0; min-width:0; font-size:.85rem; font-weight:700; color:var(--app-muted); }
@@ -44,8 +44,8 @@
   .fin-kpi .s{ display:block; font-size:.85rem; color:var(--app-muted); }
   .fin-kpi.hi{ background:var(--app-text); border-color:var(--app-text); color:var(--app-surface); }
   .fin-kpi.hi .k, .fin-kpi.hi .s{ color:inherit; opacity:.75; }
-  .neg{ color:#b42318; }
-  .fin-kpi.hi .neg{ color:#fecaca; }
+  .neg{ color:var(--app-danger); }
+  .fin-kpi.hi .neg{ color:var(--app-danger-line); }
   .fin-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
   .fin-table th{ font-size:.85rem; font-weight:700; color:var(--app-muted); text-align:right; padding:.25rem .4rem; }
   .fin-table th:first-child, .fin-table td:first-child{ text-align:left; padding-left:0; }
@@ -54,11 +54,11 @@
   .fin-table tr.total td{ font-weight:800; border-top:2px solid var(--app-border-strong); }
   .fin-scroll{ overflow-x:auto; }
   /* the overview's drawings: s1 money coming in or earned, s2 going out */
-  .fin{ --s1:#1677bd; --s2:#eb6834; --goods:#6a4ce2; --bad:#b42318; }
+  .fin{ --s1:#1677bd; --s2:#eb6834; --goods:#6a4ce2; --bad:var(--app-danger); }
   .s1, .left{ background:var(--s1); } .s2, .spent{ background:var(--s2); } .goods{ background:var(--goods); } .bad{ background:var(--bad); }
   a.fin-kpi{ color:inherit; text-decoration:none; }
   a.fin-kpi:hover{ border-color:var(--app-border-strong); background:var(--app-surface-2); }
-  .fin-kpi .s.neg{ color:#b42318; font-weight:700; }
+  .fin-kpi .s.neg{ color:var(--app-danger); font-weight:700; }
   .fin-top{ display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; }
   .fin-top a{ font-size:.9rem; font-weight:700; white-space:nowrap; }
   .fin-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.9rem; align-items:start; }
@@ -68,7 +68,7 @@
   .fin-bill:hover{ background:var(--app-surface-2); }
   .fin-day{ display:grid; justify-items:center; padding:.15rem 0 .25rem; font-size:.85rem; line-height:1.15; color:var(--app-muted); background:var(--app-surface-2); border-radius:var(--app-radius-sm); }
   .fin-day b{ font-size:1.05rem; color:var(--app-text); }
-  .fin-bill.late .fin-day{ background:#fee4e2; color:#b42318; } .fin-bill.late .fin-day b{ color:#b42318; }
+  .fin-bill.late .fin-day{ background:var(--app-danger-soft); color:var(--app-danger); } .fin-bill.late .fin-day b{ color:var(--app-danger); }
   .fin-bill .what{ min-width:0; }
   .fin-bill .what b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fin-bill .what .sh{ display:inline; color:var(--app-text); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -83,9 +83,9 @@
   .fin-hbar i{ display:block; height:14px; }
   .fin-hbar u{ display:block; height:100%; min-width:2px; border-radius:0 4px 4px 0; }
   .fin-hbar b{ min-width:5rem; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .fin-hbar.late span, .fin-hbar.late b{ color:#b42318; }
+  .fin-hbar.late span, .fin-hbar.late b{ color:var(--app-danger); }
   .fin-legend{ display:flex; flex-wrap:wrap; gap:.2rem 1rem; font-size:.88rem; color:var(--app-muted); }
-  .fin-legend b{ color:var(--app-text); font-variant-numeric:tabular-nums; } .fin-legend b.neg{ color:#b42318; }
+  .fin-legend b{ color:var(--app-text); font-variant-numeric:tabular-nums; } .fin-legend b.neg{ color:var(--app-danger); }
   .fin-legend i, .fin-cols .tip i{ display:inline-block; width:10px; height:10px; margin-right:.35rem; border-radius:3px; }
   .fin-cols{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.3rem .5rem; margin-top:.7rem; font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
   .fin-cols .axis{ display:flex; flex-direction:column; justify-content:space-between; align-items:flex-end; height:150px; margin:-.6em 0; height:calc(150px + 1.2em); line-height:1.2; }
@@ -97,8 +97,8 @@
   .fin-cols .bars i{ flex:1 1 0; max-width:22px; border-radius:4px 4px 0 0; }
   .fin-cols .months{ grid-column:2; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); text-align:center; }
   .fin-cols .netk{ align-self:end; justify-self:end; }
-  .fin-cols .months b{ display:block; color:var(--app-text); } .fin-cols .months b.neg{ color:#b42318; }
-  .fin-cols .tip{ display:none; position:absolute; z-index:6; bottom:calc(100% - 2.5rem); left:50%; transform:translateX(-50%); gap:.1rem; width:max-content; padding:.45rem .6rem; color:var(--app-text); background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); box-shadow:0 6px 18px rgba(0,0,0,.14); pointer-events:none; }
+  .fin-cols .months b{ display:block; color:var(--app-text); } .fin-cols .months b.neg{ color:var(--app-danger); }
+  .fin-cols .tip{ display:none; position:absolute; z-index:6; bottom:calc(100% - 2.5rem); left:50%; transform:translateX(-50%); gap:.1rem; width:max-content; padding:.45rem .6rem; color:var(--app-text); background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); box-shadow:var(--app-shadow-md); pointer-events:none; }
   .fin-cols .col:hover .tip, .fin-cols .col:focus .tip{ display:grid; }
   .fin-cols .col:nth-child(-n+2) .tip{ left:0; transform:none; }
   .fin-cols .col:nth-last-child(-n+2) .tip{ left:auto; right:0; transform:none; }

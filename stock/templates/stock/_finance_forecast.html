@@ -1,2 +1,2 @@
-{# What suppliers expect, overdue first then by month: finance_trend.forecast_bars #}
-{% for f in forecast %}<div class="fin-hbar{% if f.late %} late{% endif %}"><span>{{ f.label }}</span><i><u class="{% if f.late %}bad{% else %}s2{% endif %}" style="width:{{ f.pct }}%"></u></i><b>&euro;{{ f.amount|floatformat:"2g" }}</b></div>{% endfor %}
+{% load math_extras %}{# What suppliers expect, overdue first then by month: finance_trend.forecast_bars #}
+{% for f in forecast %}<div class="fin-hbar{% if f.late %} late{% endif %}"><span>{{ f.label }}</span><i><u class="{% if f.late %}bad{% else %}s2{% endif %}" style="width:{{ f.pct }}%"></u></i><b>{{ f.amount|eur }}</b></div>{% endfor %}

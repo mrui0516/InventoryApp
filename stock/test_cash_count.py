@@ -60,7 +60,7 @@ class CashCountTests(PaidStateMixin, TestCase):
         self.count(counted="50", left="50")
         count = CashCount.objects.get()
         self.assertEqual((count.counted, count.first_counted, count.difference), (D("50"), D("40"), D("0")))
-        self.assertContains(self.client.get(reverse("cash_count")), "first counted &euro;40.00")
+        self.assertContains(self.client.get(reverse("cash_count")), "first counted €40.00")
 
     def test_nothing_is_shown_before_it_is_counted(self):
         self.yesterday()

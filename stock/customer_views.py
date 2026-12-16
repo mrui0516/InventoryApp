@@ -24,7 +24,7 @@ from .permissions import has_manager_access, has_sales_sensitive_access, manager
 from .services.product_display import build_product_label, get_product_image_url
 from .services.profit import sale_profit_map_for_sale_ids
 from .stores import resolve_active_store, scope_sales_by_store
-from .view_helpers import _back_to, _querystring, customer_avatar_tint, customer_initials, page_with_focus
+from .view_helpers import _back_to, _querystring, customer_initials, page_with_focus
 
 
 @login_required
@@ -397,7 +397,6 @@ def customer_search_view(request):
             customer.activity_label = 'Quiet'
             customer.activity_class = 'neutral'
         customer.initials = customer_initials(customer.name)
-        customer.avatar_tint = customer_avatar_tint(customer.name)
         customers.append(customer)
 
     return render(request, 'stock/customer_search.html', {

@@ -3,7 +3,7 @@
 {% block audit_body %}
 {% if totals %}
 <div class="aud-totals">
-  {% for t in totals %}<div><span>{{ t.label }}</span><b class="{% if t.cost < 0 %}down{% endif %}">{% if t.cost < 0 %}&minus;{% endif %}&euro;{{ t.cost|absval|floatformat:2 }}</b><small>{% if t.units > 0 %}+{% endif %}{{ t.units }} pcs</small></div>{% endfor %}
+  {% for t in totals %}<div><span>{{ t.label }}</span><b class="{% if t.cost < 0 %}down{% endif %}">{% if t.cost < 0 %}&minus;{% endif %}{{ t.cost|absval|eur }}</b><small>{% if t.units > 0 %}+{% endif %}{{ t.units }} pcs</small></div>{% endfor %}
 </div>
 {% endif %}
 <div class="aud-list">
@@ -16,7 +16,7 @@
         <div class="aud-sub">{% if r.reason %}<b>{{ r.reason }}</b> &middot; {% endif %}{{ r.old }} &rarr; {{ r.new }}{% if r.store %} &middot; {{ r.store }}{% endif %} &middot; {{ r.scope }}{% if r.who %} &middot; {{ r.who }}{% endif %}{% if r.barcode %} &middot; {{ r.barcode }}{% endif %}</div>
         {% if r.note %}<div class="aud-sub">Note: {{ r.note }}</div>{% endif %}
       </div>
-      <div class="aud-fig {% if r.diff < 0 %}down{% elif r.diff > 0 %}up{% endif %}">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}{% if r.cost is not None %}<small>{% if r.cost < 0 %}&minus;{% endif %}&euro;{{ r.cost|absval|floatformat:2 }}</small>{% endif %}</div>
+      <div class="aud-fig {% if r.diff < 0 %}down{% elif r.diff > 0 %}up{% endif %}">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}{% if r.cost is not None %}<small>{% if r.cost < 0 %}&minus;{% endif %}{{ r.cost|absval|eur }}</small>{% endif %}</div>
     </div>
   {% empty %}
     <div class="aud-empty">No stock counts were changed by hand in this period.</div>

@@ -1,4 +1,4 @@
-{% load l10n %}{# The lines of one Reorder card: `lines`, and `move` when they go between shops. #}
+{% load math_extras %}{% load l10n %}{# The lines of one Reorder card: `lines`, and `move` when they go between shops. #}
 <div class="ro-cols{% if move %} mv{% endif %}" aria-hidden="true"><span></span><span>Product</span>{% if move %}<span>{{ move.from.name }}</span><span>{{ move.to.name }}</span>{% else %}<span>Stock</span><span>On the way</span>{% endif %}<span>Sold {{ window }} d</span><span>Lasts</span><span class="q">{% if move %}Move{% else %}Buy{% endif %}</span>{% if not move %}<span>Last cost</span>{% endif %}</div>
 {% for l in lines %}
 <div class="ro-row{% if move %} mv{% endif %}" data-ro-line data-cost="{{ l.cost|default_if_none:'0'|unlocalize }}">
@@ -17,6 +17,6 @@
   <div class="ro-fig{% if not l.available %} out{% endif %}"><i>Lasts</i><b>{{ l.days_left }} d</b></div>
   {% endif %}
   <div class="ro-qty"><input type="number" inputmode="numeric" class="form-control" name="quantity" value="{{ l.quantity|unlocalize }}" min="0" max="{% if move %}{{ l.has|unlocalize }}{% else %}1000{% endif %}" step="1" aria-label="{% if move %}Move{% else %}Buy{% endif %} {{ l.product.display_name }}"></div>
-  {% if not move %}<div class="ro-cost">{% if l.cost is not None %}&euro;{{ l.cost|floatformat:2 }}{% else %}&mdash;{% endif %}</div>{% endif %}
+  {% if not move %}<div class="ro-cost">{% if l.cost is not None %}{{ l.cost|eur }}{% else %}&mdash;{% endif %}</div>{% endif %}
 </div>
 {% endfor %}

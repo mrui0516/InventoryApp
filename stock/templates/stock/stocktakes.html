@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Stocktake{% endblock %}
 {% block content %}
 <style>
@@ -16,7 +17,7 @@
   .sk-row small{ display:block; font-size:.88rem; color:var(--app-muted); }
   .sk-fig{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .sk-fig small{ font-weight:400; }
-  .sk-fig.down{ color:var(--app-danger); } .sk-fig.up{ color:#15803d; }
+  .sk-fig.down{ color:var(--app-danger); } .sk-fig.up{ color:var(--app-good); }
   .sk-none{ padding:.9rem; color:var(--app-muted); }
   @media (max-width:767.98px){
     .sk-new{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
@@ -51,7 +52,7 @@
     {% for c in page_obj %}
     <a class="sk-row" href="{% url 'stocktake_review' c.id %}"><div><b>{{ c.scope }}</b><small>#{{ c.id }} &middot; {{ c.store.name }} &middot; {{ c.closed_at|date:"j M Y H:i" }}{% if c.closed_by %} &middot; {{ c.closed_by.username }}{% endif %}</small></div>
       {% if c.status == 'cancelled' %}<div class="sk-fig">Cancelled<small>no change</small></div><div class="sk-fig"></div>
-      {% else %}<div class="sk-fig{% if c.missing_units %} down{% endif %}">&minus;&euro;{{ c.missing_cost|floatformat:2 }}<small>{{ c.missing_units }} missing</small></div><div class="sk-fig{% if c.extra_units %} up{% endif %}">+&euro;{{ c.extra_cost|floatformat:2 }}<small>{{ c.extra_units }} extra</small></div>{% endif %}</a>
+      {% else %}<div class="sk-fig{% if c.missing_units %} down{% endif %}">&minus;{{ c.missing_cost|eur }}<small>{{ c.missing_units }} missing</small></div><div class="sk-fig{% if c.extra_units %} up{% endif %}">+{{ c.extra_cost|eur }}<small>{{ c.extra_units }} extra</small></div>{% endif %}</a>
     {% empty %}<div class="sk-none">Nothing counted yet.</div>{% endfor %}
   </div>
   {% if page_obj.has_other_pages %}<div class="d-flex gap-2 mt-3">{% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}{% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}</div>{% endif %}

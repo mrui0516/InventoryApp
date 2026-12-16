@@ -1,0 +1,11 @@
+{% load math_extras %}{% comment %}A row of thin bars (services/sales_bars.py). ``bars``; ``unit`` "money" or "units";
+``base`` a link each bar adds its day to. The dashed line is the average.{% endcomment %}
+<ol class="sbars{% if bars.rows|length > 12 %} many{% endif %}" style="--avg:{{ bars.avg|stringformat:'.3f' }}">
+  {% for r in bars.rows %}
+    <li>
+      <{% if base %}a href="{{ base }}{{ r.day|date:'Y-m-d' }}"{% else %}span tabindex="0"{% endif %} class="sb{% if r.on %} is-on{% endif %}"
+        data-tip="{% if r.until %}{{ r.day|date:'j M' }} – {{ r.until|date:'j M' }}{% else %}{{ r.day|date:'D j M' }}{% endif %} · {% if unit == 'money' %}{{ r.value|eur }}{% else %}{{ r.value }} sold{% endif %}"
+        aria-label="{{ r.day|date:'j M' }}: {% if unit == 'money' %}{{ r.value|eur }}{% else %}{{ r.value }} sold{% endif %}"><i><b style="height:{{ r.h|stringformat:'.1f' }}%"></b></i><small>{% if r.until %}{{ r.day|date:'j' }}<span class="wd"> {{ r.day|date:'M' }}</span>{% else %}<span class="wd">{{ r.day|date:'D' }} </span>{{ r.day|date:'j' }}{% endif %}</small></{% if base %}a{% else %}span{% endif %}>
+    </li>
+  {% endfor %}
+</ol>

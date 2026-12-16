@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load contact_tags %}
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
@@ -10,13 +11,13 @@
     background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius); padding:.85rem 1rem; }
   .cd-id{ min-width:0; flex:1 1 18rem; }
   .cd-id h1{ font-size:1.35rem; font-weight:800; margin:0; color:var(--app-text); display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
-  .cd-kind{ font-size:.72rem; font-weight:800; padding:.12rem .5rem; border-radius:999px; background:var(--app-surface-2); color:var(--app-primary); }
-  .cd-kind.revenda{ background:#f1e8fd; color:#6b3fb2; }
+  .cd-kind{ font-size:.85rem; font-weight:800; padding:.12rem .5rem; border-radius:999px; background:var(--app-surface-2); color:var(--app-primary); }
+  .cd-kind.revenda{ background:var(--app-accent-soft); color:var(--app-accent-ink); }
   .cd-contact{ display:flex; flex-wrap:wrap; gap:.15rem .9rem; margin-top:.35rem; font-size:.92rem; color:var(--app-primary); }
   .cd-contact a{ color:inherit; }
   .cd-contact .wa-link{ color:#128c4a; }
   .cd-addr{ margin-top:.25rem; font-size:.88rem; color:var(--app-muted); }
-  .cd-note{ margin-top:.45rem; font-size:.88rem; padding:.4rem .6rem; border-radius:var(--app-radius-sm); background:#fff8e6; color:#7a5300; }
+  .cd-note{ margin-top:.45rem; font-size:.88rem; padding:.4rem .6rem; border-radius:var(--app-radius-sm); background:var(--app-warn-soft); color:var(--app-warn); }
   .cd-disc{ display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .6rem; margin-top:.5rem; }
   .cd-disc label{ margin:0; font-size:.88rem; font-weight:700; color:var(--app-muted); }
   .cd-disc-in{ width:7rem; }
@@ -49,8 +50,7 @@
   .cd-overdue{ color:var(--app-danger); font-weight:700; }
 
   .cd-month{ display:flex; justify-content:space-between; gap:.75rem; padding:.4rem .85rem; background:var(--app-surface-2);
-    border-top:1px solid var(--app-border); border-bottom:1px solid var(--app-border); font-size:.8rem; font-weight:800;
-    letter-spacing:.04em; text-transform:uppercase; color:var(--app-muted); }
+    border-top:1px solid var(--app-border); border-bottom:1px solid var(--app-border); font-size:.85rem; font-weight:800; color:var(--app-muted); }
   .cd-month:first-child{ border-top:0; }
   .cd-month span{ text-transform:none; letter-spacing:0; font-weight:600; font-variant-numeric:tabular-nums; }
   .cd-order{ display:grid; grid-template-columns:4.2rem minmax(0,1fr) auto; gap:.15rem .75rem; align-items:center; width:100%;
@@ -58,20 +58,20 @@
   .cd-month + .cd-order{ border-top:0; }
   .cd-order:hover{ background:var(--app-surface-2); }
   .cd-date{ font-weight:700; font-size:.92rem; font-variant-numeric:tabular-nums; line-height:1.2; }
-  .cd-date small{ display:block; font-weight:500; color:var(--app-muted); font-size:.8rem; }
+  .cd-date small{ display:block; font-weight:500; color:var(--app-muted); font-size:.85rem; }
   .cd-what{ min-width:0; font-size:.92rem; }
   .cd-what b{ margin-right:.35rem; }
   .cd-what .items{ color:var(--app-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
   .cd-fig{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .cd-fig b{ display:block; font-size:.98rem; }
-  .cd-fig small{ color:var(--app-muted); font-size:.8rem; }
+  .cd-fig small{ color:var(--app-muted); font-size:.85rem; }
 
   .co-line{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.1rem .75rem; padding:.45rem 0; border-top:1px solid var(--app-border); font-size:.92rem; }
   .co-line:first-child{ border-top:0; }
   .co-line a{ color:var(--app-text); font-weight:600; }
   .co-line .q{ color:var(--app-primary); font-size:.86rem; }
   .co-line .v{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
-  .co-line .p{ grid-column:2; text-align:right; font-size:.8rem; color:var(--app-muted); }
+  .co-line .p{ grid-column:2; text-align:right; font-size:.85rem; color:var(--app-muted); }
   .co-line .p.neg{ color:var(--app-danger); }
 
   @media (max-width:991.98px){ .cd-cols{ grid-template-columns:minmax(0,1fr); } }
@@ -106,7 +106,7 @@
             <label for="cdDisc">Discount off wholesale</label>
             <div class="input-group input-group-sm cd-disc-in"><span class="input-group-text">&euro;</span>
               <input type="text" inputmode="decimal" class="form-control" id="cdDisc" name="amount" value="{% if wholesale_discount %}{{ wholesale_discount.discount|floatformat:2 }}{% endif %}" placeholder="0.00"></div>
-            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Save</button>
             {% if wholesale_discount.by_hand %}<button type="submit" name="clear" value="1" class="btn btn-sm btn-link">Use last sale</button>{% endif %}
             <span class="cd-disc-src">{% if not wholesale_discount %}No sale yet{% elif wholesale_discount.by_hand %}Set by hand {{ wholesale_discount.date }}{% else %}From last sale {{ wholesale_discount.date }}{% endif %}</span>
           </form>
@@ -134,7 +134,7 @@
       <div class="cd-portal-link">
         <input type="text" class="form-control" value="{{ portal_link }}" readonly id="portalLink" aria-label="Link">
         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('portalLink').value); this.textContent='Copied';">Copy</button>
-        {% if portal_whatsapp %}<a class="btn btn-sm btn-success" href="{{ portal_whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+        {% if portal_whatsapp %}<a class="btn btn-sm btn-primary" href="{{ portal_whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
       </div>
     {% endif %}
     <form method="post" action="{% url 'customer_portal' customer.id %}" class="cd-portal-acts">
@@ -143,7 +143,7 @@
       {% if portal_account.status == 'active' %}
         <button type="submit" name="action" value="suspend" class="btn btn-sm btn-outline-danger" onclick="return confirm('Suspend {{ customer.name|escapejs }}? They cannot log in until opened again.');">Suspend</button>
       {% elif portal_account.status == 'suspended' %}
-        <button type="submit" name="action" value="resume" class="btn btn-sm btn-outline-primary">Open again</button>
+        <button type="submit" name="action" value="resume" class="btn btn-sm btn-outline-secondary">Open again</button>
       {% endif %}
     </form>
   </section>
@@ -152,9 +152,9 @@
     .cd-portal-head{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .7rem; }
     .cd-portal h2{ margin:0; font-size:1rem; font-weight:800; }
     .cd-portal-state{ padding:.1rem .55rem; font-size:.85rem; font-weight:700; border-radius:999px; background:var(--app-surface-2); color:var(--app-muted); }
-    .cd-portal-state.active{ background:#dcfce7; color:#166534; }
-    .cd-portal-state.invited{ background:#fef3c7; color:#92400e; }
-    .cd-portal-state.suspended{ background:#fee2e2; color:#991b1b; }
+    .cd-portal-state.active{ background:var(--app-good-soft); color:var(--app-good); }
+    .cd-portal-state.invited{ background:var(--app-warn-soft); color:var(--app-warn); }
+    .cd-portal-state.suspended{ background:var(--app-danger-soft); color:var(--app-danger); }
     .cd-portal-phone{ font-size:.88rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
     .cd-portal-link{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:.4rem; }
     .cd-portal-acts{ display:flex; flex-wrap:wrap; gap:.4rem; margin:0; }
@@ -178,15 +178,15 @@
 
   <div class="cd-kpis">
     {% if show_sales_sensitive %}
-      <div class="sp-kpi"><span>Spent</span><b>&euro;{{ total_spent|floatformat:"2g" }}</b>{% if total_orders %}<small>avg &euro;{{ average_order_value|floatformat:2 }} / order</small>{% endif %}</div>
+      <div class="sp-kpi"><span>Spent</span><b>{{ total_spent|eur }}</b>{% if total_orders %}<small>avg {{ average_order_value|eur }} / order</small>{% endif %}</div>
     {% endif %}
     <div class="sp-kpi"><span>Orders</span><b>{{ total_orders }}</b><small>{{ total_items }} item{{ total_items|pluralize }}</small></div>
     {% if show_profit %}
-      <div class="sp-kpi{% if total_profit < 0 %} neg{% endif %}"><span>Profit</span><b>&euro;{{ total_profit|floatformat:"2g" }}</b></div>
+      <div class="sp-kpi{% if total_profit < 0 %} neg{% endif %}"><span>Profit</span><b>{{ total_profit|eur }}</b></div>
     {% endif %}
-    <div class="sp-kpi"><span>Last order</span><b>{% if last_order_at %}{{ last_order_at|date:"Y-m-d" }}{% else %}&mdash;{% endif %}</b>{% if cadence.avg_gap_days is not None %}<small>every {{ cadence.avg_gap_days }} days</small>{% endif %}</div>
+    <div class="sp-kpi"><span>Last order</span><b>{% if last_order_at %}{{ last_order_at|date:"j M Y" }}{% else %}&mdash;{% endif %}</b>{% if cadence.avg_gap_days is not None %}<small>every {{ cadence.avg_gap_days }} days</small>{% endif %}</div>
     {% if show_ar and ar_totals.balance > 0 %}
-      <div class="sp-kpi neg"><span>Owes</span><b>&euro;{{ ar_totals.balance|floatformat:2 }}</b>{% if ar_overdue.count %}<small>{{ ar_overdue.count }} overdue</small>{% endif %}</div>
+      <div class="sp-kpi neg"><span>Owes</span><b>{{ ar_totals.balance|eur }}</b>{% if ar_overdue.count %}<small>{{ ar_overdue.count }} overdue</small>{% endif %}</div>
     {% endif %}
   </div>
   {% if show_sales_sensitive and payment_mix %}
@@ -197,38 +197,38 @@
     <section class="cd-card" aria-label="Orders">
       <div class="cd-card-head">
         <h2>Orders</h2>
-        <span>{{ range_label }} &middot; {{ total_orders }} order{{ total_orders|pluralize }}{% if show_sales_sensitive %} &middot; &euro;{{ total_spent|floatformat:"2g" }}{% endif %}</span>
+        <span>{{ range_label }} &middot; {{ total_orders }} order{{ total_orders|pluralize }}{% if show_sales_sensitive %} &middot; {{ total_spent|eur }}{% endif %}</span>
       </div>
       {% for month in month_blocks %}
-        <div class="cd-month">{{ month.month_label }}<span>{{ month.totals.orders }} order{{ month.totals.orders|pluralize }}{% if show_sales_sensitive %} &middot; &euro;{{ month.totals.amount|floatformat:"2g" }}{% endif %}{% if show_profit %} &middot; profit &euro;{{ month.totals.profit|floatformat:"2g" }}{% endif %}</span></div>
+        <div class="cd-month">{{ month.month_label }}<span>{{ month.totals.orders }} order{{ month.totals.orders|pluralize }}{% if show_sales_sensitive %} &middot; {{ month.totals.amount|eur }}{% endif %}{% if show_profit %} &middot; profit {{ month.totals.profit|eur }}{% endif %}</span></div>
         {% for day in month.day_blocks %}{% for order in day.orders %}
           <button type="button" class="cd-order" data-layer="co-{{ order.id }}" id="{{ order.detail_id }}">
             <span class="cd-date">{{ order.created_at|date:"d M" }}<small>{{ order.created_at|date:"H:i" }}</small></span>
             <span class="cd-what"><b>#{{ order.id }}</b>{{ order.display_total_qty }} pcs
               <span class="items">{% for item in order.items_list|slice:":2" %}{{ item.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if order.items_list|length > 2 %} +{{ order.items_list|length|add:"-2" }}{% endif %}</span>
             </span>
-            <span class="cd-fig">{% if show_sales_sensitive %}<b>&euro;{{ order.display_total_amount|floatformat:2 }}</b><small>{% for pay in order.display_pay_break %}{{ pay.label }}{% if not forloop.last %} + {% endif %}{% endfor %}</small>{% endif %}</span>
+            <span class="cd-fig">{% if show_sales_sensitive %}<b>{{ order.display_total_amount|eur }}</b><small>{% for pay in order.display_pay_break %}{{ pay.label }}{% if not forloop.last %} + {% endif %}{% endfor %}</small>{% endif %}</span>
           </button>
           <template id="co-{{ order.id }}">
-            <div data-part="title">Order #{{ order.id }} &middot; {{ order.created_at|date:"Y-m-d H:i" }}</div>
+            <div data-part="title">Order #{{ order.id }} &middot; {{ order.created_at|date:"j M Y H:i" }}</div>
             <div data-part="body">
               <div>
                 {% for item in order.items_list %}
                   <div class="co-line">
                     <div>{% if item.product %}<a href="{% url 'product_detail' item.product.id %}">{{ item.display_name }}</a>{% else %}{{ item.display_name }}{% endif %}
-                      <div class="q">&times;{{ item.quantity }} <span class="tag-sample{% if not item.is_sample %} is-off{% endif %}">Sample</span>{% if show_sales_sensitive %} @ &euro;{{ item.unit_price|floatformat:2 }} &middot; {{ item.payment_label }}{% endif %}</div></div>
-                    {% if show_sales_sensitive %}<div class="v">&euro;{{ item.total_price|floatformat:2 }}</div>{% endif %}
-                    {% if show_profit %}<div class="p{% if item.line_profit < 0 %} neg{% endif %}">profit &euro;{{ item.line_profit|floatformat:2 }}</div>{% endif %}
+                      <div class="q">&times;{{ item.quantity }} <span class="tag-sample{% if not item.is_sample %} is-off{% endif %}">Sample</span>{% if show_sales_sensitive %} @ {{ item.unit_price|eur }} &middot; {{ item.payment_label }}{% endif %}</div></div>
+                    {% if show_sales_sensitive %}<div class="v">{{ item.total_price|eur }}</div>{% endif %}
+                    {% if show_profit %}<div class="p{% if item.line_profit < 0 %} neg{% endif %}">profit {{ item.line_profit|eur }}</div>{% endif %}
                   </div>
                 {% endfor %}
               </div>
               <dl class="ol-totals">
                 <div><dt>Items</dt><dd>{{ order.display_total_qty }}</dd></div>
                 {% if show_sales_sensitive %}
-                  <div class="grand"><dt>Total</dt><dd>&euro;{{ order.display_total_amount|floatformat:2 }}</dd></div>
-                  {% for pay in order.display_pay_break %}<div><dt>{{ pay.label }}</dt><dd>&euro;{{ pay.amount|floatformat:2 }}</dd></div>{% endfor %}
+                  <div class="grand"><dt>Total</dt><dd>{{ order.display_total_amount|eur }}</dd></div>
+                  {% for pay in order.display_pay_break %}<div><dt>{{ pay.label }}</dt><dd>{{ pay.amount|eur }}</dd></div>{% endfor %}
                 {% endif %}
-                {% if show_profit %}<div><dt>Profit</dt><dd{% if order.display_total_profit < 0 %} class="neg"{% endif %}>&euro;{{ order.display_total_profit|floatformat:2 }}</dd></div>{% endif %}
+                {% if show_profit %}<div><dt>Profit</dt><dd{% if order.display_total_profit < 0 %} class="neg"{% endif %}>{{ order.display_total_profit|eur }}</dd></div>{% endif %}
               </dl>
             </div>
             <div data-part="foot">
@@ -245,11 +245,11 @@
     <div class="cd">
       {% if show_ar and ar_open %}
         <section class="cd-card" aria-label="Open IOUs">
-          <div class="cd-card-head"><h2>Open IOUs</h2><span>&euro;{{ ar_totals.balance|floatformat:2 }} owed</span></div>
+          <div class="cd-card-head"><h2>Open IOUs</h2><span>{{ ar_totals.balance|eur }} owed</span></div>
           {% for inv in ar_open %}
             <a class="sp-row" href="{% url 'ar_detail' inv.id %}">
               <span class="sp-row-main"><b>#{{ inv.id }}</b> &middot; {{ inv.date|date:"Y-m-d" }}{% if inv.due_date %} &middot; <span class="{% if inv.is_overdue %}cd-overdue{% endif %}">due {{ inv.due_date|date:"Y-m-d" }}</span>{% endif %}</span>
-              <span class="sp-row-fig">&euro;{{ inv.balance_val|floatformat:2 }}</span>
+              <span class="sp-row-fig">{{ inv.balance_val|eur }}</span>
             </a>
           {% endfor %}
         </section>
@@ -261,7 +261,7 @@
           {% for tp in top_products %}
             {% if tp.product %}<a class="sp-row" href="{% url 'product_detail' tp.product.id %}" data-panel="{% url 'product_panel' tp.product.id %}">{% else %}<div class="sp-row">{% endif %}
               <span class="sp-row-main">{{ tp.name }}</span>
-              <span class="sp-row-fig">&times;{{ tp.qty }}{% if show_sales_sensitive %} &middot; &euro;{{ tp.spend|floatformat:0 }}{% endif %}</span>
+              <span class="sp-row-fig">&times;{{ tp.qty }}{% if show_sales_sensitive %} &middot; &euro;{{ tp.spend|floatformat:"0g" }}{% endif %}</span>
             {% if tp.product %}</a>{% else %}</div>{% endif %}
           {% endfor %}
         </section>
@@ -282,7 +282,7 @@
             <p>Are you sure you want to delete <strong>{{ customer.name }}</strong> and all related data?</p>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="btn btn-danger">Delete</button>
           </div>
         </form>

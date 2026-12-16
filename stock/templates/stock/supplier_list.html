@@ -11,35 +11,35 @@
   .sup-stats{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
   .sup-stat{display:inline-flex;align-items:baseline;gap:.3rem;padding:.25rem .6rem;border-radius:999px;
     background:var(--app-surface-2);border:1px solid var(--app-border);
-    color:var(--app-muted);font-size:.78rem;font-weight:600;white-space:nowrap}
+    color:var(--app-muted);font-size:.85rem;font-weight:600;white-space:nowrap}
   .sup-stat b{color:var(--app-text);font-weight:800;font-variant-numeric:tabular-nums}
 
   .supplier-group{overflow:hidden}
   .group-head{padding:.55rem .9rem;border-bottom:1px solid var(--app-border);background:var(--app-surface-2)}
-  .group-head h2{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--app-muted);margin:0}
+  .group-head h2{font-size:.85rem;font-weight:800;color:var(--app-muted);margin:0}
 
   /* Fixed layout so every group's columns line up, and one line per cell so
      rows keep an identical height however much data a supplier has. */
   .supplier-table{font-size:.9rem;table-layout:fixed;width:100%}
-  .supplier-table thead th{font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  .supplier-table thead th{font-size:.85rem;font-weight:800;
     color:var(--app-muted);white-space:nowrap;padding:.45rem .6rem}
   .supplier-table td{vertical-align:middle;padding:.45rem .6rem;height:3.4rem}
   .supplier-table td,.supplier-table th{overflow:hidden}
   /* actions keep their natural width — overflow:hidden above was clipping them */
   .supplier-table td.sup-actions{overflow:visible;white-space:nowrap}
-  .sup-actions .btn{padding:.28rem .6rem;font-size:.78rem}
+  .sup-actions .btn{padding:.28rem .6rem;font-size:.85rem}
   .trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .supplier-name{font-size:.92rem;font-weight:700;color:var(--app-text)}
   .chip{display:inline-flex;padding:.15rem .5rem;border-radius:999px;background:var(--app-accent-soft);
-    color:var(--app-accent-ink);font-size:.7rem;font-weight:700;margin-right:.2rem;white-space:nowrap}
-  .meta{font-size:.78rem;color:var(--app-muted)}
+    color:var(--app-accent-ink);font-size:.85rem;font-weight:700;margin-right:.2rem;white-space:nowrap}
+  .meta{font-size:.85rem;color:var(--app-muted)}
   .num{font-variant-numeric:tabular-nums}
   /* lead time = order placed -> received; fastest/slowest highlighted for comparison */
   .lead-cell{white-space:nowrap}
   .lead-val{font-weight:800}
   .lead-val.fast{color:var(--app-good)}
   .lead-val.slow{color:var(--app-danger)}
-  .lead-n{display:block;font-size:.66rem;color:var(--app-muted);font-weight:600}
+  .lead-n{display:block;font-size:.85rem;color:var(--app-muted);font-weight:600}
 
   /* Phones: one compact row per supplier — a 7-column table cannot work here. */
   .sup-item{display:flex;align-items:stretch;border-bottom:1px solid var(--app-border)}
@@ -47,15 +47,15 @@
     gap:.15rem .6rem;align-items:center;padding:.55rem .65rem;text-decoration:none;color:inherit}
   .sup-main:active{background:var(--app-surface-2)}
   .sup-name{font-size:.9rem;font-weight:700;color:var(--app-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sup-sub{grid-column:1;font-size:.72rem;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sup-fig{grid-column:2;grid-row:1 / span 2;text-align:right;white-space:nowrap;font-size:.72rem;color:var(--app-muted);font-variant-numeric:tabular-nums}
+  .sup-sub{grid-column:1;font-size:.85rem;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sup-fig{grid-column:2;grid-row:1 / span 2;text-align:right;white-space:nowrap;font-size:.85rem;color:var(--app-muted);font-variant-numeric:tabular-nums}
   .sup-fig b{display:block;font-size:.9rem;font-weight:800;color:var(--app-text)}
   .sup-edit{flex:0 0 44px;display:grid;place-items:center;color:var(--app-muted);border-left:1px solid var(--app-border)}
   .sup-edit:active{background:var(--app-surface-2)}
   @media (max-width:575.98px){
     .hero{padding:.7rem .8rem}
     .hero h1{font-size:1.15rem}
-    .hero .btn{padding:.4rem .65rem;font-size:.8rem}
+    .hero .btn{padding:.4rem .65rem;font-size:.85rem}
   }
 </style>
 
@@ -143,11 +143,11 @@
                     <span class="meta">&mdash;</span>
                   {% endif %}
                 </td>
-                <td class="trunc num">{% if supplier.last_purchase_at %}{{ supplier.last_purchase_at|date:"Y-m-d" }}{% else %}<span class="meta">—</span>{% endif %}</td>
+                <td class="trunc num">{% if supplier.last_purchase_at %}{{ supplier.last_purchase_at|date:"j M Y" }}{% else %}<span class="meta">—</span>{% endif %}</td>
                 <td class="text-end sup-actions">
                   <div class="d-flex gap-1 justify-content-end flex-nowrap">
-                    <a href="{% url 'supplier_detail' supplier.id %}" class="btn btn-dark btn-sm">Orders</a>
-                    <a href="{% url 'supplier_edit' supplier.id %}" class="btn btn-outline-primary btn-sm">Edit</a>
+                    <a href="{% url 'supplier_detail' supplier.id %}" class="btn btn-primary btn-sm">Orders</a>
+                    <a href="{% url 'supplier_edit' supplier.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
                   </div>
                 </td>
               </tr>

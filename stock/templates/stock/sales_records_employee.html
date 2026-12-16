@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% block title %}Sales{% endblock %}
 {% block content %}
 <div class="page-shell">
@@ -18,7 +19,7 @@
     </div>
     <form method="get" class="toolbar row g-2 align-items-end mb-3">
       <div class="col-auto">
-        <label class="form-label fw-bold" for="date">Date</label>
+        <label class="form-label" for="date">Date</label>
         <input type="date" id="date" name="date" value="{{ date_value }}" class="form-control">
       </div>
       <div class="col-auto">
@@ -28,10 +29,10 @@
 
     <form method="get" class="toolbar row g-2 align-items-end">
       <div class="col-auto">
-        <label class="form-label fw-bold" for="order">Order #</label>
+        <label class="form-label" for="order">Order #</label>
         <input type="text" id="order" name="order" class="form-control" placeholder="Find by order number">
       </div>
-      <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Find</button></div>
+      <div class="col-auto"><button type="submit" class="btn btn-outline-secondary">Find</button></div>
     </form>
   </section>
 
@@ -56,11 +57,11 @@
               <td class="num" data-label="">{{ o.created_hhmm }}</td>
               <td class="num" data-label="Items">{{ o.item_count }}</td>
               <td data-label="">{{ o.payment_label }}</td>
-              <td class="num text-end" data-label="Total">EUR {{ o.total_amount|floatformat:2 }}</td>
+              <td class="num text-end" data-label="Total">{{ o.total_amount|eur }}</td>
               <td>
                 <div class="actions">
                   <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#order-modal-{{ o.order_id }}">View</button>
-                  <a href="{% url 'sale_order_detail' o.order_id %}" class="btn btn-sm btn-outline-primary">Open</a>
+                  <a href="{% url 'sale_order_detail' o.order_id %}" class="btn btn-sm btn-outline-secondary">Open</a>
                 </div>
               </td>
             </tr>
@@ -72,7 +73,7 @@
           <tfoot>
             <tr class="fw-bold">
               <td colspan="4" class="text-end">Day total ({{ order_count }} orders)</td>
-              <td class="num text-end">EUR {{ day_total|floatformat:2 }}</td>
+              <td class="num text-end">{{ day_total|eur }}</td>
               <td></td>
             </tr>
           </tfoot>
@@ -96,15 +97,15 @@
           <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Unit</th><th class="text-end">Subtotal</th></tr></thead>
           <tbody>
             {% for it in o.items %}
-            <tr><td>{{ it.name }} <span class="tag-sample{% if not it.is_sample %} is-off{% endif %}">Sample</span></td><td class="num text-end">{{ it.qty }}</td><td class="num text-end">EUR {{ it.unit_price|floatformat:2 }}</td><td class="num text-end">EUR {{ it.line_total|floatformat:2 }}</td></tr>
+            <tr><td>{{ it.name }} <span class="tag-sample{% if not it.is_sample %} is-off{% endif %}">Sample</span></td><td class="num text-end">{{ it.qty }}</td><td class="num text-end">{{ it.unit_price|eur }}</td><td class="num text-end">{{ it.line_total|eur }}</td></tr>
             {% endfor %}
           </tbody>
-          <tfoot><tr class="fw-bold"><td colspan="3" class="text-end">Total ({{ o.payment_label }})</td><td class="num text-end">EUR {{ o.total_amount|floatformat:2 }}</td></tr></tfoot>
+          <tfoot><tr class="fw-bold"><td colspan="3" class="text-end">Total ({{ o.payment_label }})</td><td class="num text-end">{{ o.total_amount|eur }}</td></tr></tfoot>
         </table>
       </div>
       <div class="modal-footer">
         <a href="{% url 'sale_order_detail' o.order_id %}" class="btn btn-primary">Print</a>
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>

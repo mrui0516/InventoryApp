@@ -10,7 +10,7 @@
   <!-- 客户选择 -->
   <div class="row g-3 align-items-end">
     <div class="col-md-6 position-relative">
-      <label for="customer-search" class="form-label fw-bold">Customer <span class="text-danger">*</span></label>
+      <label for="customer-search" class="form-label">Customer <span class="text-danger">*</span></label>
       <input type="hidden" name="customer" id="customer-id" required
        value="{{ pre_customer.id|default:'' }}">
       <input type="text" id="customer-search" class="form-control"
@@ -22,11 +22,11 @@
            style="z-index:1000; max-height:280px; overflow:auto;"></div>
     </div>
     <div class="col-md-3">
-      <label for="{{ form.due_date.id_for_label }}" class="form-label fw-bold">Due Date <span class="text-danger">*</span></label>
+      <label for="{{ form.due_date.id_for_label }}" class="form-label">Due Date <span class="text-danger">*</span></label>
       {{ form.due_date }}
     </div>
     <div class="col-12">
-      <label for="{{ form.note.id_for_label }}" class="form-label fw-bold">Note</label>
+      <label for="{{ form.note.id_for_label }}" class="form-label">Note</label>
       {{ form.note }}
     </div>
   </div>

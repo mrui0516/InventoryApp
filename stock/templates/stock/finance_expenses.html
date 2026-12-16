@@ -1,4 +1,5 @@
 {% extends 'stock/finance_base.html' %}
+{% load math_extras %}
 {% block finance %}
 <div class="fin-bar">
   <div class="fin-month">
@@ -24,11 +25,11 @@
 </div>
 
 <section class="fin-card" aria-label="Expenses">
-  <h2>{{ expenses|length }} expense{{ expenses|length|pluralize }} &middot; &euro;{{ total|floatformat:2 }}</h2>
+  <h2>{{ expenses|length }} expense{{ expenses|length|pluralize }} &middot; {{ total|eur }}</h2>
   {% for e in expenses %}
     <button type="button" class="fin-row" data-layer="exp-{{ e.id }}">
       <span class="main">{{ e.category.name }}{% if e.payee %} &middot; {{ e.payee }}{% endif %}</span>
-      <span class="amt">&euro;{{ e.amount|floatformat:2 }}</span>
+      <span class="amt">{{ e.amount|eur }}</span>
       <span class="sub">{% if every_month %}{{ e.period|date:"M Y" }} &middot; {% endif %}{% if not shop %}{{ e.store.name }}{% endif %}{% if not shop and e.note %} &middot; {% endif %}{{ e.note }}</span>
       <span class="fin-tag{% if not e.paid_on %} due{% endif %}">{% if e.paid_on %}{{ e.paid_on|date:"j M" }} &middot; {{ e.get_method_display }}{% else %}Unpaid{% endif %}</span>
     </button>
@@ -42,12 +43,12 @@
             {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
             <label>Paid on<input type="date" name="paid_on" class="form-control" value="{{ today|date:'Y-m-d' }}"></label>
             <label>How<select name="method" class="form-select">{% for v, l in methods %}<option value="{{ v }}"{% if v == last_method %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-            <div class="wide"><button type="submit" class="btn btn-outline-primary">Mark as paid</button></div>
+            <div class="wide"><button type="submit" class="btn btn-outline-secondary">Mark as paid</button></div>
           </form>
         {% endif %}
       </div>
       <div data-part="foot">
-        <form method="post" action="{% url 'finance_expense_delete' e.id %}" onsubmit="return confirm('Delete this expense of €{{ e.amount|floatformat:2 }}?');">
+        <form method="post" action="{% url 'finance_expense_delete' e.id %}" onsubmit="return confirm('Delete this expense of {{ e.amount|eur }}?');">
           {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button type="submit" class="btn btn-outline-danger">Delete</button>
         </form>
@@ -79,7 +80,7 @@
   <form method="post" action="{% url 'finance_category' %}" class="fin-actions mt-2">
     {% csrf_token %}<input type="hidden" name="action" value="add">
     <input type="text" name="name" class="form-control form-control-sm" style="max-width:14rem" maxlength="60" placeholder="New category" aria-label="New category" required>
-    <button type="submit" class="btn btn-sm btn-outline-primary">Add</button>
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Add</button>
   </form>
 </details>
 {% endblock %}

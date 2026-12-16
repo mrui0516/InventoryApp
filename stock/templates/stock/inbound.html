@@ -1,4 +1,4 @@
-﻿{% extends 'stock/base.html' %}
+﻿{% extends 'stock/base.html' %}{% load math_extras %}
 {% load submissions %}
 {% load static %}
 {% block title %}Inbound{% endblock %}
@@ -6,7 +6,7 @@
 {% block content %}
 <div class="inb-head">
   <h1 class="pos-title mb-0">Inbound &mdash; Add stock</h1>
-  <a class="btn btn-outline-primary" href="{{ records_url }}">Inbound records</a>
+  <a class="btn btn-outline-secondary" href="{{ records_url }}">Inbound records</a>
 </div>
 <style>
   .inb-head{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 1rem; margin-bottom:1.5rem; }
@@ -25,7 +25,7 @@
     </div>
     <div class="pend-sum">
       <span class="note-pill warn">{{ pending_reviews|length }} pending</span>
-      <span class="pend-total">Total &euro;{{ pending_total|floatformat:2 }}</span>
+      <span class="pend-total">Total {{ pending_total|eur }}</span>
     </div>
   </div>
   <div class="pend-list">
@@ -36,13 +36,13 @@
             <span class="pend-no">#{{ pr.order.id }}</span>
             <span class="pend-supplier">{{ pr.order.supplier.name }}</span>
           </div>
-          <div class="pend-meta">{{ pr.order.invoice_no|default:"No invoice" }} &middot; {{ pr.order.created_at|date:"j M Y" }}{% if can_pay and pr.bill and pr.bill.due %} &middot; {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% if pr.bill.shops|length > 1 %}{% for s in pr.bill.shops %} &middot; {{ s.label }} {% if s.unpaid %}&euro;{{ s.owed|floatformat:2 }}{% else %}paid{% endif %}{% endfor %}{% endif %}{% else %}Paid{% endif %}{% endif %}</div>
+          <div class="pend-meta">{{ pr.order.invoice_no|default:"No invoice" }} &middot; {{ pr.order.created_at|date:"j M Y" }}{% if can_pay and pr.bill and pr.bill.due %} &middot; {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% if pr.bill.shops|length > 1 %}{% for s in pr.bill.shops %} &middot; {{ s.label }} {% if s.unpaid %}{{ s.owed|eur }}{% else %}paid{% endif %}{% endfor %}{% endif %}{% else %}Paid{% endif %}{% endif %}</div>
         </div>
         <div class="pend-prog"><span>{% if pr.progress.arrived %}{{ pr.progress.arrived }} of {{ pr.progress.ordered }} units in{% else %}{{ pr.progress.ordered }} unit{{ pr.progress.ordered|pluralize }} on the way{% endif %}</span><span class="track"><i style="width:{{ pr.progress.percent }}%"></i></span></div>
-        <div class="pend-fig">&euro;{{ pr.order.total_amount|floatformat:2 }}</div>
+        <div class="pend-fig">{{ pr.order.total_amount|eur }}</div>
         <div class="pend-acts">
-          <span class="pend-pay">{% if can_pay and pr.bill.unpaid %}<button type="button" class="btn btn-outline-primary" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}</span>
-          <a class="btn btn-success" href="{% url 'inbound_receive' pr.order.id %}">Receive</a>
+          <span class="pend-pay">{% if can_pay and pr.bill.unpaid %}<button type="button" class="btn btn-outline-secondary" data-panel="{% url 'finance_payment_panel' pr.order.id %}?next={{ request.get_full_path|urlencode }}">Pay</button>{% endif %}</span>
+          <a class="btn btn-primary" href="{% url 'inbound_receive' pr.order.id %}">Receive</a>
           <details class="pend-more">
             <summary class="btn btn-outline-secondary" aria-label="More for order #{{ pr.order.id }}">&#8943;</summary>
             <div class="pend-menu">
@@ -69,7 +69,7 @@
 <form id="scan-form" class="mb-3 position-relative">
   <div class="qi-label-row">
     <label for="barcode" class="form-label">Scan or Search Product</label>
-    <button type="button" class="btn btn-sm btn-outline-primary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary qi-open" data-bs-toggle="modal" data-bs-target="#quickImportModal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg> Quick import</button>
   </div>
   <div class="input-group">
     <input
@@ -202,9 +202,9 @@
     <div class="checkout-bar-right">
       <div class="checkout-bar-total">
         <span class="review-label">Total cost</span>
-        <strong id="summary-total-amount">EUR 0.00</strong>
+        <strong id="summary-total-amount">€0.00</strong>
       </div>
-      <button type="submit" id="submitBtn" class="btn btn-success" disabled>Review &amp; confirm</button>
+      <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Review &amp; confirm</button>
     </div>
   </div>
 </form>
@@ -232,7 +232,7 @@
           </div>
           <div class="review-modal-card">
             <div class="review-label">Total</div>
-            <div class="review-modal-value" id="review-total">EUR 0.00</div>
+            <div class="review-modal-value" id="review-total">€0.00</div>
           </div>
         </div>
 
@@ -285,7 +285,7 @@
   .pend-owe{ color:var(--app-danger); white-space:nowrap; }
   .pend-prog{ font-size:.85rem; font-weight:700; color:var(--app-muted); font-variant-numeric:tabular-nums; }
   .pend-prog .track{ display:block; height:6px; margin-top:.25rem; border-radius:999px; background:var(--app-border); overflow:hidden; }
-  .pend-prog .track i{ display:block; height:100%; background:#0f766e; border-radius:999px; }
+  .pend-prog .track i{ display:block; height:100%; background:var(--app-good); border-radius:999px; }
   .pend-fig{ font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
   .pend-acts{ display:flex; gap:.4rem; }
   .pend-acts .btn{ min-height:40px; display:inline-flex; align-items:center; justify-content:center; }
@@ -296,7 +296,7 @@
   .pend-more summary{ list-style:none; min-width:44px; font-weight:800; }
   .pend-more summary::-webkit-details-marker{ display:none; }
   .pend-menu{ position:absolute; right:0; top:calc(100% + .25rem); z-index:20; display:grid; min-width:10rem; padding:.3rem;
-    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); box-shadow:0 8px 24px rgba(16,24,40,.18); }
+    background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); box-shadow:var(--app-shadow-md); }
   .pend-menu a, .pend-menu button{ display:block; width:100%; min-height:42px; padding:.55rem .7rem; border:0; background:none; text-align:left;
     font-size:.95rem; font-weight:600; color:var(--app-text); text-decoration:none; border-radius:var(--app-radius-xs); }
   .pend-menu a:hover, .pend-menu button:hover{ background:var(--app-surface-2); }
@@ -309,15 +309,15 @@
   #cart-table.has-ship .ship-col{ display:table-cell; }
   .ship-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin:0 0 .5rem; }
   .ship-bar[hidden]{ display:none; }
-  #ship-left{ font-size:.88rem; font-weight:700; color:#0f766e; }
-  #ship-left.bad{ color:#b42318; }
+  #ship-left{ font-size:.88rem; font-weight:700; color:var(--app-good); }
+  #ship-left.bad{ color:var(--app-danger); }
   .inb-iva{ display:flex; align-items:center; gap:.5rem; margin:0; font-weight:700; cursor:pointer; }
   .inb-iva{ min-height:38px; }
   .inb-iva input{ width:1.2rem; height:1.2rem; }
   @media (max-width:575.98px){
     #cart-table thead{ display:none; }
     #cart-table tbody tr{ display:grid; grid-template-columns:repeat(var(--cols, 3), minmax(0,1fr)); gap:.35rem .45rem;
-      padding:.6rem .4rem; border-bottom:1px solid var(--ds-border, #e7e5e4); position:relative; }
+      padding:.6rem .4rem; border-bottom:1px solid var(--ds-border, var(--app-border)); position:relative; }
     #cart-table tbody td{ display:block; padding:0 !important; border:0; min-width:0; }
     #cart-table tbody td:first-child{ grid-column:1 / -1; padding-right:2.4rem !important; }
     #cart-table tbody td[data-label]::before{ content:attr(data-label); display:block; font-size:.85rem; font-weight:700;
@@ -340,7 +340,7 @@
     .pend-menu .pend-pay-menu{ display:block; }
     .pend-main{ grid-area:1 / 1; }
     .pend-fig{ grid-area:1 / 2; align-self:start; }
-    .pend-acts .btn-success{ flex:1 1 auto; min-height:44px; }
+    .pend-acts .btn-primary{ flex:1 1 auto; min-height:44px; }
     .pend-more summary{ min-height:44px; min-width:52px; }
   }
   .checkout-bar{
@@ -348,21 +348,19 @@
     display:flex; align-items:center; gap:.9rem; flex-wrap:wrap;
     margin-top:1rem; padding:.7rem .9rem;
     background:var(--app-surface); border:1px solid var(--app-border-strong);
-    border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14);
+    border-radius:var(--app-radius); box-shadow:var(--app-shadow-md);
   }
   .checkout-bar-info{ display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; color:var(--app-muted); font-weight:600; font-size:.88rem; }
   .bar-sep{ opacity:.5; }
-  .checkout-warn{ padding:.16rem .55rem; border-radius:999px; background:var(--app-warn-soft); color:var(--app-warn); font-size:.74rem; font-weight:800; }
+  .checkout-warn{ padding:.16rem .55rem; border-radius:999px; background:var(--app-warn-soft); color:var(--app-warn); font-size:.85rem; font-weight:800; }
   .checkout-bar-right{ display:flex; align-items:center; gap:.9rem; margin-left:auto; }
   .checkout-bar-total strong{ display:block; font-size:1.25rem; font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; line-height:1.1; }
   .checkout-bar .btn{ min-width:11rem; }
   .review-label{
     display:block;
     color:var(--ds-muted);
-    font-size:.78rem;
+    font-size:.85rem;
     font-weight:900;
-    letter-spacing:.04em;
-    text-transform:uppercase;
   }
   .review-modal-grid{
     display:grid;
@@ -371,9 +369,9 @@
   }
   .review-modal-card{
     padding:.9rem;
-    border-radius:.95rem;
-    background:#f5f5f4;
-    border:1px solid #e8e6e5;
+    border-radius:var(--app-radius);
+    background:var(--app-surface-2);
+    border:1px solid var(--app-border);
   }
   .review-line-items{
     display:grid;
@@ -385,9 +383,9 @@
     gap:1rem;
     align-items:flex-start;
     padding:.85rem .95rem;
-    border-radius:.95rem;
-    background:#fbfdff;
-    border:1px solid #dce7f3;
+    border-radius:var(--app-radius);
+    background:var(--app-surface-2);
+    border:1px solid var(--app-border);
   }
   .review-line-item strong{
     color:var(--ds-text);
@@ -399,10 +397,10 @@
     margin-top:.18rem;
   }
   #cart-table tbody tr.row-warning{
-    background:#fffaf0;
+    background:var(--app-warn-soft);
   }
   #cart-table tbody tr.row-danger{
-    background:#fff5f5;
+    background:var(--app-danger-soft);
   }
   .line-flags{
     display:flex;
@@ -415,41 +413,41 @@
     align-items:center;
     padding:.18rem .55rem;
     border-radius:999px;
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:800;
   }
   .line-flag.warn{
-    background:#fff3db;
+    background:var(--app-warn-soft);
     color:var(--ds-warn);
   }
   .line-flag.danger{
-    background:#feecec;
+    background:var(--app-danger-soft);
     color:var(--ds-danger);
   }
 
   h2{ font-weight:800; letter-spacing:.2px; color:var(--ds-text); }
-  .alert{ border-radius:.75rem; border:1px solid var(--ds-border); }
-  .alert-success{ background: #ecfdf5; border-color:#bbf7d0; }
-  .alert-danger{  background: #fef2f2; border-color:#fecaca; }
+  .alert{ border-radius:var(--app-radius); border:1px solid var(--ds-border); }
+  .alert-success{ background: var(--app-good-soft); border-color:var(--app-good-line); }
+  .alert-danger{  background: var(--app-danger-soft); border-color:var(--app-danger-line); }
 
   #scan-form .form-label{ font-weight:700; color:var(--ds-text); }
   .qi-label-row{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.35rem; } .qi-label-row .form-label, .qi-label-row label{ margin:0; } .qi-open{ display:inline-flex; align-items:center; gap:.35rem; font-weight:700; min-height:36px; white-space:nowrap; flex:0 0 auto; }
   #barcode{
-    border-radius:.7rem; border:1px solid var(--ds-border);
+    border-radius:var(--app-radius); border:1px solid var(--ds-border);
     padding:.65rem .9rem; box-shadow: 0 1px 0 rgba(0,0,0,.02) inset;
   }
   #barcode:focus{ border-color: var(--ds-accent); box-shadow: 0 0 0 .2rem rgba(59,166,241,.12); }
 
   #autocomplete-list{
     top: calc(100% + .35rem);
-    border-radius:.7rem; overflow:hidden; background:#fff; border:1px solid var(--ds-border);
+    border-radius:var(--app-radius); overflow:hidden; background:#fff; border:1px solid var(--ds-border);
   }
   #autocomplete-list .list-group-item{
     padding:.6rem .85rem; font-size:.95rem;
   }
   #autocomplete-list .list-group-item:hover,
   #autocomplete-list .list-group-item:focus{
-    background: #f1f5ff;
+    background: var(--app-surface-2);
   }
   .product-suggest-item{
     display:grid;
@@ -460,10 +458,10 @@
   .product-suggest-media{
     width:48px;
     height:48px;
-    border-radius:.75rem;
+    border-radius:var(--app-radius);
     overflow:hidden;
     border:1px solid var(--ds-border);
-    background:#f5f5f4;
+    background:var(--app-surface-2);
     display:grid;
     place-items:center;
     flex:0 0 48px;
@@ -472,7 +470,7 @@
   .product-suggest-media.no-image{
     cursor:default;
     color:var(--ds-muted);
-    font-size:.7rem;
+    font-size:.85rem;
     font-weight:700;
     text-align:center;
     line-height:1.1;
@@ -496,10 +494,10 @@
   }
   .product-suggest-sub{
     color:var(--ds-muted);
-    font-size:.82rem;
+    font-size:.85rem;
   }
   .product-suggest-zoom{
-    border-radius:.6rem;
+    border-radius:var(--app-radius);
     white-space:nowrap;
   }
   .product-image-preview{
@@ -507,7 +505,7 @@
     z-index:1105;
     width:240px;
     padding:.7rem;
-    border-radius:1rem;
+    border-radius:var(--app-radius);
     background:#fff;
     border:1px solid var(--ds-border);
     box-shadow:var(--app-shadow-md);
@@ -522,8 +520,8 @@
     aspect-ratio:1/1;
     object-fit:cover;
     display:block;
-    border-radius:.8rem;
-    background:#f5f5f4;
+    border-radius:var(--app-radius);
+    background:var(--app-surface-2);
   }
   .product-image-preview-title{
     margin-top:.6rem;
@@ -533,11 +531,11 @@
     line-height:1.3;
   }
   #productPreviewModal .modal-content{
-    border-radius:1rem;
+    border-radius:var(--app-radius);
     border:1px solid var(--ds-border);
   }
   #productPreviewModal .modal-body{
-    background:#f5f5f4;
+    background:var(--app-surface-2);
   }
   @media (max-width: 991.98px){
     .product-image-preview{
@@ -551,11 +549,11 @@
     background: var(--ds-card-bg);
   }
 
-  #cart-table{ border:1px solid var(--ds-border); border-radius:.8rem; background:#fff; }
-  #cart-table thead th{ background:#f5f5f4; }
+  #cart-table{ border:1px solid var(--ds-border); border-radius:var(--app-radius); background:#fff; }
+  #cart-table thead th{ background:var(--app-surface-2); }
   #cart-table th, #cart-table td{ padding:.6rem .75rem; }
   #cart-table td:nth-child(3), #cart-table td:nth-child(4){ text-align:right; }
-  #cart-table tfoot th{ background:#fafafa; }
+  #cart-table tfoot th{ background:var(--app-surface-2); }
   .cart-product{
     display:grid;
     grid-template-columns:56px minmax(0,1fr);
@@ -566,9 +564,9 @@
   .cart-product-thumb-empty{
     width:56px;
     height:56px;
-    border-radius:.9rem;
+    border-radius:var(--app-radius);
     border:1px solid var(--ds-border);
-    background:#f5f5f4;
+    background:var(--app-surface-2);
   }
   .cart-product-thumb-wrap{
     padding:0;
@@ -580,13 +578,13 @@
     display:grid;
     place-items:center;
     color:var(--ds-muted);
-    font-size:.72rem;
+    font-size:.85rem;
     font-weight:700;
     text-align:center;
     padding:.25rem;
   }
 
-  #submitBtn{ margin-top:.75rem; border-radius:.7rem; font-weight:700; padding:.65rem 1rem; }
+  #submitBtn{ margin-top:.75rem; border-radius:var(--app-radius); font-weight:700; padding:.65rem 1rem; }
 
   @media (max-width: 1199.98px){
     .operation-layout{
@@ -764,7 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatMoney(value) {
-    return `EUR ${Number(value || 0).toFixed(2)}`;
+    return `€${Number(value || 0).toFixed(2)}`;
   }
 
   function uniqueWarnings(list) {

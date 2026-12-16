@@ -603,7 +603,7 @@ class ExistingPagesTests(FinanceMixin, TestCase):
         finance.add_payment(order, store=self.scentory, amount=Decimal("30"), paid_on=self.today, method="bank",
                             note="", user=self.admin)
         url = reverse("sales_records")
-        self.assertContains(self.client.get(url, {"view": "purchases"}), "<dt>Owing</dt><dd>EUR 70.00</dd>", html=False)
+        self.assertContains(self.client.get(url, {"view": "purchases"}), "<dt>Owing</dt><dd>€70.00</dd>", html=False)
         manager = get_user_model().objects.create_user("fin_mgr2", password="pw123456", is_staff=True)
         self.client.force_login(manager)
         self.assertNotContains(self.client.get(url, {"view": "purchases"}), "<dt>Owing</dt>")

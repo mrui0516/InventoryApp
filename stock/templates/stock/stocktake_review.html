@@ -18,7 +18,7 @@
   .sr-n i{ display:none; font-style:normal; font-size:.88rem; color:var(--app-muted); }
   .sr-name{ font-weight:700; overflow-wrap:anywhere; color:var(--app-text); text-decoration:none; }
   .sr-who{ font-size:.88rem; color:var(--app-muted); }
-  .sr .down{ color:var(--app-danger); } .sr .up{ color:#15803d; }
+  .sr .down{ color:var(--app-danger); } .sr .up{ color:var(--app-good); }
   .sr details{ margin-top:1rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); }
   .sr summary{ padding:.75rem .9rem; font-weight:700; cursor:pointer; }
   .sr-left{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.8rem; padding:.45rem .9rem; border-top:1px solid var(--app-border); font-size:.95rem; }
@@ -42,8 +42,8 @@
   <div class="sr-sub">Stocktake #{{ count.id }} &middot; {{ count.store.name }} &middot; {{ count.get_status_display }}{% if count.closed_at %} {{ count.closed_at|date:"j M Y H:i" }}{% endif %}{% if count.closed_by %} by {{ count.closed_by.username }}{% endif %}</div>
   <div class="sr-kpi">
     <div><span>Counted</span><b>{{ counted }}</b><small>{{ same }} match</small></div>
-    <div><span>Missing</span><b{% if missing_units %} class="down"{% endif %}>&minus;&euro;{{ missing_cost|floatformat:2 }}</b><small>{{ missing_units }} units</small></div>
-    <div><span>Extra</span><b{% if extra_units %} class="up"{% endif %}>+&euro;{{ extra_cost|floatformat:2 }}</b><small>{{ extra_units }} units</small></div>
+    <div><span>Missing</span><b{% if missing_units %} class="down"{% endif %}>&minus;{{ missing_cost|eur }}</b><small>{{ missing_units }} units</small></div>
+    <div><span>Extra</span><b{% if extra_units %} class="up"{% endif %}>+{{ extra_cost|eur }}</b><small>{{ extra_units }} units</small></div>
     <div><span>Not counted</span><b>{{ uncounted|length }}</b><small>{{ uncounted_units }} units in stock</small></div>
   </div>
 
@@ -51,7 +51,7 @@
     <div class="sr-head"><div>Product</div><div class="sr-n">System</div><div class="sr-n">Counted</div><div class="sr-n">Change</div><div class="sr-n">At cost</div></div>
     {% for l in diffs %}
     <div class="sr-row"><div><a class="sr-name" href="{% url 'product_detail' l.product_id %}">{{ l.label }}</a><div class="sr-who">{{ l.product.barcode|default:"No EAN" }}{% if l.counted_by %} &middot; {{ l.counted_by.username }}{% endif %}</div></div>
-      <div class="sr-n"><i>System</i>{{ l.expected }}</div><div class="sr-n"><i>Counted</i><b>{{ l.counted }}</b></div><div class="sr-n {% if l.diff < 0 %}down{% else %}up{% endif %}"><i>Change</i><b>{% if l.diff > 0 %}+{% else %}&minus;{% endif %}{{ l.diff|absval }}</b></div><div class="sr-n"><i>At cost</i>{% if l.cost < 0 %}&minus;{% endif %}&euro;{{ l.cost|absval|floatformat:2 }}</div></div>
+      <div class="sr-n"><i>System</i>{{ l.expected }}</div><div class="sr-n"><i>Counted</i><b>{{ l.counted }}</b></div><div class="sr-n {% if l.diff < 0 %}down{% else %}up{% endif %}"><i>Change</i><b>{% if l.diff > 0 %}+{% else %}&minus;{% endif %}{{ l.diff|absval }}</b></div><div class="sr-n"><i>At cost</i>{% if l.cost < 0 %}&minus;{% endif %}{{ l.cost|absval|eur }}</div></div>
     {% empty %}<div class="sr-row"><div class="sr-who">{% if counted %}Everything counted matches.{% else %}Nothing was counted.{% endif %}</div></div>{% endfor %}
   </div>
 

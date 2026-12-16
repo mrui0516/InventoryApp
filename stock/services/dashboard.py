@@ -60,6 +60,16 @@ def _apply_customer_channel(queryset, channel, field="customer"):
     return queryset
 
 
+def payment_rows(totals):
+    """``{method: amount}`` as ``[{code, label, amount, pct}]``, the largest first;
+    ``pct`` is the share of the money moved."""
+    labels = dict(Sale.PAYMENT_METHOD_CHOICES)
+    whole = sum(abs(amount) for method, amount in totals.items() if method)
+    return [{'code': method, 'label': labels.get(method, method.title()), 'amount': amount,
+             'pct': round(float(abs(amount)) / float(whole) * 100, 1) if whole else 0}
+            for method, amount in sorted(totals.items(), key=lambda kv: (-kv[1], kv[0] or '')) if method and amount]
+
+
 def order_tender_amounts(order, subtotal, items):
     """Per-payment-method amounts for one order: the money taken for ``subtotal``.
 

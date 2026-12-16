@@ -7,13 +7,13 @@
   .hero{padding:1.35rem}
   .hero h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
   .sub{color:var(--app-muted)}
-  .store-table th{background:#f5f8fc;color:#475569;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em}
+  .store-table th{background:var(--app-surface-2);color:var(--app-primary);font-size:.85rem;}
   .store-table td{vertical-align:middle}
   .store-name{font-weight:900;color:var(--app-text)}
-  .chip{display:inline-flex;align-items:center;padding:.24rem .6rem;border-radius:999px;font-size:.76rem;font-weight:800}
-  .chip.default{background:#eef4ff;border:1px solid #bfdbfe;color:#1b6fae}
-  .chip.active{background:#ecfdf5;border:1px solid #a7f3d0;color:#047857}
-  .chip.inactive{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .chip{display:inline-flex;align-items:center;padding:.24rem .6rem;border-radius:999px;font-size:.85rem;font-weight:800}
+  .chip.default{background:var(--app-surface-2);border:1px solid var(--app-accent-line);color:var(--app-accent-ink)}
+  .chip.active{background:var(--app-good-soft);border:1px solid var(--app-good-line);color:var(--app-good)}
+  .chip.inactive{background:var(--app-danger-soft);border:1px solid var(--app-danger-line);color:var(--app-danger)}
 </style>
 
 <div class="d-grid gap-4">
@@ -55,7 +55,7 @@
               <td class="text-center">{{ store.order_count }}</td>
               <td class="text-end">
                 <div class="d-flex gap-1 justify-content-end">
-                  <a href="{% url 'store_edit' store.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  <a href="{% url 'store_edit' store.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
                   <form method="post" action="{% url 'store_delete' store.id %}" class="d-inline"
                         onsubmit="return confirm('Delete store {{ store.name|escapejs }}?');">
                     {% csrf_token %}

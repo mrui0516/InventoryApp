@@ -1,235 +1,170 @@
 {% extends 'stock/base.html' %}
-{% block title %}Daily Summary · {{ day|date:"Y-m-d" }}{% endblock %}
+{% load math_extras %}
+{% block title %}Daily Summary · {{ day|date:"j M Y" }}{% endblock %}
 
 {% block content %}
 <style>
-  /* page-specific components only — tokens inherited from app.css */
-  .pay-pill{ display:inline-flex; align-items:center; padding:.2rem .55rem; border-radius:999px; background:var(--app-accent-soft); border:1px solid #cbdbf4; color:var(--app-accent-ink); font-size:.78rem; font-weight:800; }
-  .pay-stack{ display:inline-flex; flex-direction:column; gap:.2rem; align-items:flex-start; }
-  .pay-rows{ display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.5rem .9rem; margin-top:.6rem; }
-  .pay-row{ display:grid; grid-template-columns:1fr auto; gap:.4rem; align-items:center; }
-  .pay-row .bar{ grid-column:1/-1; height:7px; border-radius:999px; background:#e8eef6; overflow:hidden; }
-  .pay-row .bar span{ display:block; height:100%; background:linear-gradient(90deg,#7fb0ff,var(--app-accent)); }
-  .top-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.7rem; align-items:center; padding:.5rem 0; border-top:1px solid var(--app-border); }
-  .top-row:first-of-type{ border-top:0; }
-  .top-name{ font-weight:800; color:var(--app-text); text-decoration:none; }
-  .top-name:hover{ color:var(--app-accent-ink); }
-  .top-bar{ height:6px; border-radius:999px; background:#eef2f7; margin-top:.3rem; overflow:hidden; }
-  .top-bar span{ display:block; height:100%; background:linear-gradient(90deg,#3ba6f1,#60a5fa); }
-  .top-metric{ text-align:right; white-space:nowrap; font-weight:900; }
-  .top-metric .sub{ color:var(--app-muted); font-size:.8rem; font-weight:700; }
-  @media print{ .erp-sidebar,.erp-topbar,.dash-actions,.no-print{ display:none !important; } .erp-content{ margin-left:0; } }
+  .td-head{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; }
+  .td-head h1{ margin:0; font-size:1.35rem; font-weight:800; line-height:1.2; }
+  .td-head h1 small{ display:block; font-size:.9rem; font-weight:600; color:var(--app-muted); letter-spacing:0; }
+  .td-nav{ display:flex; align-items:center; gap:.35rem; }
+  .td-nav a, .td-nav span.off{ display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm);
+    background:var(--app-surface); color:var(--app-text); font-size:1.2rem; font-weight:700; text-decoration:none; }
+  .td-nav span.off{ opacity:.35; }
+  .td-nav input{ height:38px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); padding:0 .5rem; background:var(--app-surface); font-size:.95rem; min-width:0; }
+  .td-acts{ display:flex; gap:.5rem; margin-left:auto; }
+  .td-more{ display:flex; gap:.35rem 1rem; flex-wrap:wrap; font-size:.9rem; font-weight:700; margin-left:auto; }
+  .td-row{ display:grid; gap:.75rem; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); align-items:start; }
+  .td-row > .rec-side{ align-content:start; }
+  .td-row.even{ align-items:stretch; }
+  .tp-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.1rem .75rem; align-items:baseline; padding:.45rem 0; border-top:1px solid var(--app-border); }
+  .tp-row:first-of-type{ border-top:0; padding-top:0; }
+  .tp-row a, .tp-row .n{ font-weight:700; color:var(--app-text); text-decoration:none; overflow-wrap:anywhere; line-height:1.3; }
+  .tp-row a:hover{ color:var(--app-accent-ink); text-decoration:underline; }
+  .tp-row .m{ text-align:right; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .tp-row .m small{ font-size:.86rem; font-weight:600; color:var(--app-muted); }
+  .tp-row .bar{ grid-column:1 / -1; height:4px; border-radius:4px; background:var(--app-surface-2); overflow:hidden; }
+  .tp-row .bar span{ display:block; height:100%; background:#8bbbde; border-radius:4px; }
+  .td-empty{ color:var(--app-muted); padding:.3rem 0; }
 
-  /* Today's orders: each order is shown in full inline (no dialog). Beyond
-     three products the rest fold away, mirroring the phone card pattern. */
-  .ord-list{ display:grid; gap:.6rem; }
-  .ord-card{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); padding:.65rem .75rem; }
+  /* each order is shown in full; from the fourth product on the lines fold away */
+  .ord-list{ display:grid; }
+  .ord-card{ padding:.7rem 0; border-top:1px solid var(--app-border); }
+  .ord-card:first-child{ border-top:0; padding-top:0; }
   .ord-head{ display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; }
   .ord-no{ font-weight:800; color:var(--app-text); }
-  .ord-time,.ord-store{ margin-left:.45rem; color:var(--app-muted); font-size:.82rem; font-weight:600; }
-  .ord-sum{ font-weight:800; font-size:1.05rem; color:var(--app-text); font-variant-numeric:tabular-nums; }
-  .ord-ship{ font-size:.85rem; font-weight:600; color:var(--app-primary); }
-  .ord-meta{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; margin-top:.25rem; }
-  .ord-cust{ color:var(--app-muted); font-size:.9rem; min-width:0; }
+  .ord-time,.ord-store{ margin-left:.45rem; color:var(--app-muted); font-size:.88rem; font-weight:600; }
+  .ord-sum{ font-weight:800; font-size:1.05rem; color:var(--app-text); font-variant-numeric:tabular-nums; text-align:right; }
+  .ord-ship{ display:block; font-size:.85rem; font-weight:600; color:var(--app-muted); }
+  .ord-meta{ display:flex; align-items:center; justify-content:space-between; gap:.2rem .6rem; flex-wrap:wrap; margin-top:.15rem; }
+  .ord-cust{ font-weight:700; font-size:.95rem; min-width:0; overflow-wrap:anywhere; }
   .ord-cust a{ color:inherit; }
-  .ord-tags{ display:flex; flex-wrap:wrap; gap:.3rem; }
-  .ord-tags .neg{ background:var(--app-danger-soft); color:var(--app-danger); border-color:#f6cfca; }
-  .ord-actions{ display:flex; justify-content:flex-end; margin-top:.5rem; }
+  .ord-tags{ display:flex; flex-wrap:wrap; gap:.15rem .7rem; font-size:.88rem; color:var(--app-muted); font-weight:600; font-variant-numeric:tabular-nums; }
+  .ord-tags .neg{ color:var(--app-danger); }
+  @media (max-width:991.98px){ .td-row{ grid-template-columns:minmax(0,1fr); } }
   @media (max-width:575.98px){
-    .ord-card{ padding:.55rem .6rem; }
+    .td-acts{ order:-1; width:100%; margin:0; }
+    .td-acts .btn{ flex:1 1 0; min-height:42px; display:grid; place-items:center; }
+    .td-head h1{ flex:1 1 100%; }
+    .td-nav{ width:100%; }
+    .td-nav input{ flex:1 1 auto; }
     .ord-fig{ flex-direction:column; align-items:flex-end; gap:.05rem; }
-    .ord-sum{ font-size:1rem; }
   }
-  /* KPI strip: compact tiles, not full-height cards */
-  .snapshot-grid{ gap:.5rem; }
-  .snapshot-card{ padding:.55rem .7rem; }
-  .snapshot-card .metric-label{ font-size:.64rem; letter-spacing:.04em; }
-  .snapshot-card .metric-value{ margin-top:.15rem; font-size:1.2rem; }
-  .snapshot-card .metric-sub{ margin-top:.1rem; font-size:.72rem; }
-  a.ch-tile{ display:block; color:inherit; text-decoration:none; }
-  a.ch-tile:hover{ border-color:var(--app-border-strong); }
-  .ch-tile.revenda .metric-label{ color:#92400e; }
-  .rcv-shop{ font-size:.85rem; color:var(--app-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.3; }
-  .rcv-shop b{ color:var(--app-text); font-variant-numeric:tabular-nums; }
-  .rcv-link{ display:inline-block; margin-top:.2rem; font-size:.85rem; font-weight:700; }
-  @media (max-width:575.98px){
-    .snapshot-grid{ grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:.4rem; }
-    .snapshot-card{ padding:.45rem .55rem; }
-    .snapshot-card .metric-value{ font-size:1.05rem; }
-  }
+  @media print{ .erp-sidebar,.erp-topbar,.no-print{ display:none !important; } .erp-content{ margin-left:0; } }
 </style>
 
-
-<div class="dash-page">
-  {# The first screen leads with the day's jobs. #}
-  <div class="today-actions">
-    {% if not active_store_is_all %}
-    <a class="btn btn-primary" href="{% url 'outbound' %}">Sell</a>
-    <a class="btn btn-outline-primary" href="{% url 'pedido' %}">Pedido</a>
-    {% endif %}
-    <a class="btn btn-outline-primary" href="{% url 'inbound' %}">Inbound</a>
-  </div>
-
-  <div class="dash-head">
-    <div>
-      <span class="kicker">Daily Summary</span>
-      <h1 class="dash-title">{{ day|date:"l, j M Y" }}</h1>
-      <div class="dash-sub">
-        {% if active_store_is_all %}All stores{% elif active_store %}{{ active_store.name }}{% endif %}
-        {% if is_today %} · live{% endif %}
-      </div>
-    </div>
-    <div class="dash-actions no-print">
-      <a class="btn btn-outline-secondary" href="{{ prev_day_url }}">&laquo; Prev</a>
-      {% if not is_today %}<a class="btn btn-outline-secondary" href="{{ today_url }}">Today</a>{% endif %}
-      {% if next_day_url %}<a class="btn btn-outline-secondary" href="{{ next_day_url }}">Next &raquo;</a>{% endif %}
-      <a class="btn btn-outline-primary" href="{{ full_records_url }}">Full records</a>
-      <button type="button" class="btn btn-outline-dark" onclick="window.print()">Print</button>
+<div class="rec-page">
+  <div class="td-head">
+    <h1>{{ day|date:"l, j M Y" }}<small>{% if active_store_is_all %}All stores{% elif active_store %}{{ active_store.name }}{% endif %}</small></h1>
+    <form method="get" class="td-nav no-print">
+      <a href="{{ prev_day_url }}" aria-label="Day before">&lsaquo;</a>
+      <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" aria-label="Day" onchange="if(this.value)this.form.submit()">
+      {% if next_day_url %}<a href="{{ next_day_url }}" aria-label="Day after">&rsaquo;</a>{% else %}<span class="off" aria-hidden="true">&rsaquo;</span>{% endif %}
+    </form>
+    <div class="td-acts no-print">
+      {% if not active_store_is_all %}
+      <a class="btn btn-primary" href="{% url 'outbound' %}">Sell</a>
+      <a class="btn btn-outline-secondary" href="{% url 'pedido' %}">Pedido</a>
+      {% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'inbound' %}">Inbound</a>
     </div>
   </div>
 
-  <div class="snapshot-grid">
+  <div class="op-kpis" style="margin:0">
     {% if show_order_financials %}
-      <div class="snapshot-card highlight">
-        <span class="metric-label">Sales</span>
-        <div class="metric-value">EUR {{ total_amount|floatformat:2 }}</div>
-        <div class="metric-sub">{{ order_count }} order{{ order_count|pluralize }}</div>
+      <div class="op-kpi hi">
+        <span class="k">Sales</span><span class="v">{{ total_amount|eur }}</span>
+        <span class="s">{% if change is not None %}<span class="{% if change >= 0 %}up{% else %}down{% endif %}">{% if change >= 0 %}&#9650;{% else %}&#9660;{% endif %} {{ change|absval }}%</span> {% endif %}{{ last_week|eur }} last {{ week_ago|date:"l" }}{% if is_today %} by now{% endif %}</span>
       </div>
+      <div class="op-kpi"><span class="k">Orders</span><span class="v">{{ order_count }}</span><span class="s">{{ total_qty }} item{{ total_qty|pluralize }}</span></div>
+      <div class="op-kpi"><span class="k">Per order</span><span class="v">{{ avg_order|eur }}</span></div>
+      {% if show_profit %}<div class="op-kpi"><span class="k">Profit</span><span class="v">{{ total_profit|eur }}</span></div>{% endif %}
     {% else %}
-      <div class="snapshot-card highlight">
-        <span class="metric-label">Orders</span>
-        <div class="metric-value">{{ order_count }}</div>
-      </div>
+      <div class="op-kpi hi"><span class="k">Orders</span><span class="v">{{ order_count }}</span><span class="s">{{ total_qty }} item{{ total_qty|pluralize }}</span></div>
     {% endif %}
-    <div class="snapshot-card">
-      <span class="metric-label">Items Sold</span>
-      <div class="metric-value">{{ total_qty }}</div>
-    </div>
-    {% for c in channel_rows %}
-      <a class="snapshot-card ch-tile {{ c.kind }}" href="{{ c.url }}">
-        <span class="metric-label">{{ c.label }}</span>
-        <div class="metric-value">{% if show_order_financials %}EUR {{ c.amount|floatformat:2 }}{% else %}{{ c.qty }} pcs{% endif %}</div>
-        <div class="metric-sub">{{ c.orders }} order{{ c.orders|pluralize }}{% if show_order_financials %} &middot; {{ c.qty }} pcs{% endif %}</div>
-      </a>
-    {% endfor %}
-    {% if show_order_financials %}
-      <div class="snapshot-card">
-        <span class="metric-label">Average Order</span>
-        <div class="metric-value">EUR {{ avg_order|floatformat:2 }}</div>
-      </div>
-    {% endif %}
-    {% if show_order_financials and total_charges %}
-      <div class="snapshot-card">
-        <span class="metric-label">Shipping &amp; fees</span>
-        <div class="metric-value">EUR {{ total_charges|floatformat:2 }}</div>
-        <div class="metric-sub">in payments, not in sales</div>
-      </div>
-    {% endif %}
-    {% if show_profit %}
-      <div class="snapshot-card">
-        <span class="metric-label">Profit</span>
-        <div class="metric-value">EUR {{ total_profit|floatformat:2 }}</div>
-      </div>
-    {% endif %}
-    <div class="snapshot-card">
-      <span class="metric-label">Stock Received</span>
-      <div class="metric-value">{{ received_units }}</div>
-      <div class="metric-sub">{{ received_orders }} receipt{{ received_orders|pluralize }}{% if show_order_financials and received_units %} &middot; EUR {{ received_cost|floatformat:2 }}{% endif %}</div>
-      {% for s in received_shops %}<div class="rcv-shop">{{ s.label }} <b>{{ s.units }}</b>{% if show_order_financials %} &middot; &euro;{{ s.cost|floatformat:2 }}{% endif %}</div>{% endfor %}
-      {% if received_units %}<a class="rcv-link" href="{{ received_url }}">Records &rarr;</a>{% endif %}
-    </div>
+    <{% if received_units %}a href="{{ received_url }}"{% else %}div{% endif %} class="op-kpi{% if show_order_financials and not show_profit %} wide{% endif %}"><span class="k">Stock received</span><span class="v">{{ received_units }}</span>
+      <span class="s">{% if received_shops %}{% for s in received_shops %}{{ s.label }} {{ s.units }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}{% elif show_order_financials and received_units %}{{ received_cost|eur }}{% else %}unit{{ received_units|pluralize }}{% endif %}</span></{% if received_units %}a{% else %}div{% endif %}>
   </div>
 
-  <div class="summary-grid">
-    <div class="split-col">
+  <div class="td-row even">
+    <section class="rec-card">
+      <h2>{% if show_order_financials %}Sales{% else %}Items sold{% endif %}, 14 days <small>average {% if show_order_financials %}{{ trend.average|eur }}{% else %}{{ trend.average }}{% endif %}</small></h2>
+      {% url 'daily_summary' as day_base %}{% with base=day_base|add:"?date=" %}
+      {% if show_order_financials %}{% include "stock/_bars.html" with bars=trend unit="money" %}{% else %}{% include "stock/_bars.html" with bars=trend unit="units" %}{% endif %}
+      {% endwith %}
+    </section>
+    <section class="rec-card">
+      <h2>{% if show_order_financials %}Payments{% else %}Customers{% endif %}{% if show_order_financials and total_charges %} <small>with {{ total_charges|eur }} shipping &amp; fees</small>{% endif %}</h2>
       {% if show_order_financials %}
-        <div class="dash-card pad">
-          <div class="section-top"><div><span class="kicker">Payment</span><h3>Payment mix</h3></div></div>
-          {% if payment_rows %}
-            <div class="pay-rows">
-              {% for row in payment_rows %}
-                <div class="pay-row">
-                  <span class="item-name">{{ row.label }}</span>
-                  <span class="item-value">EUR {{ row.amount|floatformat:2 }} · {{ row.pct }}%</span>
-                  <span class="bar"><span style="width:{{ row.pct }}%"></span></span>
-                </div>
-              {% endfor %}
-            </div>
-          {% else %}
-            <div class="tiny">No payments yet.</div>
-          {% endif %}
+        {% if payment_rows %}
+        <div class="paybar" style="margin-top:0">
+          <div class="bar">{% for p in payment_rows %}<span class="seg pay-{{ p.code }}" style="width:{{ p.pct|stringformat:'.1f' }}%"></span>{% endfor %}</div>
+          <div class="legend">{% for p in payment_rows %}<span><i class="dot pay-{{ p.code }}"></i>{{ p.label }} <small>{{ p.pct|floatformat:0 }}%</small> <b>{{ p.amount|eur }}</b></span>{% endfor %}</div>
         </div>
+        {% else %}<div class="td-empty">No payments.</div>{% endif %}
       {% endif %}
-    <div class="dash-card pad">
-      <div class="section-top"><div><span class="kicker">Orders</span><h3>Today's orders</h3></div></div>
+      <dl class="rec-sums"{% if show_order_financials %} style="margin-top:.7rem; padding-top:.6rem; border-top:1px solid var(--app-border);"{% endif %}>
+        {% for c in channel_rows %}<div><dt><a href="{{ c.url }}">{{ c.label }}</a> &middot; {{ c.orders }} order{{ c.orders|pluralize }}</dt><dd>{% if show_order_financials %}{{ c.amount|eur }}{% else %}{{ c.qty }} pcs{% endif %}</dd></div>{% endfor %}
+      </dl>
+    </section>
+  </div>
+
+  <div class="td-row">
+    <section class="rec-card">
+      <h2>Orders <small class="no-print"><a href="{{ full_records_url }}">Full records</a> &middot; <a href="#" onclick="window.print();return false">Print</a></small></h2>
       {% if orders %}
-        <div class="ord-list">
-          {% for order in orders %}
-            <article class="ord-card">
-              <div class="ord-head">
-                <div class="ord-id">
-                  <span class="ord-no">#{{ order.id }}</span>
-                  <span class="ord-time">{{ order.summary_time }}</span>
-                  {% if store_is_all %}<span class="ord-store">{{ order.summary_store }}</span>{% endif %}
-                </div>
-                {% if show_order_financials %}<div class="ord-sum">EUR {{ order.summary_total|floatformat:2 }}{% if order.summary_charges %}<small class="ord-ship"> + EUR {{ order.summary_charges|floatformat:2 }} shipping/fees</small>{% endif %}</div>{% endif %}
+      <div class="ord-list">
+        {% for order in orders %}
+          <article class="ord-card">
+            <div class="ord-head">
+              <div class="ord-id">
+                <a class="ord-no" href="{{ order.detail_url }}">#{{ order.id }}</a>
+                <span class="ord-time">{{ order.summary_time }}</span>
+                {% if store_is_all %}<span class="ord-store">{{ order.summary_store }}</span>{% endif %}
               </div>
-
-              <div class="ord-meta">
-                <span class="ord-cust">
-                  {% if order.customer_id %}<a href="{% url 'customer_detail' order.customer_id %}">{{ order.summary_customer }}</a>{% else %}{{ order.summary_customer }}{% endif %}{% if order.is_return %}<span class="ch-tag ret">Return</span>{% endif %}{% if order.customer and order.customer.kind == 'revenda' %}<span class="ch-tag revenda">Revenda</span>{% endif %}
-                </span>
-                <span class="ord-tags">
-                  <span class="pill">{{ order.summary_qty }} pcs</span>
-                  {% for p in order.summary_pay %}<span class="pay-pill">{{ p.label }}{% if order.summary_pay|length > 1 %} €{{ p.amount|floatformat:2 }}{% endif %}</span>{% endfor %}
-                  {% if show_profit %}<span class="pay-pill {% if order.summary_profit < 0 %}neg{% endif %}">Profit EUR {{ order.summary_profit|floatformat:2 }}</span>{% endif %}
-                </span>
-              </div>
-
-              <div class="ord-items">
-                {% for item in order.summary_items|slice:":3" %}{% include "stock/_daily_order_item.html" %}{% endfor %}
-                {% if order.summary_items|length > 3 %}
-                  <details class="ord-more">
-                    <summary>{{ order.summary_items|length|add:"-3" }} more</summary>
-                    {% for item in order.summary_items|slice:"3:" %}{% include "stock/_daily_order_item.html" %}{% endfor %}
-                  </details>
-                {% endif %}
-              </div>
-
-              <div class="ord-actions no-print">
-                <a class="btn btn-sm btn-outline-dark" href="{{ order.detail_url }}">Print</a>
-              </div>
-            </article>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="tiny">No sales recorded for {{ day|date:"j M Y" }}.</div>
-      {% endif %}
-    </div>
-
-
-    </div>
-
-    <div class="split-col">
-      {% if top_products %}
-        <div class="dash-card pad">
-          <div class="section-top"><div><span class="kicker">Products</span><h3>Top products</h3></div></div>
-          {% for tp in top_products %}
-            <div class="top-row">
-              <div>
-                {% if tp.product %}<a class="top-name" href="{% url 'product_detail' tp.product.id %}">{{ tp.name }}</a>{% else %}<span class="top-name">{{ tp.name }}</span>{% endif %}
-                <div class="top-bar"><span style="width:{{ tp.bar }}%"></span></div>
-              </div>
-              <div class="top-metric">
-                {% if show_order_financials %}EUR {{ tp.revenue|floatformat:2 }}<div class="sub">{{ tp.qty }} units</div>{% else %}{{ tp.qty }} units{% endif %}
-              </div>
+              {% if show_order_financials %}<div class="ord-sum">{{ order.summary_total|eur }}{% if order.summary_charges %}<small class="ord-ship">+ {{ order.summary_charges|eur }} shipping/fees</small>{% endif %}</div>{% endif %}
             </div>
-          {% endfor %}
-        </div>
+
+            <div class="ord-meta">
+              <span class="ord-cust">
+                {% if order.customer_id %}<a href="{% url 'customer_detail' order.customer_id %}">{{ order.summary_customer }}</a>{% else %}{{ order.summary_customer }}{% endif %}{% if order.is_return %}<span class="ch-tag ret">Return</span>{% endif %}{% if order.customer and order.customer.kind == 'revenda' %}<span class="ch-tag revenda">Revenda</span>{% endif %}
+              </span>
+              <span class="ord-tags">
+                <span>{{ order.summary_qty }} pcs</span>
+                {% for p in order.summary_pay %}<span>{{ p.label }}{% if order.summary_pay|length > 1 %} {{ p.amount|eur }}{% endif %}</span>{% endfor %}
+                {% if show_profit %}<span{% if order.summary_profit < 0 %} class="neg"{% endif %}>Profit {{ order.summary_profit|eur }}</span>{% endif %}
+              </span>
+            </div>
+
+            <div class="ord-items">
+              {% for item in order.summary_items|slice:":3" %}{% include "stock/_daily_order_item.html" with brief=1 %}{% endfor %}
+              {% if order.summary_items|length > 3 %}
+                <details class="ord-more">
+                  <summary>{{ order.summary_items|length|add:"-3" }} more</summary>
+                  {% for item in order.summary_items|slice:"3:" %}{% include "stock/_daily_order_item.html" with brief=1 %}{% endfor %}
+                </details>
+              {% endif %}
+            </div>
+
+          </article>
+        {% endfor %}
+      </div>
+      {% else %}
+        <div class="td-empty">No sales on {{ day|date:"j M Y" }}.</div>
       {% endif %}
-    </div>
+    </section>
+    {% if top_products %}
+    <section class="rec-card">
+      <h2>Top products</h2>
+      {% for tp in top_products %}
+        <div class="tp-row">
+          {% if tp.product %}<a href="{% url 'product_detail' tp.product.id %}">{{ tp.name }}</a>{% else %}<span class="n">{{ tp.name }}</span>{% endif %}
+          <span class="m">{% if show_order_financials %}<small>{{ tp.qty }} &times;</small> {{ tp.revenue|eur }}{% else %}{{ tp.qty }} sold{% endif %}</span>
+          <span class="bar"><span style="width:{{ tp.bar|stringformat:'.1f' }}%"></span></span>
+        </div>
+      {% endfor %}
+    </section>
+    {% endif %}
   </div>
 </div>
-
-
 {% endblock %}

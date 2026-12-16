@@ -47,6 +47,28 @@ def _lead_days(stats, default):
     return default, False
 
 
+def _span(first_in, end, since):
+    """Days the product was there to sell."""
+    return max(round((end - max(since, first_in or since)).total_seconds() / 86400), MIN_DAYS)
+
+
+def days_left(product_id, now=None):
+    """Days what can be sold still lasts at the pace ``suggestions`` uses; None when
+    there is nothing on the shelf or it has not sold in ``WINDOW`` days."""
+    from ..models import Purchase, Sale
+    now = now or timezone.now()
+    since = now - timedelta(days=WINDOW)
+    units = stock_by_store([product_id]).get(product_id, {})
+    available = sum(full_price_units(s, units.get(s.id, 0)) for s in active_stores()) + units.get(None, 0)
+    sold = (Sale.objects.filter(is_sample=False, product_id=product_id)
+            .annotate(at=Coalesce('order__created_at', 'date')).filter(at__gte=since, at__lte=now)
+            .aggregate(q=Sum('quantity'))['q'] or 0)
+    if available <= 0 or sold <= 0:
+        return None
+    first_in = Purchase.objects.filter(product_id=product_id).aggregate(d=Min('date'))['d']
+    return available * _span(first_in, now, since) // sold
+
+
 def _coming(product_ids):
     """Units on orders not received yet: ``({product: units}, {(product, store): units})``."""
     from ..models import InboundPendingItem
@@ -101,7 +123,7 @@ def suggestions(now=None):
         available = sum(free.values()) + units.get(None, 0)
         total = sum(shops_sold.values())
         end = now if available else last_sale[pid]
-        span = max(round((end - max(since, first_in.get(pid, since))).total_seconds() / 86400), MIN_DAYS)
+        span = _span(first_in.get(pid), end, since)
         buy = last_buy.get(pid)
         supplier_id = buy['supplier_id'] if buy else None
         lead, measured = _lead_days(leads.get(supplier_id), rule.reorder_lead_days)

@@ -8,13 +8,13 @@
   .hero h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
   .sub{color:var(--app-muted)}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}
-  .stat{padding:1rem 1.1rem;border-radius:1rem;background:linear-gradient(180deg,#f7fbff,#eef4fb);border:1px solid #d5e2f0}
-  .stat-k{font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#52719a}
+  .stat{padding:1rem 1.1rem;border-radius:var(--app-radius);background:linear-gradient(180deg,var(--app-surface-2),var(--app-surface-2));border:1px solid var(--app-border)}
+  .stat-k{font-size:.85rem;font-weight:800;color:var(--app-muted)}
   .stat-v{font-size:1.8rem;font-weight:900;color:var(--app-text)}
-  .status-pill{display:inline-flex;align-items:center;padding:.3rem .65rem;border-radius:999px;font-size:.78rem;font-weight:800}
-  .status-pill.active{background:#ebfff2;color:#0b7a38}
-  .status-pill.paused{background:#fff4e8;color:#9b4d09}
-  .status-pill.open{background:#edf3ff;color:#1b6fae}
+  .status-pill{display:inline-flex;align-items:center;padding:.3rem .65rem;border-radius:999px;font-size:.85rem;font-weight:800}
+  .status-pill.active{background:var(--app-good-soft);color:var(--app-good)}
+  .status-pill.paused{background:var(--app-warn-soft);color:var(--app-warn)}
+  .status-pill.open{background:var(--app-surface-2);color:var(--app-accent-ink)}
 </style>
 
 <div class="d-grid gap-4">
@@ -45,11 +45,11 @@
   <section class="panel p-3">
     <form method="get" class="row g-3 align-items-end">
       <div class="col-md-9">
-        <label class="form-label fw-bold">Search team</label>
+        <label class="form-label">Search team</label>
         <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by username, name, or email">
       </div>
       <div class="col-md-3 d-grid">
-        <button class="btn btn-outline-primary">Search accounts</button>
+        <button class="btn btn-outline-secondary">Search accounts</button>
       </div>
     </form>
   </section>
@@ -85,7 +85,7 @@
               </td>
               <td>
                 {% if employee.last_login %}
-                  {{ employee.last_login|date:"Y-m-d H:i" }}
+                  {{ employee.last_login|date:"j M Y H:i" }}
                 {% else %}
                   Never
                 {% endif %}
@@ -94,14 +94,14 @@
                 {% if employee.open_shift %}
                   <span class="status-pill open">Checked in since {{ employee.open_shift.clock_in_at|date:"H:i" }}</span>
                 {% elif employee.last_clock_in_at %}
-                  <span class="text-muted small">Last shift {{ employee.last_clock_in_at|date:"Y-m-d H:i" }}</span>
+                  <span class="text-muted small">Last shift {{ employee.last_clock_in_at|date:"j M Y H:i" }}</span>
                 {% else %}
                   <span class="text-muted small">No attendance yet</span>
                 {% endif %}
               </td>
               <td class="text-end pe-3">
                 <div class="d-flex justify-content-end gap-2 flex-wrap">
-                  <a href="{% url 'employee_edit' employee.id %}" class="btn btn-outline-primary btn-sm">Edit</a>
+                  <a href="{% url 'employee_edit' employee.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
                   <form method="post" action="{% url 'employee_toggle_active' employee.id %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-secondary btn-sm">

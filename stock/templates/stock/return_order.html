@@ -1,4 +1,5 @@
 {% extends 'stock/base.html' %}
+{% load math_extras %}
 {% load submissions %}
 {% block title %}Return from order #{{ order.id }}{% endblock %}
 {% block content %}
@@ -33,7 +34,7 @@
   .rt-pay input:checked + span{ background:var(--app-text); color:var(--app-surface); }
   .rt-pay input:focus-visible + span{ outline:2px solid var(--app-accent); outline-offset:-4px; }
   .rt-bar{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; display:flex; align-items:center; justify-content:space-between; gap:.6rem .8rem;
-    margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+    margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:var(--app-shadow-md); }
   .rt-bar strong{ display:block; font-size:1.15rem; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; }
   .rt-bar small{ font-size:.85rem; color:var(--app-muted); }
   .rt-go{ display:flex; gap:.5rem; }
@@ -68,7 +69,7 @@
         {% if l.image_url %}<img class="rt-img" src="{{ l.image_url }}" alt="" loading="lazy">{% else %}<div class="rt-img">&mdash;</div>{% endif %}
         <div class="rt-name-cell">
           <div class="rt-name">{{ l.label }}</div>
-          <div class="rt-meta">{{ l.quantity }} sold at &euro;{{ l.unit_price|floatformat:2 }}{% if l.is_sample %} &middot; sample{% endif %}{% if l.back %} &middot; {{ l.back }} returned{% endif %}</div>
+          <div class="rt-meta">{{ l.quantity }} sold at {{ l.unit_price|eur }}{% if l.is_sample %} &middot; sample{% endif %}{% if l.back %} &middot; {{ l.back }} returned{% endif %}</div>
         </div>
         <div class="rt-step" role="group" aria-label="Units returned: {{ l.label }}">
           <button type="button" data-step="-1" aria-label="One less"{% if not l.left %} disabled{% endif %}>&minus;</button>
@@ -92,7 +93,7 @@
     <div class="rt-bar">
       <div><strong id="rt-total">&euro;0.00</strong><small id="rt-units">0 units</small></div>
       <div class="rt-go">
-        {% if can_exchange %}<button type="submit" name="exchange" value="1" class="btn btn-outline-primary" disabled>Exchange</button>{% endif %}
+        {% if can_exchange %}<button type="submit" name="exchange" value="1" class="btn btn-outline-secondary" disabled>Exchange</button>{% endif %}
         <button type="submit" class="btn btn-primary" disabled>Refund</button>
       </div>
     </div>

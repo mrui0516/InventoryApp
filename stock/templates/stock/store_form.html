@@ -3,7 +3,7 @@
 
 {% block content %}
 <style>
-  .shell{max-width:720px;margin:0 auto}
+  .shell{max-width:720px;}
   .cardx{background:#fff;border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:var(--app-shadow)}
   .head{padding:1.35rem}
   .head h1{margin:0;font-size:2rem;font-weight:900;color:var(--app-text)}
@@ -23,23 +23,23 @@
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="row g-3">
       <div class="col-md-8">
-        <label class="form-label fw-bold" for="{{ form.name.id_for_label }}">Store name</label>
+        <label class="form-label" for="{{ form.name.id_for_label }}">Store name</label>
         {{ form.name }}
         {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-bold" for="{{ form.code.id_for_label }}">Short code</label>
+        <label class="form-label" for="{{ form.code.id_for_label }}">Short code</label>
         {{ form.code }}
         {% if form.code.errors %}<div class="text-danger small mt-1">{{ form.code.errors|join:', ' }}</div>{% endif %}
       </div>
       <div class="col-12 d-flex gap-4 flex-wrap mt-2">
         <div class="form-check">
           {{ form.is_active }}
-          <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">Active</label>
+          <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active</label>
         </div>
         <div class="form-check">
           {{ form.is_default }}
-          <label class="form-check-label fw-bold" for="{{ form.is_default.id_for_label }}">Default store</label>
+          <label class="form-check-label" for="{{ form.is_default.id_for_label }}">Default store</label>
         </div>
       </div>
     </div>

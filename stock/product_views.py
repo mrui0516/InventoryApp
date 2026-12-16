@@ -550,11 +550,16 @@ def product_detail_view(request, pk):
     sales_total_count = sales_base.count()
     recent_cutoff = timezone.localdate() - timedelta(days=30)
     sales = list(sales_base.filter(business_at__date__gte=recent_cutoff))
-    sales_older_count = sales_total_count - len(sales)
+    for sale in sales:
+        shop = (sale.order.store if sale.order else None) or sale.store
+        sale.shop_label = shop.name.split()[0] if shop else ''
+    sales_more = sales_total_count - min(len(sales), 10)
     full_sales_url = f"{reverse('product_sales_history')}?product={product.id}"
 
     total_stock = sum(p.remaining for p in purchases if p.remaining > 0)
     from .services.low_stock import in_transit_quantities
+    from .services.reorder import days_left
+    from .services.sales_bars import by_week
     in_transit = in_transit_quantities([product.id]).get(product.id, 0)
     sold_total = product.sale_set.aggregate(q=Sum('quantity'))['q'] or 0
     sold_30d = (product.sale_set.filter(date__gte=timezone.now() - timedelta(days=30))
@@ -607,7 +612,9 @@ def product_detail_view(request, pk):
         'purchases': purchases_recent,
         'purchases_older': purchases_older,
         'sales': sales,
-        'sales_older_count': sales_older_count,
+        'sales_more': sales_more,
+        'weekly': by_week(product.sale_set.filter(is_sample=False), timezone.localdate()),
+        'lasts': days_left(product.id),
         'full_sales_url': full_sales_url,
         'total_stock': total_stock,
         'in_transit': in_transit,

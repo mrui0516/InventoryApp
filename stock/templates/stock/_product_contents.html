@@ -3,7 +3,7 @@
     .pfc-row{ display:flex; align-items:center; gap:.5rem; padding:.35rem 0; border-top:1px solid var(--app-border); }
     .pfc-row:first-child{ border-top:0; }
     .pfc-name{ flex:1 1 auto; min-width:0; font-weight:700; overflow-wrap:anywhere; }
-    .pfc-tag{ display:block; font-size:.85rem; font-weight:700; color:#0f766e; }
+    .pfc-tag{ display:block; font-size:.85rem; font-weight:700; color:var(--app-good); }
     .pfc-x{ flex:none; width:36px; height:36px; border:0; border-radius:999px; background:none; color:var(--app-muted); font-size:1.1rem; }
     .pfc-x:hover{ background:var(--app-surface-2); }
     .pfc-add{ display:flex; gap:.5rem; margin-top:.5rem; }
@@ -40,13 +40,13 @@
   <div id="pfContentList"></div>
   <div class="pfc-add">
     <input class="form-control" id="pfContentSearch" autocomplete="off" aria-label="Add a scent" placeholder="Search a product or type a name">
-    <button type="button" class="btn btn-outline-primary" id="pfContentAdd">Add</button>
+    <button type="button" class="btn btn-outline-secondary" id="pfContentAdd">Add</button>
   </div>
   <div class="pfc-hits" id="pfContentHits"></div>
   <details class="pfc-paste">
     <summary>Paste several</summary>
     <textarea class="form-control" id="pfContentPaste" rows="4" aria-label="Paste names"></textarea>
-    <button type="button" class="btn btn-sm btn-outline-primary" id="pfContentPasteAdd">Add these</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="pfContentPasteAdd">Add these</button>
   </details>
 </section>
 <script>
