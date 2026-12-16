@@ -653,6 +653,10 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 - `line_api` 收 `add`（扫码、±，可并发累加）或 `units`（输入；空 = 删除该行）。前端同一产品的请求排队发送，以服务器返回的数为准。
 - `apply` 先用条件 UPDATE 把状态改成 applied，重复提交会被拒绝。减少走 `consume_stock_fifo(own_only)`；增加先 `restore_stock_fifo`，超出部分建新批次。后者的日志类型是 `total_stock`，库存流水按它避免重复计数。
 
+### 5.0f 现金清点（2026-12-16，迁移 0102，一张新表）
+
+- `CashCount`（店 + 日期唯一），服务 `services/cash_count.py`，视图 `cash_views.py`。现金收入按时间取：上次 `counted_at` 到现在的 `order.created_at`，所以清点之后的销售算进第二天。各项金额在保存时写死，以后改单不影响已点的那天。
+
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 
 `management/commands/fill_inspirations.py` 读 `stock/data/inspirations.csv`（列 `brand,line,name,inspired_by`），按 `(brand, model, name)` 小写分组匹配在售 Perfume（`scent_source` 为空的）。同组已有值时取最常见的那个补给空着的容量，否则用清单的值；从不覆盖已有值。默认只打印计划，`--apply` 才在一个事务里 `update()`。按文字分组而不是按 id，所以清单在本机整理、到 PA 上执行也对得上；报告列出仍空着的产品和没对上产品的清单行。

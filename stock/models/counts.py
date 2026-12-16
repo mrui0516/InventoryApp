@@ -1,4 +1,4 @@
-"""Counting the shelf: a stocktake of one shop, and what each product came to."""
+"""Counting: a stocktake of one shop's shelf, and the cash in its till."""
 from django.conf import settings
 from django.db import models
 
@@ -52,3 +52,42 @@ class StockCountLine(models.Model):
     @property
     def diff(self):
         return self.counted - self.expected
+
+
+class CashCount(models.Model):
+    """The till of a shop, counted once a day (services/cash_count.py)."""
+    store = models.ForeignKey('Store', on_delete=models.CASCADE, related_name='cash_counts')
+    day = models.DateField()
+    counted_at = models.DateTimeField()
+    opening = models.DecimalField(max_digits=10, decimal_places=2)          # what the last count left there
+    sales = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    refunds = models.DecimalField(max_digits=10, decimal_places=2, default=0)          # zero or negative
+    iou = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    paid_out = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    paid_note = models.CharField(max_length=120, blank=True)
+    counted = models.DecimalField(max_digits=10, decimal_places=2)
+    # Counted again the same day: the first number stays visible to managers.
+    first_counted = models.DecimalField(max_digits=10, decimal_places=2)
+    left = models.DecimalField(max_digits=10, decimal_places=2)             # stays in the till
+    note = models.CharField(max_length=200, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name='+')
+
+    class Meta:
+        ordering = ['-day', 'store']
+        constraints = [models.UniqueConstraint(fields=['store', 'day'], name='one_cash_count_a_day')]
+
+    def __str__(self):
+        return f'{self.store} {self.day}'
+
+    @property
+    def expected(self):
+        return self.opening + self.sales + self.refunds + self.iou - self.paid_out
+
+    @property
+    def difference(self):
+        return self.counted - self.expected
+
+    @property
+    def banked(self):
+        return self.counted - self.left

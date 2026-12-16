@@ -105,6 +105,7 @@
         <a class="erp-nav-link {% if current_url == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><svg class="ni" aria-hidden="true"><use href="#ni-chart"/></svg><span class="nl">Today</span></a>
         {% endif %}
         <a class="erp-nav-link {% if current_url == 'sales_records' %}active{% endif %}" href="{% url 'sales_records' %}"><svg class="ni" aria-hidden="true"><use href="#ni-receipt"/></svg><span class="nl">Orders</span></a>
+        <a class="erp-nav-link {% if current_url == 'cash_count' %}active{% endif %}" href="{% url 'cash_count' %}"><svg class="ni" aria-hidden="true"><use href="#ni-till"/></svg><span class="nl">Cash count</span></a>
 
         {# Stock: what comes in, moves between the shops and goes out at the till. #}
         {# Sell needs one shop, so under "All stores" it is left out.              #}

@@ -65,7 +65,7 @@
 - **F2.1.3 侧栏按任务分组（2026-12-16 现状）**：每个入口一个图标加文字；分组标题整行可点，右侧箭头表示收放，收起时标题上显示组内待处理数量。
   | 组 | 入口 | 可见 |
   |---|---|---|
-  | (顶部) | **Today**、**Dashboard**、**Orders** | Today、Orders 全部（员工的 Today = `dashboard` 的员工版）；Dashboard 经理 |
+  | (顶部) | **Today**、**Dashboard**、**Orders**、**Cash count** | Today、Orders、Cash count 全部（员工的 Today = `dashboard` 的员工版）；Dashboard 经理 |
   | Stock | Sell、Products、Stocktake、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products、Stocktake 全部；其余经理。选 All stores 时 Sell 隐藏 |
   | B2B | Overview、Pedidos、Catalog View、Restock requests | 经理 |
   | Customers | Customers、IOU | Customers 全部；IOU 经理 |
@@ -488,6 +488,11 @@
   - 经理在 **Review** 看差异：系统数、点到数、增减、成本合计，以及没点到的产品。**Apply to stock** 才改库存；没点到的默认不动，勾选后才归零。也可以取消，库存不变。
   - 系统数按"点这个产品的那一刻"记，应用时只加减差额，所以点完之后卖出的不会重复扣。
   - 多出来的先补回原来的进货批次，超过进过的总数才新建一批（按最近进价）。每个产品记一条 Counted（Audit → Stock）。损失只在盘点记录和 Audit 里看，**不进** Finance 的净利润。
+- **F2.9.11 现金清点（2026-12-16）**：**Cash count**，每家店每天一次，员工点本店。
+  - 填：柜里点到多少（可按纸币硬币张数算）、留多少过夜、从柜里付出多少和用途、备注。第一次要填开始时柜里有多少，以后自动接上次留下的数。
+  - 应有 = 上次留下 + 上次清点之后的现金销售 − 现金退款 + IOU 现金收款 − 柜里付出。**保存之后**才显示应有多少和差额。
+  - 同一天可以重点，后一次覆盖，第一次点的数留给经理看。经理看每天的记录：应有、点到、差额、取走。选 All stores 时只能看，不能点。
+  - 不读 Finance 的支出和供应商付款：那些"现金"不一定出自柜台，由清点的人自己填。
 - **F2.9.7 审计(Settings → Audit,2026-10-28,仅超管)**:`/settings/audit/` 进入后分 6 个页面,顶部下划线标签切换(手机可横向滑动),各页有搜索与时间段 7 / 30(默认)/ 90 天 / All,每页 50 条,按天分组。服务 `services/audit.py`。
   - **Orders**(`audit_orders`):`SaleOrderChangeLog` 补录 / 修改 / 删除,谁、原因、金额前后;修改时逐行列出 `数量 a → b`、`价格 a → b`、新增 `+`、删除 `−`,以及客户、店铺变更(超过 3 行折叠)。
   - **Stock**(`audit_stock`):`StockAdjustmentLog` 手动改库存,旧数 → 新数、±差(红减绿增)、整品 / 单批次、谁、EAN。

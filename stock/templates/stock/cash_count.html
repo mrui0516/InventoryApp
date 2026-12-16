@@ -1,0 +1,113 @@
+{% extends 'stock/base.html' %}
+{% load math_extras %}
+{% block title %}Cash count{% endblock %}
+{% block content %}
+<style>
+  .cx{ max-width:60rem; }
+  .cx h1{ margin:0; font-size:1.35rem; font-weight:800; }
+  .cx-sub{ margin-bottom:.8rem; font-size:.9rem; color:var(--app-muted); }
+  .cx h2{ margin:1.3rem 0 .5rem; font-size:1rem; font-weight:800; }
+  .cx-card{ padding:.9rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .cx-form{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem 1rem; max-width:40rem; }
+  .cx-form label{ display:block; margin-bottom:.25rem; font-size:.9rem; font-weight:700; }
+  .cx-form .form-control{ min-height:44px; }
+  .cx-money{ position:relative; }
+  .cx-money::before{ content:"€"; position:absolute; left:.75rem; top:50%; transform:translateY(-50%); color:var(--app-muted); }
+  .cx-money input{ padding-left:1.8rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .cx-wide{ grid-column:1 / -1; }
+  .cx-form details{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .cx-form summary{ padding:.65rem .8rem; font-weight:700; font-size:.92rem; cursor:pointer; }
+  .cx-coins{ display:grid; grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr)); gap:.5rem; padding:0 .8rem .8rem; }
+  .cx-coins label{ display:grid; grid-template-columns:3.2rem minmax(0,1fr); align-items:center; gap:.3rem; margin:0; font-size:.9rem; font-variant-numeric:tabular-nums; text-align:right; }
+  .cx-coins input{ width:100%; height:42px; text-align:center; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface); color:var(--app-text); font-weight:700; -moz-appearance:textfield; appearance:textfield; }
+  .cx-coins input::-webkit-inner-spin-button, .cx-coins input::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  .cx-go{ display:flex; gap:.6rem; } .cx-go .btn{ min-height:46px; min-width:8rem; display:inline-flex; align-items:center; justify-content:center; font-weight:700; }
+  .cx-res{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem 1rem; max-width:26rem; margin:0; font-variant-numeric:tabular-nums; }
+  .cx-res dt{ font-weight:400; color:var(--app-muted); overflow-wrap:anywhere; } .cx-res dd{ margin:0; text-align:right; font-weight:700; }
+  .cx-res .sum{ padding-top:.35rem; border-top:1px solid var(--app-border); color:var(--app-text); font-weight:800; }
+  .cx .down{ color:var(--app-danger); } .cx .up{ color:#b45309; } .cx .good{ color:#15803d; }
+  .cx-list{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); overflow:hidden; }
+  .cx-head, .cx-row{ display:grid; grid-template-columns:minmax(0,1fr) repeat(4,6.6rem); gap:.15rem .8rem; align-items:center; padding:.6rem .9rem; }
+  .cx-head{ font-size:.88rem; font-weight:700; color:var(--app-muted); background:var(--app-surface-2); }
+  .cx-row{ border-top:1px solid var(--app-border); }
+  .cx-row small{ display:block; font-size:.88rem; color:var(--app-muted); overflow-wrap:anywhere; }
+  .cx-n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cx-n i{ display:none; font-style:normal; font-size:.88rem; color:var(--app-muted); }
+  .cx-none{ padding:.9rem; color:var(--app-muted); }
+  @media (max-width:767.98px){
+    .cx input{ font-size:16px; }
+    .cx-head{ display:none; }
+    .cx-row{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:.15rem .5rem; } .cx-row > div:first-child{ grid-column:1 / -1; }
+    .cx-n{ text-align:left; font-size:.92rem; } .cx-n i{ display:block; }
+  }
+</style>
+<div class="cx">
+  <h1>Cash count</h1>
+  <div class="cx-sub">{{ store.name|default:"All stores" }} &middot; {{ today|date:"D j M Y" }}</div>
+
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+  {% if not store %}
+  <div class="alert alert-warning" role="alert"><strong>Pick the shop whose till you count.</strong>
+    <form method="post" action="{% url 'set_active_store' %}" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}{% for s in available_stores %}<button type="submit" name="store" value="{{ s.id }}" class="btn btn-warning">{{ s.name }}</button>{% endfor %}</form></div>
+  {% elif not editing %}
+  <div class="cx-card">
+    <dl class="cx-res">
+      <dt>In the till before</dt><dd>&euro;{{ done.opening|floatformat:2 }}</dd>
+      <dt>Cash sales</dt><dd>&euro;{{ done.sales|floatformat:2 }}</dd>
+      {% if done.refunds %}<dt>Refunds</dt><dd>&minus;&euro;{{ done.refunds|absval|floatformat:2 }}</dd>{% endif %}
+      {% if done.iou %}<dt>IOU paid in cash</dt><dd>&euro;{{ done.iou|floatformat:2 }}</dd>{% endif %}
+      {% if done.paid_out %}<dt>Paid out: {{ done.paid_note }}</dt><dd>&minus;&euro;{{ done.paid_out|floatformat:2 }}</dd>{% endif %}
+      <dt class="sum">Should be</dt><dd class="sum">&euro;{{ done.expected|floatformat:2 }}</dd>
+      <dt>Counted</dt><dd>&euro;{{ done.counted|floatformat:2 }}</dd>
+      <dt class="sum">Difference</dt><dd class="sum {% if done.difference < 0 %}down{% elif done.difference > 0 %}up{% else %}good{% endif %}">{% if done.difference < 0 %}&minus;{% elif done.difference > 0 %}+{% endif %}&euro;{{ done.difference|absval|floatformat:2 }}</dd>
+      <dt>Taken out to keep</dt><dd>&euro;{{ done.banked|floatformat:2 }}</dd>
+      <dt>Stays in the till</dt><dd>&euro;{{ done.left|floatformat:2 }}</dd>
+    </dl>
+    <div class="cx-sub mt-3">{{ done.counted_at|date:"H:i" }}{% if done.user %} &middot; {{ done.user.username }}{% endif %}{% if done.note %} &middot; {{ done.note }}{% endif %}</div>
+    <div class="cx-go"><a class="btn btn-outline-secondary" href="?again=1">Count again</a></div>
+  </div>
+  {% else %}
+  <form method="post" class="cx-card cx-form" id="cx-form">
+    {% csrf_token %}
+    {% if not last %}<div class="cx-wide"><label for="cx-open">In the till at the start of today</label><div class="cx-money"><input class="form-control" id="cx-open" name="opening" inputmode="decimal" autocomplete="off" required value="{{ values.opening|default_if_none:'' }}"></div></div>{% endif %}
+    <details class="cx-wide"><summary>Count notes and coins</summary><div class="cx-coins" id="cx-coins"></div></details>
+    <div><label for="cx-counted">Counted in the till</label><div class="cx-money"><input class="form-control" id="cx-counted" name="counted" inputmode="decimal" autocomplete="off" required value="{{ values.counted|default_if_none:'' }}"></div></div>
+    <div><label for="cx-left">Stays in the till</label><div class="cx-money"><input class="form-control" id="cx-left" name="left" inputmode="decimal" autocomplete="off" required value="{{ values.left|default_if_none:'' }}"></div></div>
+    <div><label for="cx-out">Paid out of the till</label><div class="cx-money"><input class="form-control" id="cx-out" name="paid_out" inputmode="decimal" autocomplete="off" value="{{ values.paid_out|default_if_none:'' }}"></div></div>
+    <div><label for="cx-for">Paid out for</label><input class="form-control" id="cx-for" name="paid_note" maxlength="120" value="{{ values.paid_note|default_if_none:'' }}"></div>
+    <div class="cx-wide"><label for="cx-note">Note</label><input class="form-control" id="cx-note" name="note" maxlength="200" value="{{ values.note|default_if_none:'' }}"></div>
+    <div class="cx-wide cx-go"><button type="submit" class="btn btn-primary">Save count</button>{% if done %}<a class="btn btn-outline-secondary" href="{% url 'cash_count' %}">Cancel</a>{% endif %}</div>
+  </form>
+  <script>
+  (function () {
+    const box = document.getElementById('cx-coins'), counted = document.getElementById('cx-counted');
+    [100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01].forEach((value) => {
+      const label = document.createElement('label'), input = document.createElement('input');
+      label.append(`€${value >= 1 ? value : value.toFixed(2)}`); input.type = 'number'; input.min = 0; input.inputMode = 'numeric'; input.dataset.cents = Math.round(value * 100);
+      label.append(input); box.append(label);
+    });
+    box.addEventListener('input', () => {
+      const cents = Array.from(box.querySelectorAll('input')).reduce((t, i) => t + Number(i.dataset.cents) * Math.max(Math.floor(Number(i.value) || 0), 0), 0);
+      counted.value = (cents / 100).toFixed(2);
+    });
+    const form = document.getElementById('cx-form');
+    form.addEventListener('submit', (e) => { if (form.dataset.sent) e.preventDefault(); form.dataset.sent = '1'; });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  })();
+  </script>
+  {% endif %}
+
+  {% if manager %}
+  <h2>Earlier counts</h2>
+  <div class="cx-list">
+    <div class="cx-head"><div>Day</div><div class="cx-n">Should be</div><div class="cx-n">Counted</div><div class="cx-n">Difference</div><div class="cx-n">Kept</div></div>
+    {% for c in page_obj %}
+    <div class="cx-row"><div><b>{{ c.day|date:"D j M Y" }}</b><small>{% if show_store %}{{ c.store.name }} &middot; {% endif %}{{ c.counted_at|date:"H:i" }}{% if c.user %} &middot; {{ c.user.username }}{% endif %}{% if c.paid_out %} &middot; paid out &euro;{{ c.paid_out|floatformat:2 }}: {{ c.paid_note }}{% endif %}{% if c.first_counted != c.counted %} &middot; first counted &euro;{{ c.first_counted|floatformat:2 }}{% endif %}{% if c.note %} &middot; {{ c.note }}{% endif %}</small></div>
+      <div class="cx-n"><i>Should be</i>&euro;{{ c.expected|floatformat:2 }}</div><div class="cx-n"><i>Counted</i>&euro;{{ c.counted|floatformat:2 }}</div><div class="cx-n"><i>Difference</i><b class="{% if c.difference < 0 %}down{% elif c.difference > 0 %}up{% else %}good{% endif %}">{% if c.difference < 0 %}&minus;{% elif c.difference > 0 %}+{% endif %}&euro;{{ c.difference|absval|floatformat:2 }}</b></div><div class="cx-n"><i>Kept</i>&euro;{{ c.banked|floatformat:2 }}</div></div>
+    {% empty %}<div class="cx-none">No cash count yet.</div>{% endfor %}
+  </div>
+  {% if page_obj.has_other_pages %}<div class="d-flex gap-2 mt-3">{% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}{% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}</div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}
