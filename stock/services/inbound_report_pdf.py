@@ -39,7 +39,8 @@ def _due_text(group):
         return 'Paid' if group.get('order_owing') is not None else '-'
     day = group.get('next_due')
     when = f" {'overdue' if group.get('overdue') else 'due'} {day.strftime('%d/%m/%Y')}" if day else ''
-    return f"{eur(group['order_owing'])}{when}"
+    shops = ', '.join(f"{shop['label']} {eur(shop['owed'])}" for shop in group.get('owing_shops') or ())
+    return f"{eur(group['order_owing'])}{when}{f' ({shops})' if shops else ''}"
 
 
 def _lines_table(style, items, shops):
@@ -143,7 +144,8 @@ def build_inbound_report_pdf(*, profile, range_label, store_label, generated_lab
 def build_inbound_doc_pdf(*, profile, title, right_lines, party, items, shops, summary, payment=None):
     """One delivery. ``shops``: ``[(id, label)]`` columns for each shop's units,
     ``summary``: ``[(label, value)]`` lines above the total, ``payment``:
-    ``{paid, owing, schedule}`` for those who may see it."""
+    ``{paid, owing, schedule, shops}`` for those who may see it; ``shops``: each
+    shop's part, when there is more than one."""
     style = doc_pdf.styles()
     story = [doc_pdf.shop_header(profile, style, title, right_lines), Spacer(1, 8)]
     block = doc_pdf.party_block(style, party)
@@ -161,6 +163,11 @@ def build_inbound_doc_pdf(*, profile, title, right_lines, party, items, shops, s
                 for part in payment['schedule']]
         parts.append(doc_pdf.data_table(style, ['Due', 'Amount', 'Left to pay'], rows,
                                         [40 * mm, 35 * mm, 35 * mm], right_cols=(1, 2)))
+        if payment.get('shops'):
+            parts += [Spacer(1, 4), doc_pdf.data_table(
+                style, ['Shop', 'Cost', 'Paid', 'Left to pay'],
+                [[shop['label'], eur(shop['due']), eur(shop['paid']), eur(shop['owed']) if shop['unpaid'] else 'Paid']
+                 for shop in payment['shops']], [40 * mm, 35 * mm, 35 * mm, 35 * mm], right_cols=(1, 2, 3))]
         parts.append(Paragraph(f"Paid {eur(payment['paid'])} - owing {eur(payment['owing'])}", style['note']))
         story.append(KeepTogether(parts))
 

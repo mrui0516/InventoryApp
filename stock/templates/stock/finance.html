@@ -12,14 +12,14 @@
 <div class="fin-kpis">
   <div class="fin-kpi hi"><span class="k">Net profit</span><span class="v{% if profit.net < 0 %} neg{% endif %}">&euro;{{ profit.net|floatformat:"2g" }}</span><span class="s">last month &euro;{{ prior.net|floatformat:"2g" }}</span></div>
   <div class="fin-kpi"><span class="k">Net cash</span><span class="v{% if cash.net < 0 %} neg{% endif %}">&euro;{{ cash.net|floatformat:"2g" }}</span></div>
-  <a class="fin-kpi" href="{% url 'finance_payables' %}"><span class="k">Owed to suppliers</span><span class="v">&euro;{{ owed|floatformat:"2g" }}</span><span class="s{% if overdue %} neg{% endif %}">{% if overdue %}&euro;{{ overdue|floatformat:"2g" }} overdue{% elif shop %}all stores{% else %}nothing overdue{% endif %}</span></a>
+  <a class="fin-kpi" href="{% url 'finance_payables' %}"><span class="k">Owed to suppliers</span><span class="v">&euro;{{ owed|floatformat:"2g" }}</span><span class="s{% if overdue %} neg{% endif %}">{% if overdue %}&euro;{{ overdue|floatformat:"2g" }} overdue{% else %}nothing overdue{% endif %}</span></a>
   <div class="fin-kpi"><span class="k">Stock at cost</span><span class="v">&euro;{{ stock.cost|floatformat:"2g" }}</span><span class="s">{% if stock.months is not None %}{{ stock.months|floatformat:1 }} months of sales{% else %}no sales yet{% endif %}</span></div>
   <a class="fin-kpi" href="{% url 'ar_list' %}"><span class="k">IOUs owed to us</span><span class="v">&euro;{{ receivable|floatformat:"2g" }}</span></a>
   <a class="fin-kpi" href="{% url 'finance_expenses' %}?status=unpaid&amp;scope=all"><span class="k">Unpaid expenses</span><span class="v">&euro;{{ unpaid.expenses|floatformat:"2g" }}</span></a>
 </div>
 
 <section class="fin-card" aria-label="Suppliers to pay">
-  <div class="fin-top"><h2>Suppliers to pay{% if shop %} <span class="fin-store">All stores</span>{% endif %}</h2><a href="{% url 'finance_payables' %}">All suppliers</a></div>
+  <div class="fin-top"><h2>Suppliers to pay</h2><a href="{% url 'finance_payables' %}">All suppliers</a></div>
   <div class="fin-two">
     <div>{% include "stock/_finance_bills.html" %}{% if not bills %}<p class="fin-empty">Nothing due in the next 30 days.</p>{% endif %}</div>
     {% if forecast %}<div>{% include "stock/_finance_forecast.html" %}</div>{% endif %}

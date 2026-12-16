@@ -395,6 +395,7 @@
               {% if group.order_owing is not None %}
                 <div><dt>Paid</dt><dd>EUR {{ group.order_paid|floatformat:2 }}{% if group.last_paid_on %} &middot; {{ group.last_paid_on|date:"j M Y" }}{% endif %}</dd></div>
                 <div><dt>Owing</dt><dd>EUR {{ group.order_owing|floatformat:2 }}</dd></div>
+                {% for s in group.owing_shops %}<div><dt>{{ s.label }} owes</dt><dd>EUR {{ s.owed|floatformat:2 }}</dd></div>{% endfor %}
                 {% if group.next_due %}<div><dt>{% if group.overdue %}Overdue{% else %}Due{% endif %}</dt><dd>{{ group.next_due|date:"j M Y" }}</dd></div>{% endif %}
               {% endif %}
             </dl>

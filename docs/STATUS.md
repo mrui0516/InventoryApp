@@ -11,7 +11,7 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2028 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 自动化测试 | ✅ 2046 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
 | 数据库迁移 | ✅ 最新 `0098_inbound_part_delivery`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2028 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2046 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -73,6 +73,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-16: **进货款各店付各的**（无迁移）：应付、已付、未付、分期都按店分开；付款面板每家店一行，可以一次记两家；选单店时只看该店那部分；一家付了全款的记录可以一键 Split by shop。PRD F2.20a.9。
 - 2026-12-15: **分批收货 + 手机收货页**（迁移 0098，只加字段）：同一张单分次到货，到多少入多少，其余仍在途；新的 Receive 页只点数量和分店，改单移到 Edit order；可关闭剩余；撤回一次撤一批。修复：在途 IVA 单在 Purchases 欠款多算 IVA；改进货记录会改掉到货日期。
 - 2026-12-15: **SSH 部署脚本** `scripts/pa_deploy.sh`：专用密钥只能运行 `check` 和 `deploy <sha>`；先备份，任何一步失败就停，网站返回 200 才算成功。安装见 DEPLOY.md。
 - 2026-12-15: **记录供应商付款 + Finance 图表总览**：欠款的每个显示处都有 Pay / Record payment（Finance、Suppliers、Purchases、Inbound、入库记录）；总览改为六个数字、待付供应商、近 6 个月三张图、库存占用和滞销、销售额去向；差额不到 €1 在 Purchases 也算已付。

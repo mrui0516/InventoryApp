@@ -546,8 +546,9 @@ def _pending_context():
 def _build_pending_reviews():
     """One card per pending order: how much of it is in and what it owes."""
     from .services.inbound_receipt import progress
+    labels = finance.shop_labels()
     return [{'order': order, 'progress': progress(order),
-             'bill': finance.bill(order) if finance.tracks_payment(order) else None}
+             'bill': finance.bill(order, labels=labels) if finance.tracks_payment(order) else None}
             for order in _pending_inbound_orders()]
 
 
@@ -679,7 +680,6 @@ def inbound_view(request):
         'new_pay': finance.new_order_terms(today) if has_admin_access(request.user) and finance.taking_payments() else None,
         'pay_term': finance.BusinessSettings.current().supplier_term_days,
         'pay_shops': shops,
-        'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
         'pay_methods': PAID_METHODS,
         # the shop's own receipts (all shops: each shop's part), this month
         'records_url': f"{reverse('sales_records')}?"
@@ -1024,7 +1024,6 @@ def inbound_pending_edit_view(request, order_id):
         'pay': finance.terms_form(order) if can_pay else None,
         'pay_term': finance.BusinessSettings.current().supplier_term_days,
         'pay_shops': all_shops,
-        'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
         'pay_methods': PAID_METHODS,
         'today': timezone.localdate(),
     })
@@ -4638,7 +4637,6 @@ def inbound_order_edit_view(request, order_id):
         'bill': finance.bill(order) if pay_terms else None,
         'units_coming': sum(i.quantity for i in order.pending_items.all()),
         'pay_shops': finance.active_shops() if pay_terms else [],
-        'pay_store_id': finance.BusinessSettings.get().purchasing_store_id,
         'pay_methods': PAID_METHODS,
         'pay_term': finance.BusinessSettings.current().supplier_term_days,
         'today': timezone.localdate(),

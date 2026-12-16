@@ -469,15 +469,16 @@ def _pending_lines(order, store):
     return lines
 
 
-def _owing_order_ids(cut_off):
+def _owing_order_ids(cut_off, store=None):
     """Ids of the tracked orders (recorded from ``cut_off`` on, or paid
-    something) that still owe the supplier: three queries, however many orders."""
+    something) that still owe the supplier, or whose part for ``store`` does:
+    three queries, however many orders."""
     tracked = Q(payments__isnull=False)
     if cut_off:
         tracked |= Q(created_at__date__gte=cut_off)
     orders = (InboundOrder.objects.filter(tracked).distinct()
               .prefetch_related('items', 'pending_items', 'payments'))
-    return [order.id for order in orders if finance.owing(finance.order_due(order), finance.order_paid(order))]
+    return [order.id for order in orders if finance.owes(order, store)]
 
 
 def load_purchases(start, end, q, next_url, store=None, by='received', with_payments=False, unpaid_only=False):
@@ -492,9 +493,10 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
     (2026-11-06) it was wrongly shown as "paid" (fixed 2026-11-27). With
     ``with_payments`` (admins) a tracked order carries ``pay_state`` - 'paid'
     with ``last_paid_on``, or 'unpaid' with its next due day. ``unpaid_only``:
-    every order still owing, whatever the dates, soonest due first. With
-    ``store`` the state and due day stay the order's, the money
-    (``order_paid``, ``order_owing``) is that shop's part (2026-11-27).
+    every order still owing, whatever the dates, soonest due first. Each shop
+    pays its own part (2026-12-16): with ``store`` the state, the due day and
+    the money (``order_paid``, ``order_owing``) are that shop's; without, the
+    order's, and ``owing_shops`` says who still owes what.
 
     Each product shows once per delivery (merge_batches, by the shop it was
     delivered to). With ``store``: only what that shop received, at its own
@@ -506,6 +508,7 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
     # the shops are read once, not for every delivery
     shop_names = dict(Store.objects.values_list("id", "name"))
     shops_now = active_stores()
+    labels = {shop_id: name.split()[0] for shop_id, name in shop_names.items()}
 
     def lines_of(batches):
         items = merge_batches(batches, by='received', stores=shops_now, names=shop_names)
@@ -521,7 +524,7 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
     if unpaid_only:
         # every order, whatever its dates: the owing ones are found first from
         # their payments and costs alone, so no paid order has its lines built
-        inbound = inbound.filter(pk__in=_owing_order_ids(cut_off))
+        inbound = inbound.filter(pk__in=_owing_order_ids(cut_off, store))
     elif by == 'paid':
         inbound = inbound.filter(created_at__date__gte=start, created_at__date__lte=end)
     else:
@@ -541,15 +544,16 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
             continue
         supplier = order.supplier or next((i.supplier for i in items if i.supplier_id), None)
         rollback_ok, rollback_reason = can_roll_back(order, batches) if batches else (False, '')
-        due = paid_so_far = pay_state = last_paid_on = None
-        terms = {}
+        pay_state = last_paid_on = None
+        bill = {}
         if with_payments and (cut_off and order.created_at.date() >= cut_off or order.payments.exists()):
-            whole_due, whole_paid = finance.order_due(order), finance.order_paid(order)
-            terms = finance.order_terms(order, whole_due, whole_paid)
-            pay_state = 'unpaid' if finance.owing(whole_due, whole_paid) else 'paid'
-            last_paid_on = max((p.paid_on for p in order.payments.all()), default=None)
-            due, paid_so_far = ((whole_due, whole_paid) if store is None
-                                else finance.order_share(order, store))
+            bill, payments = finance.bill(order, labels=labels), list(order.payments.all())
+            if store is not None:
+                bill = finance.shop_bill(bill, store)
+                # its own payments; another shop's only where that one paid for it
+                payments = [p for p in payments if p.store_id == store.id] or (payments if bill['paid'] else [])
+            pay_state = 'unpaid' if bill['unpaid'] else 'paid'
+            last_paid_on = max((p.paid_on for p in payments), default=None)
         if unpaid_only and pay_state != 'unpaid':
             continue
         ordered = timezone.localtime(order.created_at)
@@ -565,10 +569,12 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
             'shipping': order.shipping,
             'invoice_url': reverse('inbound_invoice', args=[order.id]) if order.invoice_file else '',
             'pdf_url': reverse('inbound_order_pdf', args=[order.id]),
-            'order_paid': paid_so_far,
-            'order_owing': None if due is None else due - paid_so_far,
-            'next_due': terms.get('next_due'),
-            'overdue': terms.get('overdue'),
+            'order_paid': bill.get('paid'),
+            'order_owing': bill.get('owed'),
+            'owing_shops': ([s for s in bill['shops'] if s['unpaid']]
+                            if store is None and len(bill.get('shops', ())) > 1 else []),
+            'next_due': bill.get('next_due'),
+            'overdue': bill.get('overdue'),
             'pay_state': pay_state,
             'pay_url': (f"{reverse('finance_payment_panel', args=[order.id])}?{urlencode({'next': next_url})}"
                         if pay_state == 'unpaid' else ''),
@@ -1015,9 +1021,11 @@ def inbound_order_pdf(request, order_id):
     items = _annotate_purchase_items(items)
     payment = None
     if has_admin_access(request.user) and (finance.tracks_payment(order) or order.payments.exists()):
-        due, paid = ((finance.order_due(order), finance.order_paid(order)) if store is None
-                     else finance.order_share(order, store))
-        payment = {'paid': paid, 'owing': due - paid, 'schedule': finance.schedule(order, due, paid)}
+        bill = finance.bill(order)
+        if store is not None:
+            bill = finance.shop_bill(bill, store)
+        payment = {'paid': bill['paid'], 'owing': bill['owed'], 'schedule': bill['schedule'],
+                   'shops': bill['shops'] if len(bill['shops']) > 1 else []}
     received = order.received_at if batches else None
     summary = []
     if order.iva_rate:

@@ -46,12 +46,15 @@ class OneDeliveryTests(ShopMixin, TestCase):
         self.assertIn("Scentory", kwargs["right_lines"])
 
     def test_a_shop_sees_its_part_of_the_payment(self):
-        # 1000 owed: Khan received 600 of it, so a 400 payment covers 240 of Khan's
-        finance.add_payment(self.order, store=self.scentory, amount=Decimal("400"), paid_on=self.today,
+        # Khan's part is 600, Scentory's 400: Scentory pays its own and 50 of Khan's
+        finance.add_payment(self.order, store=self.scentory, amount=Decimal("450"), paid_on=self.today,
                             method="bank", note="", user=self.admin)
+        self.choose(None)
+        both = self.doc()[1]["payment"]["shops"]
+        self.assertEqual([(s["label"], s["owed"]) for s in both], [("Khan", Decimal("550")), ("Scentory", Decimal("0"))])
         self.choose(self.khan)
         payment = self.doc()[1]["payment"]
-        self.assertEqual((payment["paid"], payment["owing"]), (Decimal("240.00"), Decimal("360.00")))
+        self.assertEqual((payment["paid"], payment["owing"]), (Decimal("50.00"), Decimal("550.00")))
         self.assertEqual(sum(part["amount"] for part in payment["schedule"]), Decimal("600"))
 
     def test_an_order_the_shop_got_nothing_of(self):

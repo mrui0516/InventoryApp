@@ -36,7 +36,7 @@
             <span class="pend-no">#{{ pr.order.id }}</span>
             <span class="pend-supplier">{{ pr.order.supplier.name }}</span>
           </div>
-          <div class="pend-meta">{{ pr.order.invoice_no|default:"No invoice" }} &middot; {{ pr.order.created_at|date:"j M Y" }}{% if can_pay and pr.bill and pr.bill.due %} &middot; {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% else %}Paid{% endif %}{% endif %}</div>
+          <div class="pend-meta">{{ pr.order.invoice_no|default:"No invoice" }} &middot; {{ pr.order.created_at|date:"j M Y" }}{% if can_pay and pr.bill and pr.bill.due %} &middot; {% if pr.bill.unpaid %}<b class="pend-owe">{% if pr.bill.overdue %}Overdue{% else %}Unpaid, due{% endif %} {{ pr.bill.next_due|date:"j M" }}</b>{% if pr.bill.shops|length > 1 %}{% for s in pr.bill.shops %} &middot; {{ s.label }} {% if s.unpaid %}&euro;{{ s.owed|floatformat:2 }}{% else %}paid{% endif %}{% endfor %}{% endif %}{% else %}Paid{% endif %}{% endif %}</div>
         </div>
         <div class="pend-prog"><span>{% if pr.progress.arrived %}{{ pr.progress.arrived }} of {{ pr.progress.ordered }} units in{% else %}{{ pr.progress.ordered }} unit{{ pr.progress.ordered|pluralize }} on the way{% endif %}</span><span class="track"><i style="width:{{ pr.progress.percent }}%"></i></span></div>
         <div class="pend-fig">&euro;{{ pr.order.total_amount|floatformat:2 }}</div>

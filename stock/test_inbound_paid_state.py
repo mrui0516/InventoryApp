@@ -174,8 +174,8 @@ def choose(client, store):
 
 
 class OneShopTests(PaidStateMixin, TestCase):
-    """One shop chosen in the header: the order's own state and due day (a
-    payment covers every shop's part alike), and that shop's part of the money."""
+    """One shop chosen in the header: its own part of the order, paid or not by
+    itself (each shop pays its own, 2026-12-16)."""
 
     def split_order(self, **fields):
         order = InboundOrder.objects.create(supplier=self.supplier, status="received", **fields)
@@ -186,7 +186,7 @@ class OneShopTests(PaidStateMixin, TestCase):
 
     def test_a_shop_sees_the_state_and_its_part_of_the_money(self):
         order = self.split_order()
-        self.pay(order, "60")                       # 40 % of the order
+        self.pay(order, "60")                       # Scentory: its own 50 and 10 of Khan's
         everyone = self.group(self.page(), order)
         choose(self.client, self.khan)
         response = self.page()
@@ -194,11 +194,11 @@ class OneShopTests(PaidStateMixin, TestCase):
         self.assertEqual((khan["pay_state"], khan["next_due"], khan["overdue"]),
                          (everyone["pay_state"], everyone["next_due"], everyone["overdue"]))
         self.assertEqual((khan["cost"], khan["order_paid"], khan["order_owing"]),
-                         (Decimal("100"), Decimal("40.00"), Decimal("60.00")))
+                         (Decimal("100"), Decimal("10.00"), Decimal("90.00")))
         html = response.content.decode()
         self.assertIn('class="op-row is-unpaid"', html)
         self.assertIn('<span class="ch-tag pay-unpaid">Part paid', html)
-        self.assertIn("<dt>Owing</dt><dd>EUR 60.00</dd>", html)
+        self.assertIn("<dt>Owing</dt><dd>EUR 90.00</dd>", html)
 
     def test_paid_in_full_is_paid_in_every_shop(self):
         order = self.split_order()

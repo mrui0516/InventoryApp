@@ -26,7 +26,7 @@ class PayingTests(PaidStateMixin, TestCase):
 
     def test_the_panel_asks_for_all_that_is_owed(self):
         html = self.panel(self.order()).content.decode()
-        self.assertIn('name="amount" class="form-control" value="100.00"', html)
+        self.assertIn('class="form-control" value="100.00"', html)
         self.assertIn("Save payment", html)
 
     def test_with_instalments_it_asks_for_the_next_one(self):

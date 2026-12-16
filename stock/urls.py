@@ -66,6 +66,7 @@ urlpatterns = [
     path('finance/suppliers/<int:order_id>/pay/', finance_views.payment_add, name='finance_payment_add'),
     path('finance/suppliers/<int:order_id>/panel/', finance_views.payment_panel, name='finance_payment_panel'),
     path('inbound-records/<int:order_id>/payment/', views.inbound_order_terms, name='inbound_order_terms'),
+    path('finance/payments/<int:payment_id>/split/', finance_views.payment_split, name='finance_payment_split'),
     path('finance/payments/<int:payment_id>/delete/', finance_views.payment_delete, name='finance_payment_delete'),
     path('finance/monthly/<int:template_id>/confirm/', finance_views.template_confirm, name='finance_template_confirm'),
     path('finance/monthly/<int:template_id>/skip/', finance_views.template_skip, name='finance_template_skip'),

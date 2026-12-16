@@ -1,6 +1,5 @@
 """The Finance section's figures: what was spent, owed, paid and earned."""
 import calendar
-from collections import defaultdict
 from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
 
@@ -93,6 +92,7 @@ SHOPS_LINKED = False
 TERM_DAYS = 30
 MAX_INSTALMENTS = 36
 PAY_MODES = ('paid', 'later', 'instalments')
+EACH_SHOP = 'each'          # "Paid by": every shop its own part
 FORECAST_MONTHS = 6
 
 
@@ -131,32 +131,143 @@ def order_paid(order):
     return sum((p.amount for p in order.payments.all()), ZERO)
 
 
-def order_share(order, store):
-    """``(due, paid)`` for ``store``'s part of ``order``: the cost of what it
-    received (or will) and that fraction of what was paid. A payment covers
-    every shop's part alike (as ``purchase_shares`` splits it), so a shop's
-    part is paid, unpaid or overdue when the order is; only the money differs."""
-    lines = _order_lines(order)
-    total = sum((cost for _shop, _units, cost in lines), ZERO)
-    due = sum((cost for shop, _units, cost in lines if shop == store.id), ZERO)
-    return due, ((order_paid(order) * due / total).quantize(CENT) if total > 0 else ZERO)
-
-
 def owing(due, paid):
     """Still owed; a few cents of rounding are not a debt."""
     return due - paid >= ROUNDING
 
 
-def bill(order, today=None):
-    """Everything about paying one order: ``{order, due, paid, owed, unpaid, ask,
-    ...order_terms}``. ``ask`` is what a payment now would be: the instalment
-    due next, or all that is owed."""
-    due, paid = order_due(order), order_paid(order)
-    terms = order_terms(order, due, paid, today)
-    unpaid_now = owing(due, paid)
+def _shop_key(shop_id):
+    """Shops in their own order, goods without a shop (None) last."""
+    return shop_id is None, shop_id or 0
+
+
+def _goods(order):
+    """``{shop_id: {'units', 'due'}}``: each shop's goods on the order, at cost."""
+    goods = {}
+    for shop_id, units, cost in _order_lines(order):
+        row = goods.setdefault(shop_id, {'units': 0, 'due': ZERO})
+        row['units'] += units
+        row['due'] += cost
+    return goods
+
+
+def _covers(order, goods):
+    """``{payment_id: {shop_id: amount}}``: what each payment paid for. Every shop
+    pays its own part (2026-12-16), so a payment goes to the paying shop's goods
+    first. Only what is over covers another shop's part, and what is over even
+    then stays with the shop that paid too much."""
+    left = {shop_id: row['due'] for shop_id, row in goods.items()}
+    payments = sorted(order.payments.all(), key=lambda p: (p.paid_on, p.pk))
+    covers, over = {}, {}
+    for payment in payments:
+        own = min(payment.amount, left.get(payment.store_id, ZERO))
+        if own:
+            left[payment.store_id] -= own
+        covers[payment.pk] = {payment.store_id: own} if own else {}
+        over[payment.pk] = payment.amount - own
+    for payment in payments:
+        mine = covers[payment.pk]
+        for shop_id in sorted(left, key=_shop_key):
+            used = min(over[payment.pk], left[shop_id])
+            if used > 0:
+                mine[shop_id] = mine.get(shop_id, ZERO) + used
+                left[shop_id] -= used
+                over[payment.pk] -= used
+        if over[payment.pk]:
+            mine[payment.store_id] = mine.get(payment.store_id, ZERO) + over[payment.pk]
+    return covers
+
+
+def _shop_parts(order):
+    """``{shop_id: {units, due, paid, payers}}``: each shop's part of the order and
+    what was paid for it. ``payers``: the other shops that paid some of it."""
+    goods = _goods(order)
+    parts = {shop_id: {**row, 'paid': ZERO, 'payers': []} for shop_id, row in goods.items()}
+    paid_by = {p.pk: p.store_id for p in order.payments.all()}
+    if not paid_by:
+        return parts
+    for payment_id, shops in _covers(order, goods).items():
+        for shop_id, amount in shops.items():
+            part = parts.setdefault(shop_id, {'units': 0, 'due': ZERO, 'paid': ZERO, 'payers': []})
+            part['paid'] += amount
+            if paid_by[payment_id] not in (shop_id, *part['payers']):
+                part['payers'].append(paid_by[payment_id])
+    return parts
+
+
+def owes(order, store=None):
+    """Some shop, or ``store``, still owes its part."""
+    return any(owing(part['due'], part['paid']) for shop_id, part in _shop_parts(order).items()
+               if store is None or shop_id == store.id)
+
+
+def _pay_state(order, due, paid, today):
+    """What ``order_terms`` gives, and what a payment now would be (``ask``): the
+    instalment due next, or all that is owed. A part that is paid has nothing
+    left on any day: its odd cents are rounding."""
+    terms, unpaid_now = order_terms(order, due, paid, today), owing(due, paid)
+    if not unpaid_now:
+        terms = {'schedule': [{**row, 'left': ZERO} for row in terms['schedule']], 'next_due': None,
+                 'next_left': ZERO, 'overdue': False}
     ask = min(terms['next_left'], due - paid) if order.pay_instalments > 1 else due - paid
-    return {'order': order, 'due': due, 'paid': paid, 'owed': due - paid, 'unpaid': unpaid_now,
+    return {'due': due, 'paid': paid, 'owed': due - paid, 'unpaid': unpaid_now,
             'ask': ask if unpaid_now else ZERO, **terms}
+
+
+def bill(order, today=None, labels=None):
+    """Everything about paying one order: ``{order, due, paid, owed, unpaid, ask,
+    schedule, next_due, next_left, overdue, shops}``. ``shops`` has the same
+    figures for each shop's part (``shop_id``, ``label``, ``units``, ``payers``):
+    every shop pays its own, so the order is paid when every part is, and its
+    days are the parts' days added up. ``labels``: ``{shop_id: name}`` when read."""
+    today, labels = today or timezone.localdate(), shop_labels() if labels is None else labels
+    parts, shops = _shop_parts(order), []
+    for shop_id in sorted(parts, key=_shop_key):
+        part = parts[shop_id]
+        shops.append({'shop_id': shop_id, 'label': labels.get(shop_id, 'Not split'), 'units': part['units'],
+                      'payers': [labels.get(payer, 'No shop') for payer in part['payers']],
+                      **_pay_state(order, part['due'], part['paid'], today)})
+    due, paid = order_due(order), order_paid(order)
+    if not shops:
+        return {'order': order, 'shops': [], **_pay_state(order, due, paid, today)}
+    rows = [{'on': same_day[0]['on'], 'amount': sum((r['amount'] for r in same_day), ZERO),
+             'left': sum((r['left'] for r in same_day), ZERO)} for same_day in zip(*(s['schedule'] for s in shops))]
+    return {'order': order, 'shops': shops, 'due': due, 'paid': paid, 'owed': due - paid,
+            'unpaid': any(s['unpaid'] for s in shops), 'ask': sum((s['ask'] for s in shops), ZERO),
+            'schedule': rows, **_next(rows, today)}
+
+
+def shop_bill(whole, store):
+    """``bill`` cut to ``store``'s part, with the same keys; nothing to pay when
+    the order has no goods for it."""
+    part = next((s for s in whole['shops'] if s['shop_id'] == store.id), None)
+    if part is None:
+        return {'order': whole['order'], 'shops': [], 'due': ZERO, 'paid': ZERO, 'owed': ZERO, 'unpaid': False,
+                'ask': ZERO, 'schedule': [], 'next_due': None, 'next_left': ZERO, 'overdue': False}
+    return {'order': whole['order'], 'shops': [part], **part}
+
+
+def pay_rows(whole, stores, payer_id=None, shop=None):
+    """The lines of the payment form, one for each shop that has a part:
+    ``[{..its part.., can_pay, ticked}]``. Goods not split between the shops yet
+    can be paid by any of them: they are asked of ``payer_id``. A shop starts
+    ticked when it is the only one to pay, or the one in view (``shop``)."""
+    rows = [dict(part, can_pay=part['unpaid']) for part in whole['shops'] if part['shop_id'] is not None]
+    loose = next((p for p in whole['shops'] if p['shop_id'] is None and p['unpaid']), None)
+    if loose:
+        listed = {row['shop_id'] for row in rows}
+        rows += [{'shop_id': s.id, 'label': s.name.split()[0], 'units': 0, 'due': ZERO, 'paid': ZERO, 'owed': ZERO,
+                  'ask': ZERO, 'payers': [], 'unpaid': False, 'next_due': None, 'overdue': False}
+                 for s in stores if s.id not in listed]
+        payer = next((row for row in rows if row['shop_id'] == payer_id), rows[0] if rows else None)
+        for row in rows:
+            row['can_pay'] = True
+            if row is payer:
+                row.update(ask=row['ask'] + loose['ask'], owed=max(row['owed'], ZERO) + loose['owed'])
+    asked = [row['shop_id'] for row in rows if row['can_pay'] and row['ask'] > 0]
+    for row in rows:
+        row['ticked'] = row['shop_id'] in asked and (len(asked) == 1 or bool(shop and row['shop_id'] == shop.id))
+    return rows
 
 
 def tracks_payment(order):
@@ -200,28 +311,20 @@ def schedule(order, due, paid):
     return rows
 
 
-def order_terms(order, due, paid, today=None):
-    today = today or timezone.localdate()
-    rows = schedule(order, due, paid)
+def _next(rows, today):
     upcoming = next((row for row in rows if row['left'] > 0), None)
-    return {'schedule': rows, 'next_due': upcoming['on'] if upcoming else None,
+    return {'next_due': upcoming['on'] if upcoming else None,
             'next_left': upcoming['left'] if upcoming else ZERO,
             'overdue': bool(upcoming and upcoming['on'] < today)}
 
 
-def _shop_labels():
+def order_terms(order, due, paid, today):
+    rows = schedule(order, due, paid)
+    return {'schedule': rows, **_next(rows, today)}
+
+
+def shop_labels():
     return {s.id: s.name.split()[0] for s in Store.objects.all()}
-
-
-def order_shops(order, labels=None):
-    """``[{label, units, cost}]``: each shop's goods on this order."""
-    labels = _shop_labels() if labels is None else labels
-    shops = {}
-    for shop_id, units, cost in _order_lines(order):
-        row = shops.setdefault(shop_id, {'label': labels.get(shop_id, 'Not split'), 'units': 0, 'cost': ZERO})
-        row['units'] += units
-        row['cost'] += cost
-    return sorted(shops.values(), key=lambda row: row['label'])
 
 
 def received_by_shop(start, end, store=None):
@@ -278,7 +381,7 @@ def read_terms(post, shops):
         raw = (post.get('pay_store') or '').strip()
         terms.update(store=shops.get(int(raw)) if raw.isdigit() else None, method=post.get('pay_method'),
                      paid_on=parse_date(post.get('pay_on') or ''))
-        if terms['store'] is None:
+        if terms['store'] is None and raw != EACH_SHOP:
             raise ValidationError('Choose the shop paying.')
         if terms['method'] not in dict(PAID_METHODS):
             raise ValidationError('Choose how it was paid.')
@@ -295,15 +398,26 @@ def save_terms(order, first_due_on, instalments):
 
 
 def apply_terms(order, terms, user):
-    """Saved with the order. 'Paid' pays what is still owed, so saving twice pays once."""
+    """Saved with the order. 'Paid' pays what is still owed, so saving twice pays
+    once: one payment for each shop's part, or all of it by the shop chosen."""
     order = InboundOrder.objects.get(pk=order.pk)
     save_terms(order, None if terms['mode'] == 'paid' else terms['first_due'], terms['instalments'])
     if terms['mode'] != 'paid':
         return
-    owed = order_due(order) - order_paid(order)
-    if owed >= ROUNDING:
-        add_payment(order, store=terms['store'], amount=owed, paid_on=terms['paid_on'], method=terms['method'],
-                    note='', user=user)
+    whole = bill(order)
+    if not whole['unpaid']:
+        return
+    if terms['store'] is not None:
+        owed = [(terms['store'], whole['owed'])]
+    else:
+        by_id = Store.objects.in_bulk()
+        owed = [(by_id[row['shop_id']], row['owed'])
+                for row in pay_rows(whole, active_shops(), BusinessSettings.get().purchasing_store_id)
+                if row['can_pay'] and row['owed'] > 0]
+    with transaction.atomic():
+        for store, amount in owed:
+            add_payment(order, store=store, amount=amount, paid_on=terms['paid_on'], method=terms['method'],
+                        note='', user=user)
 
 
 def active_shops():
@@ -327,36 +441,45 @@ def terms_form(order):
     """How the Receive dialog opens; None for an order Finance does not track."""
     if not tracks_payment(order):
         return None
-    due, paid = order_due(order), order_paid(order)
-    settled = due > 0 and due - paid < ROUNDING
+    settled = order_due(order) > 0 and not owes(order)
     mode = 'paid' if settled else 'instalments' if order.pay_instalments > 1 else 'later'
     return {'mode': mode, 'first_due': first_due(order), 'default_due': default_due(order),
             'instalments': order.pay_instalments if order.pay_instalments > 1 else 3}
 
 
-def payables():
-    """``[{supplier, orders: [{order, due, paid, owed, shops, ...order_terms}], owed}]``,
-    the most owed first, and in each the soonest due. Orders from before
-    ``payables_from`` are left out: nothing says what was paid for them. Paying
-    too much shows as a negative."""
+def payables(store=None):
+    """``[{supplier, orders: [bill], owed}]``, the most owed first, and in each the
+    soonest due; with ``store``, that shop's part of each (``shop_bill``). Orders
+    from before ``payables_from`` are left out: nothing says what was paid for
+    them. Paying too much shows as a negative."""
     cut_off = BusinessSettings.get().payables_from
     if cut_off is None:
         return []
     orders = (InboundOrder.objects.filter(created_at__date__gte=cut_off)
               .select_related('supplier').prefetch_related('items', 'pending_items', 'payments__store'))
-    groups, labels, today = {}, _shop_labels(), timezone.localdate()
+    groups, labels, today = {}, shop_labels(), timezone.localdate()
     for order in orders:
-        due, paid = order_due(order), order_paid(order)
-        if abs(due - paid) < ROUNDING:
+        row = bill(order, today, labels)
+        if store is not None:
+            row = shop_bill(row, store)
+        if not row['unpaid'] and -row['owed'] < ROUNDING:
             continue
         name = order.supplier.name if order.supplier_id else 'No supplier'
         group = groups.setdefault(name, {'supplier': name, 'orders': [], 'owed': ZERO})
-        group['orders'].append({'order': order, 'due': due, 'paid': paid, 'owed': due - paid,
-                                'shops': order_shops(order, labels), **order_terms(order, due, paid, today)})
-        group['owed'] += due - paid
+        group['orders'].append(row)
+        group['owed'] += row['owed']
     for group in groups.values():
         group['orders'].sort(key=lambda row: row['next_due'] or date.max)
     return sorted(groups.values(), key=lambda g: (-g['owed'], g['supplier']))
+
+
+def owed_by_shop(groups):
+    """``[{label, owed}]``: the shops' parts of ``payables()``."""
+    owed = {}
+    for part in (part for group in groups for row in group['orders'] for part in row['shops']):
+        entry = owed.setdefault(part['shop_id'], {'label': part['label'], 'owed': ZERO})
+        entry['owed'] += part['owed']
+    return [owed[shop_id] for shop_id in sorted(owed, key=_shop_key)]
 
 
 def add_payment(order, *, store, amount, paid_on, method, note, user):
@@ -378,34 +501,52 @@ def add_payment(order, *, store, amount, paid_on, method, note, user):
 
 
 def purchase_shares(payment):
-    """``{shop_id: {'cost', 'units'}}``: each shop's part of ``payment``, in
-    proportion to the cost it received of that order. The costs add up to the
-    payment exactly. Empty until the order has a split and a cost. Worked out
-    each time, so receiving, editing or rolling back an order moves it."""
-    order = payment.inbound_order
-    lines = _order_lines(order)
-    total = sum((cost for _shop, _units, cost in lines), ZERO)
-    by_shop = defaultdict(lambda: {'cost': ZERO, 'units': 0})
-    for shop_id, units, cost in lines:
-        by_shop[shop_id]['cost'] += cost
-        by_shop[shop_id]['units'] += units
-    if total <= 0 or None in by_shop:
+    """``{shop_id: {'cost', 'units'}}``: whose goods ``payment`` paid for
+    (``_covers``). The costs add up to the payment exactly. Empty until the
+    order has a split and a cost. Worked out each time, so receiving, editing or
+    rolling back an order moves it."""
+    goods = _goods(payment.inbound_order)
+    if None in goods or sum((row['due'] for row in goods.values()), ZERO) <= 0:
         return {}
-    shares, left = {}, payment.amount
-    shops = sorted(by_shop)
-    for shop_id in shops[:-1]:
-        cost = (payment.amount * by_shop[shop_id]['cost'] / total).quantize(CENT, rounding=ROUND_DOWN)
-        left -= cost
-        shares[shop_id] = {'cost': cost, 'units': by_shop[shop_id]['units'] * payment.amount / total}
-    shares[shops[-1]] = {'cost': left, 'units': by_shop[shops[-1]]['units'] * payment.amount / total}
+    shares = {}
+    for shop_id, cost in _covers(payment.inbound_order, goods).get(payment.pk, {}).items():
+        row = goods.get(shop_id)
+        shares[shop_id] = {'cost': cost, 'units': row['units'] * cost / row['due'] if row and row['due'] else 0}
     return shares
+
+
+def split_payment(payment, user):
+    """A payment recorded under one shop that also paid for other shops' goods
+    becomes one payment for each shop, each with its own part: same day, same
+    way of paying. Returns ``[(store, amount)]``."""
+    others = {shop_id: share['cost'] for shop_id, share in purchase_shares(payment).items()
+              if shop_id != payment.store_id}
+    if not others:
+        raise ValidationError('This payment covers one shop only.')
+    stores, order, payer = Store.objects.in_bulk(), payment.inbound_order, payment.store
+    own = payment.amount - sum(others.values(), ZERO)
+    with transaction.atomic():
+        log(user, 'split', 'supplier payment', payment.pk,
+            f'Inbound #{order.id} · {payer.name} · €{payment.amount} -> €{own}')
+        if own:
+            payment.amount = own
+            payment.save(update_fields=['amount'])
+        else:
+            payment.delete()
+        for shop_id, amount in others.items():
+            add_payment(order, store=stores[shop_id], amount=amount, paid_on=payment.paid_on, method=payment.method,
+                        note=payment.note, user=user)
+    return ([(payer, own)] if own else []) + [(stores[k], v) for k, v in others.items()]
+
+
+_ORDER_PARTS = ('inbound_order__items', 'inbound_order__pending_items', 'inbound_order__payments')
 
 
 def _shares(payments=None):
     """``[(payment, shop_id, cost, markup)]`` for the shops other than the one
     that paid: what each owes it."""
     rows = SupplierPayment.objects.select_related('inbound_order').prefetch_related(
-        'inbound_order__items', 'inbound_order__pending_items') if payments is None else payments
+        *_ORDER_PARTS) if payments is None else payments
     out = []
     for payment in rows:
         for shop_id, share in purchase_shares(payment).items():
@@ -425,8 +566,7 @@ def share_margins(start, end):
     """The markup on purchase shares, as ``[(store_id, day, amount)]``: like a
     transfer's, plus for the shop that paid and minus for the other."""
     payments = (SupplierPayment.objects.filter(paid_on__gte=start, paid_on__lte=end, share_markup__gt=0)
-                .select_related('inbound_order')
-                .prefetch_related('inbound_order__items', 'inbound_order__pending_items'))
+                .select_related('inbound_order').prefetch_related(*_ORDER_PARTS))
     out = []
     for payment, shop_id, _cost, markup in _shares(payments):
         if markup:
@@ -435,15 +575,22 @@ def share_margins(start, end):
     return out
 
 
-def recent_payments(limit=30):
-    """The last payments, each with what every shop's part of it was."""
-    rows = list(SupplierPayment.objects.select_related('store', 'inbound_order__supplier')
-                .prefetch_related('inbound_order__items', 'inbound_order__pending_items')[:limit])
-    names = {s.id: s.name.split()[0] for s in Store.objects.all()}
-    for row in rows:
-        row.shares = [{'label': names.get(k, 'No shop'), 'cost': v['cost']}
-                      for k, v in purchase_shares(row).items()]
-    return rows
+def recent_payments(limit=30, store=None):
+    """The last payments, or those ``store`` made (see ``with_parts``)."""
+    return with_parts(list(_in_shop(SupplierPayment.objects, store)
+                           .select_related('store', 'inbound_order__supplier')
+                           .prefetch_related(*_ORDER_PARTS)[:limit]))
+
+
+def with_parts(payments):
+    """``payment.parts`` (``[{label, cost}]``): whose goods it paid for, only where
+    that is more than the paying shop's own; else empty."""
+    labels = shop_labels()
+    for payment in payments:
+        shares = purchase_shares(payment)
+        payment.parts = ([{'label': labels.get(k, 'No shop'), 'cost': v['cost']} for k, v in shares.items()]
+                         if set(shares) - {payment.store_id} else [])
+    return payments
 
 
 # ------------------------------------------------------------ the month
@@ -563,12 +710,10 @@ def month_cash(start, end, store=None):
 
 
 def unpaid(store=None, groups=None):
-    """``{expenses, suppliers, total}``. Suppliers are the company's debt, so
-    they count under All stores only. ``groups``: payables(), when already read."""
+    """``{expenses, suppliers, total}``, all shops or ``store``'s own part.
+    ``groups``: payables(store), when already read."""
     expenses = _sum(_in_shop(Expense.objects.filter(paid_on__isnull=True), store))
-    suppliers = ZERO
-    if store is None:
-        suppliers = sum((g['owed'] for g in (payables() if groups is None else groups)), ZERO)
+    suppliers = sum((g['owed'] for g in (payables(store) if groups is None else groups)), ZERO)
     return {'expenses': expenses, 'suppliers': suppliers, 'total': expenses + suppliers}
 
 

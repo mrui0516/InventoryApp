@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -14,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .models import (BusinessSettings, Expense, ExpenseCategory, ExpenseTemplate, InboundOrder, OwnerFunding,
-                     SupplierPayment)
+                     Store, SupplierPayment)
 from .models.expenses import PAID_METHODS, SHOP_METHODS
 from .permissions import admin_required
 from .services import finance, finance_trend, submissions
@@ -79,7 +80,7 @@ def overview_view(request):
     columns = [] if shop is not None or len(shops) < 2 else [
         {'shop': s, 'profit': finance.month_profit(start, end, s)} for s in shops]
     today = timezone.localdate()
-    groups = finance.payables()
+    groups = finance.payables(shop)
     forecast = finance.supplier_forecast(today, groups)
     unpaid = finance.unpaid(shop, groups)
     trend = finance_trend.month_trend(end, shop)
@@ -321,7 +322,9 @@ def template_skip(request, template_id):
 @login_required
 @admin_required
 def payables_view(request):
-    groups = finance.payables()
+    shop = _shop(request)
+    groups = finance.payables(shop)
+    by_shop = finance.owed_by_shop(groups) if shop is None else []
     today = timezone.localdate()
     forecast = finance.supplier_forecast(today, groups)
     return render(request, 'stock/finance_payables.html', {
@@ -330,8 +333,9 @@ def payables_view(request):
         'owed': sum((g['owed'] for g in groups), finance.ZERO),
         'forecast': finance_trend.forecast_bars(forecast),
         'overdue': sum((row['amount'] for row in forecast if row['late']), finance.ZERO),
-        'recent': finance.recent_payments(),
-        'shop': _shop(request),
+        'by_shop': by_shop if len(by_shop) > 1 else [],
+        'recent': finance.recent_payments(store=shop),
+        'shop': shop,
     })
 
 
@@ -342,12 +346,16 @@ def payment_panel(request, order_id):
     payment. Opened from Finance, the inbound records and Inbound."""
     order = get_object_or_404(InboundOrder.objects.select_related('supplier')
                               .prefetch_related('items', 'pending_items', 'payments__store'), pk=order_id)
+    bill = finance.bill(order)
+    payments = list(order.payments.all())
+    for payment in payments:
+        payment.inbound_order = order           # already read, with its lines
     return render(request, 'stock/_payment_panel.html', {
         'order': order,
-        'bill': finance.bill(order),
-        'order_shops': finance.order_shops(order),
-        'shops': active_stores(),
-        'payer_id': BusinessSettings.get().purchasing_store_id,
+        'bill': bill,
+        'rows': finance.pay_rows(bill, active_stores(), BusinessSettings.get().purchasing_store_id, _shop(request)),
+        'loose': next((s for s in bill['shops'] if s['shop_id'] is None), None),
+        'payments': finance.with_parts(payments),
         'methods': PAID_METHODS,
         'last_method': request.session.get('finance_method', 'bank'),
         'today': timezone.localdate(),
@@ -359,20 +367,41 @@ def payment_panel(request, order_id):
 @admin_required
 @require_POST
 def payment_add(request, order_id):
+    """One payment for each shop ticked (``store``), of its own amount
+    (``amount_<shop id>``; ``amount`` from a page opened before 2026-12-16)."""
     order = get_object_or_404(InboundOrder, pk=order_id)
     if _sent_before(request):
         return _back(request, 'finance_payables')
-    by_id = {s.id: s for s in active_stores()}
+    by_id = {str(pk): store for pk, store in Store.objects.in_bulk().items()}
     method = (request.POST.get('method') or '').strip()
     try:
-        finance.add_payment(order, store=by_id.get(int(request.POST.get('store') or 0)),
-                            amount=_money(request.POST.get('amount')),
-                            paid_on=parse_date(request.POST.get('paid_on') or ''), method=method,
-                            note=request.POST.get('note'), user=request.user)
+        with transaction.atomic():
+            for store_id in dict.fromkeys(request.POST.getlist('store') or ['']):
+                finance.add_payment(order, store=by_id.get(store_id),
+                                    amount=_money(request.POST.get(f'amount_{store_id}', request.POST.get('amount'))),
+                                    paid_on=parse_date(request.POST.get('paid_on') or ''), method=method,
+                                    note=request.POST.get('note'), user=request.user)
         request.session['finance_method'] = method
         left = finance.bill(InboundOrder.objects.get(pk=order.pk))
+        still = ', '.join(f"{s['label']} €{s['owed']:,.2f}" for s in left['shops'] if s['unpaid'])
         messages.success(request, f'Payment saved on inbound #{order.id}: '
-                         + (f"€{left['owed']:,.2f} still to pay." if left['unpaid'] else 'paid in full.'))
+                         + (f'still to pay {still}.' if left['unpaid'] else 'paid in full.'))
+    except ValidationError as e:
+        messages.error(request, '; '.join(e.messages))
+    return _back(request, 'finance_payables')
+
+
+@login_required
+@admin_required
+@require_POST
+def payment_split(request, payment_id):
+    """Recorded under one shop, paid by each: one payment for each shop."""
+    payment = get_object_or_404(SupplierPayment.objects.select_related('store', 'inbound_order'), pk=payment_id)
+    order_id = payment.inbound_order_id
+    try:
+        parts = finance.split_payment(payment, request.user)
+        messages.success(request, f'Payment on inbound #{order_id} split: '
+                         + ', '.join(f'{store.name} €{amount:,.2f}' for store, amount in parts) + '.')
     except ValidationError as e:
         messages.error(request, '; '.join(e.messages))
     return _back(request, 'finance_payables')
@@ -387,7 +416,7 @@ def payment_delete(request, payment_id):
                 f'Inbound #{payment.inbound_order_id} · {payment.store.name} · €{payment.amount}')
     payment.delete()
     messages.success(request, 'Payment deleted.')
-    return redirect('finance_payables')
+    return _back(request, 'finance_payables')
 
 
 @login_required

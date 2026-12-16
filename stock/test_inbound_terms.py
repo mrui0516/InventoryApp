@@ -56,9 +56,12 @@ class PaymentTermsTests(FinanceMixin, TestCase):
 
     def test_a_payment_covers_the_earliest_first(self):
         self.set(pay_instalments=3, pay_first_due=self.today)
-        self.pay("400")
+        self.pay("133.33")                  # Scentory's first month; Khan's is still to pay
+        self.assertEqual(self.row()["next_due"], self.today)
+        finance.add_payment(self.order, store=self.khan, amount=Decimal("200"), paid_on=self.today,
+                            method="bank", note="", user=self.admin)
         rows = self.row()["schedule"]
-        self.assertEqual([r["left"] for r in rows], [Decimal("0.00"), Decimal("266.66"), Decimal("333.34")])
+        self.assertEqual([r["left"] for r in rows], [Decimal("0.00"), Decimal("333.33"), Decimal("333.34")])
         self.assertEqual(self.row()["next_due"], rows[1]["on"])
 
     def test_the_amounts_follow_the_order(self):
@@ -67,7 +70,7 @@ class PaymentTermsTests(FinanceMixin, TestCase):
         self.assertEqual([r["amount"] for r in self.row()["schedule"]], [Decimal("250.00"), Decimal("250.00")])
 
     def test_each_shops_goods_are_on_the_row(self):
-        self.assertEqual({s["label"]: s["cost"] for s in self.row()["shops"]},
+        self.assertEqual({s["label"]: s["due"] for s in self.row()["shops"]},
                          {"Khan": Decimal("600.00"), "Scentory": Decimal("400.00")})
 
     def test_the_forecast_groups_by_month(self):

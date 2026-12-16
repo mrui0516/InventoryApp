@@ -374,8 +374,12 @@ Orders → Purchases（`orders_views.load_purchases`）、供应商页、产品�
 
 **付款面板**：`finance_views.payment_panel`（`finance/suppliers/<id>/panel/?next=`）返回侧边面板，付款单状态统一来自 `finance.bill(order)`；是否还欠用 `finance.owing()`（差额 ≥ €1），Purchases 也用它。`payment_add` 按 `next` 回到原页。
 
-**进货款分配不存表**：`purchase_shares(payment)` 按批次的 `received_store`（待收货按 `allocation`）的成本比例现算，
-最后一家店拿余数，保证加起来等于付款；有一行没分配时返回空。`share_debts()` 并入 `store_stock.balances()`（返回 `parts`），
+**各店付各的（2026-12-16，不存表，没有迁移）**：`SupplierPayment.store` 是付款的店。`finance._covers(order, goods)` 按付款日期先把每笔付款抵付款店自己的货，
+多出的再抵其它店，最后剩下的算付款店多付；所有按店的数字都从它来。`bill(order)['shops']` 是每家的应付、已付、`ask`、到期表，整单的到期表是各店相加；
+`shop_bill(bill, store)` 取一家，键相同；`payables(store)`、`unpaid(store)`、`owes(order, store)` 同理。`pay_rows()` 给付款面板的每一行，
+`payment_add` 收多个 `store` 和 `amount_<店 id>`，在一个事务里各记一笔。`split_payment()`（`finance/payments/<id>/split/`）把一笔拆成每家一笔。
+
+`purchase_shares(payment)` 就是这笔付款在 `_covers` 里的结果，加起来等于付款；有一行没分配时返回空。`share_debts()` 并入 `store_stock.balances()`（返回 `parts`），
 `share_margins()` 并入 `transfer_margins()`，所以加价走和调货一样的路径。`store_stock` 里这两处是函数内导入，避免和 `dashboard` 循环。
 
 ### 5.8b2 入库成本：IVA、运费、发票（2026-11-04）
@@ -617,7 +621,7 @@ PDF 的 `_brand_logo` 文件缺失时跳过。`empty_brands` 默认不包括有 
 
 `orders_views.load_purchases(..., with_payments, unpaid_only)`：分组的录入日期叫 `ordered_on`（原 `paid_on`，它从来不是付款日）。`with_payments`（Admin，任何店铺视图）时，被跟踪的单（录入在 `payables_from` 之后或已有付款）带 `pay_state`（`'paid'` / `'unpaid'`，由 `finance.order_due` − `order_paid` 决定）和 `last_paid_on`（最后一笔 `SupplierPayment.paid_on`）；其余为 None。`unpaid_only`：入库单不按日期过滤，只留 `pay_state == 'unpaid'`，跳过直接入库，按 `next_due` 排序，`day` 换成到期日。URL 参数 `pay=unpaid` 经 `parse_params` / `page_url` 保留，导出 PDF（`_export_purchases`）同样传入。模板：`.op-row.is-unpaid` 淡红底；`.c-line` 弹性一行，名字 `.c-name` 截断、标签不截。
 
-单个店（`store` 不为空）：`pay_state`、`next_due`、`overdue` 仍按整单（`order_due` / `order_paid` / `order_terms`）；`order_paid` / `order_owing` 换成 `finance.order_share(order, store)` → `(本店成本, 已付 × 本店成本 / 整单成本)`，付清时正好等于本店成本。`inbound_order_pdf` 和 `_export_purchases` 同样处理。
+单个店（`store` 不为空）：状态、到期日和金额都是该店自己的（`finance.shop_bill`，2026-12-16 起；以前按整单比例分）。All stores 时 `owing_shops` 列出还欠款的店。`inbound_order_pdf` 和 `_export_purchases` 同样处理。
 
 性能（2026-11-27）：Unpaid 不限日期，以前把所有历史单都建好明细再丢掉已付的（400 单约 1.2 秒、1236 条查询）。现在 `_owing_order_ids(cut_off)` 先只预取 items / pending_items / payments 找出还欠钱的单 id（3 条查询），再只为这些单建明细；店铺列表在 `load_purchases` 开头读一次，传给 `merge_batches(stores=, names=)` 和 `_shop_totals(stores=)`，`can_roll_back(order, batches)` 用已预取的批次。查询数不再随单数增长（测试 `test_paid_orders_cost_the_filter_nothing`、`test_more_rows_cost_no_more_queries`），同样的 400 单约 45 毫秒、23 条查询。
 

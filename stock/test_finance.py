@@ -251,9 +251,11 @@ class SupplierPaymentTests(FinanceMixin, TestCase):
         self.pay()
         self.assertEqual(self.balance(), ("Khan Perfume", "Scentory", Decimal("600.00")))
 
-    def test_a_part_payment_splits_the_same_way(self):
-        self.pay("500")
-        self.assertEqual(self.balance(), ("Khan Perfume", "Scentory", Decimal("300.00")))
+    def test_a_part_payment_covers_the_paying_shops_goods_first(self):
+        self.pay("400")
+        self.assertIsNone(self.balance())
+        self.pay("100")
+        self.assertEqual(self.balance(), ("Khan Perfume", "Scentory", Decimal("100.00")))
 
     def test_transfers_do_not_change_the_share(self):
         Purchase.objects.filter(store=self.khan).update(remaining=6)

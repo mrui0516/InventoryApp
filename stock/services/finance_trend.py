@@ -154,20 +154,27 @@ def stock_money(trend, store=None, today=None):
             'idle_days': IDLE_DAYS}
 
 
+def _open(row, limit):
+    return [part for part in row['schedule'] if part['left'] > 0 and part['on'] <= limit]
+
+
 def next_bills(groups, today=None):
     """Supplier orders to pay, the soonest first: overdue, or due in SOON_DAYS.
-    ``[{order, supplier, on, amount, owed, overdue, days}]``; ``amount`` is every
-    instalment due by then."""
+    ``[{order, supplier, on, amount, owed, overdue, days, shops}]``; ``amount`` is
+    every instalment due by then, ``shops`` each shop's part of it
+    (``[{label, amount}]``)."""
     today = today or timezone.localdate()
     limit, bills = today + timedelta(days=SOON_DAYS), []
     for group in groups:
         for row in group['orders']:
-            open_parts = [part for part in row['schedule'] if part['left'] > 0 and part['on'] <= limit]
+            open_parts = _open(row, limit)
             if open_parts:
                 on = open_parts[0]['on']
                 bills.append({'order': row['order'], 'supplier': group['supplier'], 'on': on,
                               'amount': sum((part['left'] for part in open_parts), ZERO), 'owed': row['owed'],
-                              'overdue': on < today, 'days': abs((on - today).days)})
+                              'overdue': on < today, 'days': abs((on - today).days),
+                              'shops': [{'label': shop['label'], 'amount': amount} for shop in row['shops']
+                                        if (amount := sum((p['left'] for p in _open(shop, limit)), ZERO))]})
     return sorted(bills, key=lambda bill: (bill['on'], bill['order'].id))
 
 
