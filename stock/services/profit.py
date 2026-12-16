@@ -22,6 +22,13 @@ def sale_profit_map_for_sale_ids(sale_ids):
     return profit_map
 
 
+def unit_costs_returned(until):
+    """``{sale id: cost per unit}`` of the return lines up to ``until``."""
+    return {pk: cost / quantity for pk, quantity, cost in
+            Sale.objects.filter(quantity__lt=0, date__date__lte=until, cost_basis__isnull=False)
+            .values_list("id", "quantity", "cost_basis")}
+
+
 def _gross_profit_map(sale_ids):
     relevant_sale_ids = {int(sale_id) for sale_id in sale_ids if sale_id}
     if not relevant_sale_ids:
@@ -71,6 +78,7 @@ def _gross_profit_map(sale_ids):
         )
     ]
 
+    returned_cost = unit_costs_returned(end_day)
     events = purchase_events + sale_events
     events.sort(key=lambda event: (event[1], 0 if event[0] == "in" else 1, event[5]))
 
@@ -90,6 +98,11 @@ def _gross_profit_map(sale_ids):
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 )
                 profit_map[event_id] = {"revenue": revenue, "cost": cost, "profit": revenue - cost}
+            continue
+
+        if quantity < 0:
+            # a return (its cost is always recorded) goes back on the shelf
+            stock_batches[product_id].insert(0, [-quantity, returned_cost.get(event_id) or Decimal("0.00")])
             continue
 
         remaining = quantity

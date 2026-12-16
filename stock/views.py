@@ -54,7 +54,7 @@ from .models import (
 from .services import finance, inbound_log
 from .models.expenses import PAID_METHODS
 from .services import order_charges
-from .services import submissions
+from .services import returns, submissions
 from .services import card_fees
 from .permissions import (
     has_admin_access,
@@ -1217,6 +1217,18 @@ def _pedido_cart(draft):
 BUSY_NOT_RECORDED = 'The database was busy, so this sale was NOT recorded. Please enter it again.'
 
 
+def _sell_exchange(request, raw_id):
+    """The refund Sell was opened with (``?exchange=``), or None."""
+    store, is_all = resolve_active_store(request)
+    back = None if is_all else returns.open_exchange(raw_id, store)
+    if back is None:
+        return None
+    customer = back.customer
+    paid = back.payments.first()
+    return {'id': back.pk, 'refund': str(returns.refund_of(back)), 'method': paid.get_method_display() if paid else '',
+            'customer': {'id': customer.pk, 'label': customer.name} if customer else None}
+
+
 def _sell_failed(request, exc):
     """A sale that raised. Its one-time token tells whether it was recorded
     after all: the claim commits with the sale, so a claimed token means the
@@ -1241,6 +1253,7 @@ def _sell_error(request, message):
     return render(request, 'stock/outbound.html', {
         'error': message,
         'pedido_payload': _pedido_cart(draft),
+        'exchange': _sell_exchange(request, request.POST.get('exchange_id')),
     })
 
 
@@ -1257,6 +1270,7 @@ def outbound_view(request):
             'outbound_blocked': store_is_all,
             'active_store_name': _store.name if _store else '',
             'pedido_payload': _pedido_cart(draft),
+            'exchange': _sell_exchange(request, request.GET.get('exchange')),
         })
 
     if store_is_all:
@@ -1365,6 +1379,7 @@ def outbound_view(request):
     )[0]
 
     active_store = store_for_new_sale(request)
+    exchanged = None
     try:
         with transaction.atomic():
             submissions.claim(request)      # rolls back with the sale if it fails
@@ -1401,7 +1416,15 @@ def outbound_view(request):
                 SaleOrderPayment.objects.create(order=order, method=method, amount=amount)
             order_charges.save_charges(order, charges)
             # The card terminal's cut, at today's rate, kept with the order.
-            card_fees.record(order, payment_totals)
+            # Against a return, its refund is used up first.
+            taken = payment_totals
+            if request.POST.get('exchange_id'):
+                back = returns.open_exchange(request.POST.get('exchange_id'), active_store)
+                if back is None:
+                    raise ValueError('That return was already exchanged. Open Sell again for a normal sale.')
+                taken = returns.settle_exchange(back, order, payment_totals)
+                exchanged = order_revenue + charge_sum - returns.refund_of(back)
+            card_fees.record(order, taken)
 
             # The quote is now a sale; it leaves the Pedido drafts list. The
             # status is checked in the update itself, so the same draft sold
@@ -1431,8 +1454,11 @@ def outbound_view(request):
     )
     charge_note = f' + €{charge_sum:.2f} shipping/fees' if charge_sum else ''
     draft_note = f' Pedido draft #{draft.id} marked sold.' if draft is not None else ''
+    exchange_note = ''
+    if exchanged is not None:
+        exchange_note = f' Exchange: give back €{-exchanged:.2f}.' if exchanged < 0 else f' Exchange: take €{exchanged:.2f}.'
     # Redirect, so a refresh shows the page again instead of resending the sale.
-    messages.success(request, f'Sale completed. {order_qty} item(s), €{order_revenue:.2f}{charge_note} ({pay_summary}).{draft_note}')
+    messages.success(request, f'Sale completed. {order_qty} item(s), €{order_revenue:.2f}{charge_note} ({pay_summary}).{draft_note}{exchange_note}')
     return redirect('outbound')
 
 
@@ -3120,7 +3146,7 @@ def dashboard_view(request):
         'channel_label': dict(Customer.KIND_CHOICES).get(channel, '') if channel else '',
         'today': today,
         'today_sales_qty': today_sales_qty,
-        'today_order_count': len(sale_orders_today),
+        'today_order_count': sum(not order.is_return for order in sale_orders_today),
         'total_sales_today': total_sales_today,
         'today_payment_breakdown': today_payment_breakdown,
         'sale_orders_today': sale_orders_today,
@@ -3267,9 +3293,10 @@ def sale_order_receipt_pdf(request, order_id):
         payments=payments,
         footer_note=profile.footer_note,
         charges=[(c.label, c.amount) for c in charges],
+        is_return=order.is_return, return_of=order.return_of_id,
     )
     response = HttpResponse(pdf, content_type='application/pdf')
-    response['Content-Disposition'] = f'inline; filename="recibo-{order.id}.pdf"'
+    response['Content-Disposition'] = f'inline; filename="{"devolucao" if order.is_return else "recibo"}-{order.id}.pdf"'
     return response
 
 
@@ -5205,10 +5232,10 @@ def daily_summary_view(request):
         kind = 'revenda' if (order.customer_id and order.customer.kind == 'revenda') else 'retail'
         bucket = channel_totals[kind]
         bucket['amount'] += order_total
-        bucket['orders'] += 1
+        bucket['orders'] += not order.is_return
         bucket['qty'] += order_qty
 
-    order_count = len(orders)
+    order_count = sum(not order.is_return for order in orders)
     day_url = f"{reverse('sales_records')}?start_date={day.isoformat()}&end_date={day.isoformat()}"
     channel_rows = [dict(channel_totals[kind], kind=kind, label=label, url=f"{day_url}&ch={kind}")
                     for kind, label in (('retail', 'Retail'), ('revenda', 'Revenda'))]
@@ -5334,6 +5361,7 @@ def _employee_sales_day_view(request):
         methods = [payment_labels.get(p.method, (p.method or '').title()) for p in order.payments.all()]
         orders.append({
             'order_id': order.id,
+            'is_return': order.is_return,
             'created_hhmm': timezone.localtime(order.created_at).strftime('%H:%M'),
             'customer_name': order.customer.name if order.customer_id else 'Walk-in / No customer',
             'item_count': qty,
@@ -5356,7 +5384,7 @@ def _employee_sales_day_view(request):
         'day': day,
         'date_value': day.strftime('%Y-%m-%d'),
         'orders': orders,
-        'order_count': len(orders),
+        'order_count': sum(not order['is_return'] for order in orders),
         'day_total': day_total,
     })
 
@@ -5760,7 +5788,7 @@ def customer_search_view(request):
 
     order_count_subquery = (
         SaleOrder.objects
-        .filter(store_q, customer=OuterRef('pk'))
+        .filter(store_q, customer=OuterRef('pk'), is_return=False)
         .values('customer')
         .annotate(total=Count('id'))
         .values('total')[:1]
@@ -5795,7 +5823,7 @@ def customer_search_view(request):
     )
     last_order_subquery = (
         SaleOrder.objects
-        .filter(store_q, customer=OuterRef('pk'))
+        .filter(store_q, customer=OuterRef('pk'), is_return=False)
         .order_by('-created_at')
         .values('created_at')[:1]
     )
@@ -5946,6 +5974,7 @@ def _employee_customer_orders_view(request, customer_id):
         methods = [payment_labels.get(p.method, (p.method or '').title()) for p in order.payments.all()]
         orders.append({
             'order_id': order.id,
+            'is_return': order.is_return,
             'created_at': timezone.localtime(order.created_at).strftime('%Y-%m-%d %H:%M'),
             'item_count': sum(i.quantity for i in items),
             'payment_label': ', '.join(dict.fromkeys(methods)) or '-',
@@ -6090,9 +6119,10 @@ def customer_detail_view(request, customer_id):
 
         total_spent += order_total
         total_items += order_qty
-        total_orders += 1
         total_profit += order_profit
-        order_dts.append(order.created_at)
+        if not order.is_return:             # a return lowers the figures, it is not an order
+            total_orders += 1
+            order_dts.append(order.created_at)
         if order_total > largest_order_total:
             largest_order_total = order_total
 
@@ -6107,7 +6137,7 @@ def customer_detail_view(request, customer_id):
         month_entry['totals']['amount'] += order_total
         month_entry['totals']['qty'] += order_qty
         month_entry['totals']['profit'] += order_profit
-        month_entry['totals']['orders'] += 1
+        month_entry['totals']['orders'] += not order.is_return
         for method, amount in pay_break.items():
             month_entry['payments'][method] += amount
             payment_totals[method] += amount
@@ -6123,7 +6153,7 @@ def customer_detail_view(request, customer_id):
                 'date': day,
                 'orders': day_entry['orders'],
                 'totals': day_entry['totals'],
-                'order_count': len(day_entry['orders']),
+                'order_count': sum(not order.is_return for order in day_entry['orders']),
             })
 
         month_blocks.append({

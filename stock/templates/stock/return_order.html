@@ -1,0 +1,141 @@
+{% extends 'stock/base.html' %}
+{% load submissions %}
+{% block title %}Return from order #{{ order.id }}{% endblock %}
+{% block content %}
+<style>
+  .rt{ max-width:52rem; }
+  .rt h1{ margin:0; font-size:1.3rem; font-weight:800; }
+  .rt-sub{ margin-bottom:.8rem; font-size:.9rem; color:var(--app-muted); overflow-wrap:anywhere; }
+  .rt-list{ display:grid; gap:.5rem; }
+  .rt-line{ display:grid; grid-template-columns:56px minmax(0,1fr) 8.6rem 6.5rem 8.5rem; align-items:center; gap:.5rem .8rem; padding:.6rem .7rem;
+    background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .rt-line.is-on{ border-color:var(--app-accent); box-shadow:inset 3px 0 0 var(--app-accent); }
+  .rt-img{ width:56px; height:56px; object-fit:contain; border-radius:var(--app-radius-xs); background:var(--app-surface-2); display:flex; align-items:center; justify-content:center; }
+  .rt-name{ font-weight:700; font-size:.95rem; line-height:1.25; overflow-wrap:anywhere; }
+  .rt-meta{ font-size:.88rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .rt-step{ display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:.3rem; }
+  .rt-step button, .rt-step input, .rt-price input{ width:100%; height:44px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface); color:var(--app-text); font-variant-numeric:tabular-nums; }
+  .rt-step button{ font-size:1.3rem; font-weight:700; line-height:1; touch-action:manipulation; }
+  .rt-step button:disabled{ opacity:.35; }
+  .rt-step input{ text-align:center; font-size:1.1rem; font-weight:800; padding:0; }
+  .rt-price{ position:relative; display:block; margin:0; }
+  .rt-price span{ position:absolute; left:.6rem; top:50%; transform:translateY(-50%); color:var(--app-muted); }
+  .rt-price input{ padding:0 .6rem 0 1.5rem; text-align:right; font-weight:700; }
+  .rt-waste{ display:flex; align-items:center; gap:.5rem; min-height:44px; margin:0; font-size:.9rem; font-weight:600; }
+  .rt-waste input{ width:20px; height:20px; flex:none; }
+  .rt-form{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem 1rem; margin-top:1rem; padding:.9rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .rt-form label.k, .rt-form .k{ display:block; margin-bottom:.3rem; font-size:.9rem; font-weight:700; }
+  .rt-form .form-control, .rt-form .form-select{ min-height:44px; }
+  .rt-pay{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
+  .rt-pay label{ margin:0; }
+  .rt-pay input{ position:absolute; opacity:0; pointer-events:none; }
+  .rt-pay span{ display:flex; align-items:center; justify-content:center; min-height:42px; font-size:.92rem; font-weight:700; color:var(--app-muted); cursor:pointer; }
+  .rt-pay input:checked + span{ background:var(--app-text); color:var(--app-surface); }
+  .rt-pay input:focus-visible + span{ outline:2px solid var(--app-accent); outline-offset:-4px; }
+  .rt-bar{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; display:flex; align-items:center; justify-content:space-between; gap:.6rem .8rem;
+    margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+  .rt-bar strong{ display:block; font-size:1.15rem; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .rt-bar small{ font-size:.85rem; color:var(--app-muted); }
+  .rt-go{ display:flex; gap:.5rem; }
+  .rt-go .btn{ min-height:46px; min-width:7rem; font-weight:700; }
+  .rt input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+  .rt input[type=number]::-webkit-inner-spin-button, .rt input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  @media (max-width:767.98px){
+    .rt input:not([type=checkbox]):not([type=radio]), .rt select{ font-size:16px; }
+    .rt-line{ grid-template-columns:56px minmax(0,1fr) 6.5rem; }
+    .rt-name-cell{ grid-column:2 / -1; }
+    .rt-step{ grid-column:1 / 3; }
+    .rt-waste{ grid-column:1 / -1; min-height:36px; }
+    .rt-form{ grid-template-columns:minmax(0,1fr); }
+  }
+  @media (max-width:479.98px){
+    .rt-bar{ flex-wrap:wrap; }
+    .rt-bar > div:first-child{ display:flex; align-items:baseline; justify-content:space-between; width:100%; }
+    .rt-go{ width:100%; } .rt-go .btn{ flex:1 1 0; min-width:0; }
+  }
+</style>
+<div class="rt">
+  <h1>Return from order #{{ order.id }}</h1>
+  <div class="rt-sub">{{ order.customer.name|default:"Walk-in" }} &middot; {{ order.created_at|date:"j M Y H:i" }}{% if store %} &middot; into {{ store.name }}{% endif %}</div>
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% if all_back %}<div class="alert alert-info">Everything on this order was returned already.</div>{% endif %}
+
+  <form method="post" id="rt-form">
+    {% csrf_token %}{% submit_token %}
+    <div class="rt-list">
+      {% for l in lines %}
+      <article class="rt-line" data-left="{{ l.left }}" data-price="{{ l.unit_price|stringformat:'.2f' }}">
+        {% if l.image_url %}<img class="rt-img" src="{{ l.image_url }}" alt="" loading="lazy">{% else %}<div class="rt-img">&mdash;</div>{% endif %}
+        <div class="rt-name-cell">
+          <div class="rt-name">{{ l.label }}</div>
+          <div class="rt-meta">{{ l.quantity }} sold at &euro;{{ l.unit_price|floatformat:2 }}{% if l.is_sample %} &middot; sample{% endif %}{% if l.back %} &middot; {{ l.back }} returned{% endif %}</div>
+        </div>
+        <div class="rt-step" role="group" aria-label="Units returned: {{ l.label }}">
+          <button type="button" data-step="-1" aria-label="One less"{% if not l.left %} disabled{% endif %}>&minus;</button>
+          <input type="number" name="qty-{{ l.pk }}" value="{{ l.units }}" min="0" max="{{ l.left }}" step="1" inputmode="numeric" aria-label="Units returned"{% if not l.left %} disabled{% endif %}>
+          <button type="button" data-step="1" aria-label="One more"{% if not l.left %} disabled{% endif %}>+</button>
+        </div>
+        <label class="rt-price"><span>&euro;</span><input type="text" name="price-{{ l.pk }}" value="{{ l.price }}" inputmode="decimal" aria-label="Given back per unit"{% if not l.left %} disabled{% endif %}></label>
+        <label class="rt-waste"><input type="checkbox" name="damaged-{{ l.pk }}" value="1"{% if l.is_damaged %} checked{% endif %}{% if not l.left %} disabled{% endif %}> Cannot be sold</label>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="rt-form">
+      <div><label class="k" for="rt-reason">Reason</label>
+        <select class="form-select" id="rt-reason" name="reason" required><option value="">Choose</option>{% for r in reasons %}<option{% if r == chosen_reason %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div><span class="k">Give back by</span>
+        <div class="rt-pay" role="radiogroup" aria-label="Give back by">{% for code, label in methods %}<label><input type="radio" name="method" value="{{ code }}"{% if code == method %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></div>
+      <div style="grid-column:1 / -1;"><label class="k" for="rt-note">Note</label><input class="form-control" id="rt-note" name="note" maxlength="150" value="{{ note }}"></div>
+    </div>
+
+    <div class="rt-bar">
+      <div><strong id="rt-total">&euro;0.00</strong><small id="rt-units">0 units</small></div>
+      <div class="rt-go">
+        {% if can_exchange %}<button type="submit" name="exchange" value="1" class="btn btn-outline-primary" disabled>Exchange</button>{% endif %}
+        <button type="submit" class="btn btn-primary" disabled>Refund</button>
+      </div>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  const form = document.getElementById('rt-form');
+  const lines = Array.from(form.querySelectorAll('.rt-line'));
+  const go = Array.from(form.querySelectorAll('.rt-go button'));
+  const num = (v) => Number(String(v).replace(',', '.')) || 0;
+  function total() {
+    let units = 0, money = 0;
+    lines.forEach((line) => {
+      const qty = line.querySelector('[name^="qty-"]'), price = line.querySelector('[name^="price-"]');
+      const n = Math.min(Math.max(Math.floor(num(qty.value)), 0), Number(line.dataset.left));
+      if (qty.value !== '' && Number(qty.value) !== n) qty.value = n;
+      line.classList.toggle('is-on', n > 0);
+      line.querySelector('[data-step="-1"]').disabled = n === 0;
+      line.querySelector('[data-step="1"]').disabled = n >= Number(line.dataset.left);
+      units += n; money += n * num(price.value);
+    });
+    document.getElementById('rt-total').textContent = `€${money.toFixed(2)}`;
+    document.getElementById('rt-units').textContent = `${units} unit${units === 1 ? '' : 's'} back`;
+    go.forEach((b) => { b.disabled = !units; });
+  }
+  lines.forEach((line) => {
+    const qty = line.querySelector('[name^="qty-"]'), price = line.querySelector('[name^="price-"]');
+    line.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { qty.value = num(qty.value) + Number(b.dataset.step); total(); }));
+    qty.addEventListener('input', total); qty.addEventListener('focus', () => qty.select());
+    qty.addEventListener('blur', () => { if (qty.value === '') { qty.value = 0; total(); } });
+    price.addEventListener('input', total);
+    price.addEventListener('blur', () => {              // never more than was paid
+      price.value = Math.min(Math.max(num(price.value), 0), Number(line.dataset.price)).toFixed(2); total();
+    });
+  });
+  if (lines.length === 1 && Number(lines[0].dataset.left) === 1) lines[0].querySelector('[name^="qty-"]').value = 1;
+  form.addEventListener('submit', (e) => {
+    if (form.dataset.sent) { e.preventDefault(); return; }
+    form.dataset.sent = '1'; setTimeout(() => go.forEach((b) => { b.disabled = true; }), 0);
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  total();
+})();
+</script>
+{% endblock %}

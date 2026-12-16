@@ -33,6 +33,14 @@
   </div>
 {% endif %}
 
+{% if exchange %}
+  {# Opened from a return: what the new goods cost beyond the refund. #}
+  <div class="pedido-banner" role="status">
+    <span><strong>Exchange for return #{{ exchange.id }}</strong> &middot; &euro;{{ exchange.refund }} to use</span>
+    <strong id="exchange-due" aria-live="polite"></strong>
+  </div>
+{% endif %}
+
 <!-- 扫码 / 模糊搜索 -->
 <form id="scan-form" class="mb-3 position-relative">
   <div class="qi-label-row">
@@ -72,6 +80,7 @@
   <input type="hidden" name="items_json" id="items_json">
   <input type="hidden" name="payments_json" id="payments_json">
   <input type="hidden" name="charges_json" id="charges_json">
+  {% if exchange %}<input type="hidden" name="exchange_id" value="{{ exchange.id }}">{% endif %}
   <input type="hidden" name="pedido_draft_id" id="pedido_draft_id" value="{{ pedido_payload.draft_id|default:'' }}">
 
   <div class="operation-layout">
@@ -166,6 +175,7 @@
           <span class="review-label">Total</span>
           <strong id="review-total">EUR 0.00</strong>
         </div>
+        {% if exchange %}<div class="rv-split"><strong id="review-exchange"></strong></div>{% endif %}
 
         <div class="rv-facts">
           <div><span class="review-label">Customer</span><span class="review-modal-value" id="review-customer">—</span></div>
@@ -1185,6 +1195,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let modalSplit = false;        // this line's payment is split across methods
   let lastMethod = 'cash';       // sticky default for the next new line
 
+  // The return this sale is made against: its refund is used up first.
+  const exchangeEl = document.getElementById('exchange-payload');
+  const exchange = exchangeEl ? JSON.parse(exchangeEl.textContent) : null;
+
   function lineFinalUnit(item) {
     const f = (Number(item.base) || 0) - (Number(item.discount) || 0);
     return f > 0 ? f : 0;
@@ -1388,6 +1402,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const uniq = uniqueWarnings(warnings);
 
     summaryTotalAmount.textContent = formatMoney(total);
+    if (exchange) {
+      const due = total - Number(exchange.refund);
+      const text = due < 0 ? `Give back €${(-due).toFixed(2)} by ${exchange.method}` : `Customer pays €${due.toFixed(2)}`;
+      document.getElementById('exchange-due').textContent = text;
+      document.getElementById('review-exchange').textContent = text;
+    }
     summaryLineCount.textContent = `${cart.length} product${cart.length === 1 ? '' : 's'}`;
     barCount.textContent = `${cart.length} product${cart.length === 1 ? '' : 's'} · ${qty} pcs`;
     // Details live in the confirm dialog; the bar only flags that there is something to check.
@@ -1881,6 +1901,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCart();
   }
 
+  if (exchange && exchange.customer) {
+    customerSearch.value = exchange.customer.label;
+    customerIdInput.value = exchange.customer.id;
+    loadLastPrices(exchange.customer.id);
+  }
+
   // ===== 摄像头扫码 =====
   // The scanner library (~370KB) is only fetched the first time the camera is
   // actually used, so the POS page stays light on mobile data.
@@ -2143,6 +2169,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 {% if pedido_payload %}{{ pedido_payload|json_script:"pedido-payload" }}{% endif %}
+{% if exchange %}{{ exchange|json_script:"exchange-payload" }}{% endif %}
 
 {% include 'stock/_quick_import_modal.html' with mode='sell' %}
 {% endblock %}

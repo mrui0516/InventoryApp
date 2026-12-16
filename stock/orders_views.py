@@ -185,7 +185,7 @@ def load_orders(start, end, *, active_store, store_is_all, show_profit):
         .filter(Q(order__created_at__date__gte=start, order__created_at__date__lte=end)
                 | Q(order__isnull=True, date__date__gte=start, date__date__lte=end))
         .select_related('order__customer', 'order__store', 'order__created_by', 'product', 'customer')
-        .prefetch_related('product__images', 'order__payments', 'order__charges')
+        .prefetch_related('product__images', 'order__payments', 'order__charges', 'order__returns')
         .order_by('-business_at', '-order_id', '-id'),
         active_store, store_is_all))
     profit_map = (sale_profit_map_for_sale_ids([line.id for line in lines])
@@ -214,6 +214,8 @@ def load_orders(start, end, *, active_store, store_is_all, show_profit):
                 'store_name': order.store.name if (order and order.store_id) else '',
                 'sold_by': ((order.created_by.get_full_name() or order.created_by.username)
                             if order and order.created_by_id else ''),
+                'is_return': bool(order and order.is_return),
+                'return_of': order.return_of_id if order else None,
                 'created_at': created,
                 'day': created.date(),
                 'items': [],
@@ -295,7 +297,7 @@ def search_orders(orders, q):
 def filter_payment(orders, payment):
     if not payment:
         return orders
-    return [row for row in orders if row['pay'].get(payment, ZERO) > 0]
+    return [row for row in orders if row['pay'].get(payment, ZERO)]
 
 
 def filter_channel(orders, channel):
@@ -307,7 +309,7 @@ def filter_channel(orders, channel):
 
 def summarize(orders):
     amount = sum((row['amount'] for row in orders), ZERO)
-    count = len(orders)
+    count = sum(not row['is_return'] for row in orders)
     pay = defaultdict(Decimal)
     for row in orders:
         for method, value in row['pay'].items():
@@ -319,7 +321,7 @@ def summarize(orders):
     taken = sum(pay.values(), ZERO)
     for p in pay_display:
         # Whole-number share for the payment bar; widths only, not a figure.
-        p['share'] = round(float(p['amount']) / float(taken) * 100, 1) if taken else 0
+        p['share'] = round(float(p['amount']) / float(taken) * 100, 1) if taken > 0 and p['amount'] > 0 else 0
     return {
         'charges': sum((row.get('charges', ZERO) for row in orders), ZERO),
         'amount': amount,
@@ -337,7 +339,7 @@ def day_totals(orders):
     totals = defaultdict(lambda: {'orders': 0, 'qty': 0, 'amount': ZERO})
     for row in orders:
         bucket = totals[row['day']]
-        bucket['orders'] += 1
+        bucket['orders'] += not row['is_return']
         bucket['qty'] += row['qty']
         bucket['amount'] += row['amount']
     return totals

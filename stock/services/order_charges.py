@@ -92,7 +92,7 @@ def last_prices(customer_id):
         return {}
     rows = (Sale.objects
             .filter(Q(order__customer_id=customer_id)
-                    | Q(order__isnull=True, customer_id=customer_id))
+                    | Q(order__isnull=True, customer_id=customer_id), quantity__gt=0)
             .annotate(at=Coalesce('order__created_at', 'date'))
             .order_by('-at', '-id')
             .values_list('product_id', 'unit_price', 'at'))

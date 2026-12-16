@@ -81,7 +81,7 @@ def order_tender_amounts(order, subtotal, items):
     payments = list(order.payments.all())
     order_total = sum((payment.amount for payment in payments), Decimal('0.00'))
     charges = sum((c.amount for c in order.charges.all()), Decimal('0.00')) if order.pk else Decimal('0.00')
-    if payments and order_total > 0:
+    if payments and order_total:
         if abs(subtotal + charges - order_total) <= Decimal('0.01'):
             for payment in payments:
                 result[payment.method] += payment.amount
@@ -180,7 +180,8 @@ def compute_period_headline(month_start, period_end, selected_category_ids=None,
     sales_amount = agg["amount"] or Decimal("0.00")
     sales_qty = int(agg["qty"] or 0)
 
-    non_null_orders = sales_qs.filter(order__isnull=False).values("order_id").distinct().count()
+    # a return lowers the sales, it is not an order
+    non_null_orders = sales_qs.filter(order__isnull=False, order__is_return=False).values("order_id").distinct().count()
     null_order_sales = sales_qs.filter(order__isnull=True).count()
     order_count = non_null_orders + null_order_sales
     avg_ticket = (sales_amount / order_count) if order_count else Decimal("0.00")
@@ -345,13 +346,14 @@ def build_yearly_sales_overview(year, today, selected_category_ids=None, show_pr
         bucket["amount"] += line_total
         bucket["qty"] += row["quantity"]
         bucket["profit"] += line_profit
-        bucket["order_keys"].add(order_key)
+        if row["quantity"] > 0:             # a return is not an order
+            bucket["order_keys"].add(order_key)
+            year_order_keys.add(order_key)
 
         payment_totals[row["payment_method"] or "other"] += line_total
         year_amount += line_total
         year_qty += row["quantity"]
         year_profit += line_profit
-        year_order_keys.add(order_key)
 
     if show_profit and store is not None:
         for store_id, day, markup in transfer_margins(year_start, period_end,
@@ -454,6 +456,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
         line_profit = sale_profit_map.get(sale.id, {}).get("profit", Decimal("0.00"))
         order = sale.order
         order_key = f"order-{order.id}" if order else f"sale-{sale.id}"
+        counted = {order_key} if sale.quantity > 0 else set()      # a return is not an order
         customer = order.customer if order and order.customer_id else sale.customer
         product = sale.product
         kind = "revenda" if (customer and customer.kind == "revenda") else "retail"
@@ -462,7 +465,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
         channel_bucket["amount"] += line_total
         channel_bucket["qty"] += sale.quantity
         channel_bucket["profit"] += line_profit
-        channel_bucket["order_keys"].add(order_key)
+        channel_bucket["order_keys"].update(counted)
         if customer:
             channel_bucket["customer_ids"].add(customer.id)
         if channel and kind != channel:
@@ -476,7 +479,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
         business_day = timezone.localtime(business_at).date()
         daily_totals[business_day] += line_total
         daily_qty_totals[business_day] += sale.quantity
-        order_keys.add(order_key)
+        order_keys.update(counted)
 
         store_obj = sale.store
         store_bucket = store_buckets.setdefault(
@@ -493,7 +496,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
         store_bucket["amount"] += line_total
         store_bucket["qty"] += sale.quantity
         store_bucket["profit"] += line_profit
-        store_bucket["order_keys"].add(order_key)
+        store_bucket["order_keys"].update(counted)
 
         if customer:
             customer_bucket = customer_buckets.setdefault(
@@ -510,11 +513,11 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
             customer_bucket["amount"] += line_total
             customer_bucket["qty"] += sale.quantity
             customer_bucket["profit"] += line_profit
-            customer_bucket["order_keys"].add(order_key)
+            customer_bucket["order_keys"].update(counted)
         else:
             walk_in_amount += line_total
             walk_in_qty += sale.quantity
-            walk_in_order_keys.add(order_key)
+            walk_in_order_keys.update(counted)
 
         product_bucket = product_buckets.setdefault(
             product.id,
@@ -534,7 +537,9 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
         product_bucket["amount"] += line_total
         product_bucket["qty"] += sale.quantity
         product_bucket["profit"] += line_profit
-        product_bucket["order_keys"].add(order_key)
+        product_bucket["order_keys"].update(counted)
+        if sale.quantity < 0:
+            continue                        # neither a day it sold nor its last sale
         product_bucket["sale_days"].add(business_day)
         if business_at < product_bucket["first_sold_at"]:
             product_bucket["first_sold_at"] = business_at
@@ -798,7 +803,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
             for row in (
                 _apply_store(Sale.objects, store)
                 .annotate(business_at=Coalesce("order__created_at", "date"))
-                .filter(product_id__in=inventory_product_ids)
+                .filter(product_id__in=inventory_product_ids, quantity__gt=0)
                 .values("product_id")
                 .annotate(last_sold_at=Max("business_at"))
             )

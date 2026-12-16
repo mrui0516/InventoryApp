@@ -46,8 +46,8 @@ def customer_panel(request, customer_id):
 
     return render(request, 'stock/panels/customer.html', {
         'customer': customer,
-        'order_count': orders.count(),
-        'last_order': recent[0] if recent else None,
+        'order_count': orders.filter(is_return=False).count(),
+        'last_order': next((o for o in recent if not o.is_return), None),
         'recent': recent,
         'top': top,
         'spent': spent,

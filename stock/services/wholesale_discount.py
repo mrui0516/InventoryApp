@@ -73,7 +73,7 @@ def _last_sale_gap(customer_id):
     from ..models import Sale
     lines = (Sale.objects
              .filter(Q(order__customer_id=customer_id) | Q(order__isnull=True, customer_id=customer_id),
-                     is_sample=False)
+                     is_sample=False, quantity__gt=0)
              .annotate(at=Coalesce('order__created_at', 'date'))
              .select_related('product__category', 'product__concentration')
              .order_by('-at', '-id'))

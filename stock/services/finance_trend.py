@@ -145,7 +145,7 @@ def stock_money(trend, store=None, today=None):
     old = dict(held.order_by().values_list('product').annotate(first=Min('date')).filter(first__date__lt=since)
                .values_list('product', 'first'))
     sold = set(finance._in_shop(Sale.objects, store).annotate(at=Coalesce('order__created_at', 'date'))
-               .filter(at__date__gte=since).values_list('product_id', flat=True))
+               .filter(at__date__gte=since, quantity__gt=0).values_list('product_id', flat=True))
     idle_ids = set(old) - sold
     idle = sum((value or ZERO for product_id, value in
                 held.order_by().values_list('product').annotate(total=Sum(COST)) if product_id in idle_ids), ZERO)

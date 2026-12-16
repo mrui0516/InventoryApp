@@ -17,6 +17,12 @@ class SaleOrder(models.Model):
     card_fee = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     note = models.CharField(max_length=200, blank=True, null=True)
+    # Goods brought back (services/returns.py): lines with a negative quantity.
+    is_return = models.BooleanField(default=False, db_index=True)
+    return_of = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='returns')
+    # A sale paid partly with the refund of that return.
+    exchange_return = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='exchange_sales')
     # Who rang it up (2026-12-16 on; empty on older orders).
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
@@ -45,7 +51,8 @@ class Sale(models.Model):  # 可保留表名不改
     product = models.ForeignKey('Product', on_delete=models.CASCADE, db_index=True)
     store = models.ForeignKey('Store', on_delete=models.SET_NULL, null=True, blank=True, db_index=True, related_name='sales')
     customer = models.ForeignKey('Customer', on_delete=models.SET_NULL, null=True, blank=True)
-    quantity = models.PositiveIntegerField(validators=[MaxValueValidator(1000), MinValueValidator(1)])
+    # negative on a return
+    quantity = models.IntegerField(validators=[MaxValueValidator(1000), MinValueValidator(-1000)])
     # ✅ 字段更名：sale_price -> unit_price（语义更清晰）
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     # True FIFO cost of the units this line consumed, captured at sale time so profit
@@ -54,6 +61,11 @@ class Sale(models.Model):  # 可保留表名不改
     cost_basis = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     # The shop's opened sample, sold in store at a price typed at the till.
     is_sample = models.BooleanField(default=False)
+    # On a return: the sale line brought back, and whether it went to waste
+    # instead of back on the shelf.
+    return_of = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='returned_lines')
+    damaged = models.BooleanField(default=False)
     payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES)
     date = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -110,7 +122,7 @@ class SaleOrderPayment(models.Model):
     """
     order = models.ForeignKey(SaleOrder, on_delete=models.CASCADE, related_name='payments')
     method = models.CharField(max_length=10, choices=Sale.PAYMENT_METHOD_CHOICES)
-    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    amount = models.DecimalField(max_digits=12, decimal_places=2)      # negative: given back on a return
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

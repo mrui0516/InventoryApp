@@ -650,10 +650,11 @@ def month_cash(start, end, store=None):
 
     tenders = (_in_shop(SaleOrderPayment.objects.filter(order__created_at__date__gte=start,
                                                         order__created_at__date__lte=end), store, 'order__store')
-               .values('method').annotate(total=Sum('amount')))
+               .values('method', 'order__is_return').annotate(total=Sum('amount')))
     sales = {'cash': ZERO, 'bank': ZERO}
+    refunds = {'cash': ZERO, 'bank': ZERO}
     for row in tenders:
-        sales['cash' if row['method'] == 'cash' else 'bank'] += row['total']
+        (refunds if row['order__is_return'] else sales)['cash' if row['method'] == 'cash' else 'bank'] += row['total']
     # orders from before payments were recorded, and sales with no order
     legacy = (_in_shop(Sale.objects.filter(order__payments__isnull=True), store)
               .annotate(at=Coalesce('order__created_at', 'date'))
@@ -661,6 +662,8 @@ def month_cash(start, end, store=None):
     for sale in legacy.only('unit_price', 'quantity', 'payment_method'):
         sales['cash' if sale.payment_method == 'cash' else 'bank'] += sale.unit_price * sale.quantity
     line('Sales', sales['cash'], sales['bank'])
+    if any(refunds.values()):
+        line('Refunds', refunds['cash'], refunds['bank'])
 
     collected = {'cash': ZERO, 'bank': ZERO}
     payments = _in_shop(ARPayment.objects.filter(created_at__date__gte=start, created_at__date__lte=end),

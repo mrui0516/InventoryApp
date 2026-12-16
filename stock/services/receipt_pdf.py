@@ -32,7 +32,7 @@ def valid_pt_nif(nif):
 
 def build_receipt_pdf(*, profile, order_id, created_label, store_name, customer_name,
                       customer_phone, customer_nif, lines, total, payments, footer_note='',
-                      charges=()):
+                      charges=(), return_of=None, is_return=False):
     """``lines``: dicts with title, barcode, quantity, unit_price, line_total.
     ``payments``: (method code, amount) pairs from the order's payment split.
     ``charges``: (label, amount) pairs - shipping and fees, under the goods.
@@ -41,7 +41,10 @@ def build_receipt_pdf(*, profile, order_id, created_label, store_name, customer_
     right = [f'N.º {order_id}', f'Data: {created_label}']
     if store_name:
         right.append(f'Loja: {store_name}')
-    story = [doc_pdf.shop_header(profile, style, 'RECIBO', right), Spacer(1, 7)]
+    name = 'Devolução' if is_return else 'Recibo'
+    if return_of:
+        right.append(f'Venda N.º {return_of}')
+    story = [doc_pdf.shop_header(profile, style, name.upper(), right), Spacer(1, 7)]
 
     customer = doc_pdf.party_block(style, [
         ('Cliente', customer_name),
@@ -64,13 +67,14 @@ def build_receipt_pdf(*, profile, order_id, created_label, store_name, customer_
         summary.append(('Produtos', money(goods)))
         for label, amount in charges:
             summary.append((label, money(amount)))
+    paid = 'Devolvido' if is_return else 'Pago'
     for method, amount in payments:
-        summary.append((f"Pago em {PT_PAYMENT.get(method, (method or 'outro').title())}"
-                        if method != 'mbway' else 'Pago por MB WAY', money(amount)))
+        summary.append((f"{paid} em {PT_PAYMENT.get(method, (method or 'outro').title())}"
+                        if method != 'mbway' else f'{paid} por MB WAY', money(amount)))
     story.append(doc_pdf.totals_table(style, summary, ('TOTAL', money(total))))
 
     if footer_note:
         story += [Spacer(1, 14), Paragraph(doc_pdf.esc(footer_note), style['note'])]
-    return doc_pdf.build(story, title=f'Recibo {order_id}',
+    return doc_pdf.build(story, title=f'{name} {order_id}',
                          author=getattr(profile, 'name', '') or 'Recibo',
-                         footer=f'Recibo N.º {order_id}')
+                         footer=f'{name} N.º {order_id}')

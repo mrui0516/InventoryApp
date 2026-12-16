@@ -60,7 +60,7 @@ def overview(state='', query=''):
     sales = {row['order__customer']: row for row in Sale.objects.filter(order__customer_id__in=ids)
              .values('order__customer')
              .annotate(total=Sum(_money()), month=Sum(_money(), filter=Q(order__created_at__date__gte=month_start)))}
-    last_sale = dict(SaleOrder.objects.filter(customer_id__in=ids).values('customer')
+    last_sale = dict(SaleOrder.objects.filter(customer_id__in=ids, is_return=False).values('customer')
                      .annotate(last=Max('created_at')).values_list('customer', 'last'))
     asked = dict(RestockRequest.objects.filter(Q(customer_id__in=ids) | Q(requested_by_id__in=user_ids),
                                                created_at__gte=now - timedelta(days=90))

@@ -637,8 +637,15 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 
 - `SaleOrder.created_by`：收银和补录时写入；旧单为空，页面不显示。
 - `InboundLog`（`services/inbound_log.py` 的 `record(user, action, order, summary, ref)`）：`order` 外键 SET_NULL，另存 `order_ref` 编号，所以取消、删除后仍能按编号查到。
-- `StockAdjustmentLog` 加 `reason`、`note`、`store`、`cost`（件数差 × 进价，损失为负）。三个改库存接口都经过 `_adjust_reason(data)`，没有原因返回 400。`stock_ops.last_cost(product)` 给补回的件数定价。
+- `StockAdjustmentLog` 加 `reason`、`note`、`store`、`cost`（件数差 × 进价，存正数，Audit 按增减显示正负）。三个改库存接口都经过 `_adjust_reason(data)`，没有原因返回 400。`stock_ops.last_cost(product)` 给补回的件数定价。
 - 侧栏图标是 `_nav_icons.html` 里的一组 SVG symbol，`base.html` 用 `<use href="#ni-...">` 引用，不加外部请求。
+
+### 5.0d 退货与换货（2026-12-16，迁移 0100）
+
+- 服务 `services/returns.py`，视图 `returns_views.py`。`SaleOrder.is_return`、`return_of`、`exchange_return`；`Sale.return_of`、`damaged`；`Sale.quantity` 改为可负的 `IntegerField`（SQLite 会重建 `stock_sale` 表），`SaleOrderPayment.amount` 可为负。
+- 报表都是对 `Sale` / `SaleOrderPayment` 求和，负数行自动抵减。**新写的统计要注意**：数订单用 `is_return=False`，看"最后一次卖出 / 上次售价"用 `quantity__gt=0`。
+- 退货行总有 `cost_basis`（负数；报废为 0）。没有 `cost_basis` 的旧单走 FIFO 重放时，退回的件数按退货成本插回队首（`profit.unit_costs_returned`），`DailySalesSummary` 同理。
+- 换货：`settle_exchange` 把退款改记到新单的付款方式上，净额就是实收实付；`card_fees.record` 用抵扣后的金额。
 
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 

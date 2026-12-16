@@ -76,6 +76,12 @@ def _restore_current_stock(line_items, store=None):
         restore_stock_fifo(product, quantity_to_restore, store)
 
 
+def _refuse_with_returns(order):
+    back = order.returns.order_by('id').first() if order is not None else None
+    if back is not None:
+        raise ValidationError(f'Goods of this order were returned: delete return #{back.pk} first.')
+
+
 def log_sale_order_change(*, order, order_id_snapshot, action, changed_by, reason, before_data, after_data):
     return SaleOrderChangeLog.objects.create(
         order=order,
@@ -94,6 +100,9 @@ def save_sale_order_correction(*, order, customer, note, order_datetime, line_it
     # order_charges.parse_charges. None leaves the existing ones untouched.
     if not line_items:
         raise ValidationError("Add at least one product line before saving the order.")
+    if order is not None and order.is_return:
+        raise ValidationError('A return is not edited: delete it and record it again.')
+    _refuse_with_returns(order)
 
     before_data = snapshot_sale_order(order)
     action = 'update' if order else 'create'
@@ -193,6 +202,7 @@ def save_sale_order_correction(*, order, customer, note, order_datetime, line_it
 
 @transaction.atomic
 def delete_sale_order_correction(*, order, changed_by, reason):
+    _refuse_with_returns(order)
     before_data = snapshot_sale_order(order)
     order_id_snapshot = order.id
     previous_line_items = [
@@ -203,7 +213,10 @@ def delete_sale_order_correction(*, order, changed_by, reason):
         for item in order.items.select_related('product').order_by('id')
     ]
 
-    if order.affects_stock:
+    if order.is_return:
+        from .returns import undo_stock
+        undo_stock(order, changed_by)
+    elif order.affects_stock:
         _restore_current_stock(previous_line_items, order.store)
     order.delete()
 

@@ -88,6 +88,7 @@
       background:#fff;
     }
     .a4-items table{margin-bottom:0}
+    @media screen and (max-width:575.98px){ .a4-items{overflow-x:auto;} .a4-items table{min-width:30rem;} }
     .a4-items thead th{
       background:#f4f7fb;
       color:#223246;
@@ -183,12 +184,16 @@
   </style>
 
   {% if not print_mode %}
-    {% if order.created_by %}<div class="d-print-none mb-2">Sold by <b>{{ order.created_by.get_full_name|default:order.created_by.username }}</b> &middot; {{ order.created_at|date:"j M Y H:i" }}</div>{% endif %}
+    {% if order.created_by %}<div class="d-print-none mb-2">{% if order.is_return %}Taken back{% else %}Sold{% endif %} by <b>{{ order.created_by.get_full_name|default:order.created_by.username }}</b> &middot; {{ order.created_at|date:"j M Y H:i" }}</div>{% endif %}
+    {% if order.return_of_id %}<div class="d-print-none mb-2">Return of <a href="{% url 'sale_order_detail' order.return_of_id %}">order #{{ order.return_of_id }}</a></div>{% endif %}
+    {% if order.exchange_return_id %}<div class="d-print-none mb-2">In exchange for <a href="{% url 'sale_order_detail' order.exchange_return_id %}">return #{{ order.exchange_return_id }}</a></div>{% endif %}
+    {% for back in order.returns.all %}<div class="d-print-none mb-2">Goods came back: <a href="{% url 'sale_order_detail' back.id %}">return #{{ back.id }}</a>, {{ back.created_at|date:"j M Y H:i" }}</div>{% endfor %}
     <div class="d-print-none mb-3 receipt-actions">
       {% if can_print_receipt %}
         <a href="{{ print_a4_url }}" target="_blank" rel="noopener" class="btn btn-primary">Print A4</a>
         <a href="{{ print_pos_url }}" target="_blank" rel="noopener" class="btn btn-secondary">Print POS (48mm)</a>
       {% endif %}
+      {% if not order.is_return %}<a href="{% url 'sale_order_return' order.id %}" class="btn btn-outline-secondary">Return or exchange</a>{% endif %}
       {% if can_admin_correct %}
         {# Correcting starts from the order you are looking at, instead of     #}
         {# going to the audit page and finding the same order again.          #}
@@ -216,7 +221,7 @@
           </div>
         </div>
         <div class="a4-head-box">
-          <div class="a4-head-label">Receipt</div>
+          <div class="a4-head-label">{% if order.is_return %}Return{% else %}Receipt{% endif %}</div>
           <div class="a4-head-value">#{{ order.id }}</div>
           <div class="small text-muted mt-2">Printed {{ order.created_at|date:"d/m/Y H:i" }}</div>
         </div>
@@ -323,7 +328,7 @@
         <div class="pos-center pos-sub">{{ shop.phone|default:"(+351) 000 000 000" }}</div>
         <div class="pos-center pos-sep">------------------------------</div>
 
-        <div class="pos-row"><div>Receipt</div></div>
+        <div class="pos-row"><div>{% if order.is_return %}Devolução{% if order.return_of_id %} da venda #{{ order.return_of_id }}{% endif %}{% else %}Receipt{% endif %}</div></div>
         <div class="pos-row"><div>No.: #{{ order.id }}</div></div>
         <div class="pos-row"><div>Date: {{ order.created_at|date:"d/m/Y H:i" }}</div></div>
         {% if order.customer %}

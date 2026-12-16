@@ -52,7 +52,7 @@
           <tbody>
             {% for o in orders %}
             <tr>
-              <td>{{ o.customer_name }}</td>
+              <td>{{ o.customer_name }}{% if o.is_return %}<span class="ch-tag ret">Return</span>{% endif %}</td>
               <td class="num" data-label="">{{ o.created_hhmm }}</td>
               <td class="num" data-label="Items">{{ o.item_count }}</td>
               <td data-label="">{{ o.payment_label }}</td>
@@ -60,7 +60,7 @@
               <td>
                 <div class="actions">
                   <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#order-modal-{{ o.order_id }}">View</button>
-                  <a href="{% url 'sale_order_detail' o.order_id %}" class="btn btn-sm btn-outline-primary">Print</a>
+                  <a href="{% url 'sale_order_detail' o.order_id %}" class="btn btn-sm btn-outline-primary">Open</a>
                 </div>
               </td>
             </tr>
@@ -88,7 +88,7 @@
   <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Order #{{ o.order_id }}</h5>
+        <h5 class="modal-title">{% if o.is_return %}Return{% else %}Order{% endif %} #{{ o.order_id }}</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">

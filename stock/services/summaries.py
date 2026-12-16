@@ -28,6 +28,8 @@ def recalc_summary_for_date(day: date):
     events = purchase_events + sale_events
     events.sort(key=lambda event: (event[1], 0 if event[0] == "in" else 1, event[5]))
 
+    from .profit import unit_costs_returned
+    returned_cost = unit_costs_returned(day)
     stock_batches = defaultdict(list)
     total_sales = Decimal("0.00")
     total_cost = Decimal("0.00")
@@ -40,6 +42,10 @@ def recalc_summary_for_date(day: date):
 
         remaining = quantity
         line_cost = Decimal("0.00")
+        if quantity < 0:                   # a return: its cost comes back with it
+            unit_cost = returned_cost.get(_event_id) or Decimal("0.00")
+            stock_batches[product_id].insert(0, [-quantity, unit_cost])
+            line_cost = unit_cost * quantity
 
         while remaining > 0 and stock_batches[product_id]:
             batch_quantity, batch_cost = stock_batches[product_id][0]
@@ -57,10 +63,6 @@ def recalc_summary_for_date(day: date):
             total_sales += (amount or Decimal("0.00")) * quantity
             total_cost += line_cost
             total_items += quantity
-
-    if total_items == 0:
-        DailySalesSummary.objects.filter(date=day).delete()
-        return None
 
     summary, _created = DailySalesSummary.objects.update_or_create(
         date=day,

@@ -23,7 +23,7 @@
       <span>{{ sale.created_at|date:"Y-m-d H:i" }}</span>
       <span>{{ sale.total_items }} un.</span>
       <b class="wc-money">&euro;{{ sale.total_amount|floatformat:2 }}</b>
-      <span class="wc-status">Concluída</span>
+      <span class="wc-status">{% if sale.is_return %}Devolução{% else %}Concluída{% endif %}</span>
     </a>
   {% empty %}
     <p class="wc-empty">Ainda não há compras.</p>
