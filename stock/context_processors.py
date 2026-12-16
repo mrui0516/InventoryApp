@@ -20,6 +20,16 @@ def _waiting(user, store):
             'restock_waiting': len(arrived_rows())}
 
 
+def company(request):
+    """Whose installation this is (Settings -> Shop settings): the name, its first
+    word and the rest as the menu writes them, and the logo."""
+    from .models import BusinessSettings
+    row = BusinessSettings.current()
+    first, _, rest = row.company.partition(' ')
+    return {'company': {'name': row.company, 'first': first, 'rest': rest,
+                        'logo': row.company_logo.url if row.company_logo else ''}}
+
+
 def phone_prefixes(request):
     from .services.contacts import PREFIXES
     return {'phone_prefixes': PREFIXES}

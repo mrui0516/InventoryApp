@@ -174,9 +174,10 @@ def check_login(request, phone, password):
 
 
 def shop_name():
-    """The portal's name (Settings -> Shop settings), 'Scentory B2B' by default."""
+    """The portal's name (Settings -> Shop settings), the company's name by default."""
     from ..models import BusinessSettings
-    return BusinessSettings.current().portal_name or 'Scentory B2B'
+    row = BusinessSettings.current()
+    return row.portal_name or row.company
 
 
 TRACKED = {'catalog', 'wholesale_cart', 'wholesale_orders', 'wholesale_order', 'wholesale_sale'}

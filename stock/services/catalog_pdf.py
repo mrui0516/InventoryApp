@@ -149,7 +149,7 @@ def _brand_logo(name):
 
 
 def build_catalog_pdf(brand_groups, *, price_mode='retail', include_images=True,
-                      legend='', shop_name='KHAN PERFUME'):
+                      legend='', shop_name=''):
     """Render the grouped products to PDF bytes.
 
     ``brand_groups`` is ``{brand: [products]}`` where each product already

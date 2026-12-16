@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.urls import reverse
 
-from stock.models import CartLine, InboundOrder, InboundPendingItem, OrderRequest, PedidoDraft, ProductContent, Supplier
+from stock.models import PrintProfile, CartLine, InboundOrder, InboundPendingItem, OrderRequest, PedidoDraft, ProductContent, Supplier
 from stock.services.wholesale_cart import add_to_cart
 from stock.services.wholesale_orders import complete_from_sale
 from stock.test_wholesale_orders import PagesMixin
@@ -61,6 +61,8 @@ class ThePedidoTests(FlowMixin):
 class TheCustomerSideTests(FlowMixin):
     def test_after_sending_the_customer_is_told_what_happens(self):
         order = self._send()
+        PrintProfile.get_for_store(order.pedido.store if order.pedido else None)
+        PrintProfile.objects.update(phone="(+351) 920 106 263")
         page = self.client.get(reverse("wholesale_order", args=[order.public_id]))
         self.assertContains(page, "Vamos confirmar o stock")
         self.assertContains(page, "920 106 263")

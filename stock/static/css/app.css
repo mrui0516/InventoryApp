@@ -1,5 +1,5 @@
 /* ==========================================================================
-   app.css — KHAN PERFUME ERP shared design system
+   app.css — ERP shared design system
    Dense, data-forward look: subtle borders over heavy shadows, tight radii,
    compact spacing. Single source of truth for design tokens + shared
    components. Loaded after bootstrap.min.css in base.html.
@@ -169,11 +169,13 @@ img{ height:auto; }
   border-right:1px solid rgba(255,255,255,.06);
 }
 .erp-brand{
-  display:flex; align-items:baseline; gap:.3rem;
+  display:flex; align-items:center; gap:.6rem;
   padding:1.05rem 1.2rem; text-decoration:none;
   font-weight:800; font-size:1.1rem; letter-spacing:.04em; color:#fff;
   border-bottom:1px solid rgba(255,255,255,.14);
 }
+.erp-brand b{ text-transform:uppercase; min-width:0; overflow-wrap:anywhere; line-height:1.2; }
+.erp-brand img{ width:36px; height:36px; flex:none; object-fit:contain; padding:3px; border-radius:8px; background:#fff; }
 .erp-brand span{ font-weight:600; font-size:.92rem; color:#7cc4f7; letter-spacing:.02em; }
 .erp-store{ padding:.7rem .9rem .75rem; }
 .erp-store-k{ margin-bottom:.3rem; font-size:.85rem; font-weight:700; color:#d6d3d1; }
@@ -240,7 +242,7 @@ img{ height:auto; }
   }
   /* The brand gives way first (one line, ellipsis) so the bell and the store
      always fit on a 360px phone. */
-  .erp-topbar-brand{ color:#fff; font-weight:800; text-decoration:none; letter-spacing:.03em;
+  .erp-topbar-brand{ color:#fff; text-transform:uppercase; font-weight:800; text-decoration:none; letter-spacing:.03em;
                      flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .erp-burger{
     background:transparent; border:1px solid rgba(255,255,255,.3); color:#fff;
@@ -473,9 +475,10 @@ body.anon .erp-content{
   padding:1.6rem 1.5rem;
 }
 .auth-brand{
-  display:flex; align-items:baseline; gap:.3rem; justify-content:center;
+  text-align:center; overflow-wrap:anywhere; text-transform:uppercase;
   font-weight:800; font-size:1.15rem; letter-spacing:.05em; color:var(--app-text);
 }
+.auth-logo{ display:block; width:72px; height:72px; margin:0 auto .7rem; object-fit:contain; }
 .auth-brand span{ font-weight:600; font-size:.95rem; color:var(--app-accent); }
 .auth-title{
   margin:.9rem 0 1.1rem; text-align:center;

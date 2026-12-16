@@ -7650,6 +7650,9 @@ class PedidoViewTests(TestCase):
         self.assertEqual(sent['customer_address'], 'Rua Nova 3, 2700-123 Amadora')
 
     def test_the_payment_instructions_come_from_the_print_profile(self):
+        from .models import PrintProfile
+        PrintProfile.get_for_store(None)
+        PrintProfile.objects.update(payment_info='MB WAY 900 000 000 / IBAN PT50')
         sent = self._captured()
         self.assertIn('MB WAY', sent['payment_info'])
         self.assertIn('IBAN', sent['payment_info'])

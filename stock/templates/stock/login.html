@@ -3,7 +3,8 @@
 
 {% block content %}
 <div class="auth-card">
-  <div class="auth-brand">KHAN<span>PERFUME</span></div>
+  {% if company.logo %}<img class="auth-logo" src="{{ company.logo }}" alt="">{% endif %}
+  <div class="auth-brand"><b>{{ company.first }}{% if company.rest %} <span>{{ company.rest }}</span>{% endif %}</b></div>
   <div class="auth-title">Staff sign in</div>
 
   <form method="post" novalidate>

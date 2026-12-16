@@ -3,10 +3,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>{% block title %}Inventory System{% endblock %}</title>
+  <title>{% block title %}Inventory{% endblock %} &middot; {{ company.name }}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ company.name }}">
+  {% if company.logo %}<link rel="icon" type="image/png" href="{{ company.logo }}"><link rel="apple-touch-icon" href="{{ company.logo }}">{% endif %}
 
   <link rel="stylesheet" href="{% static_v 'css/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
@@ -43,7 +45,7 @@
     <header class="erp-topbar">
       <button class="erp-burger" type="button" aria-label="Toggle navigation"
               onclick="document.body.classList.toggle('erp-nav-open')">&#9776;</button>
-      <a class="erp-topbar-brand" href="{% url 'home' %}">KHAN PERFUME</a>
+      <a class="erp-topbar-brand" href="{% url 'home' %}">{{ company.name }}</a>
       {% if user|is_manager_user %}
         <button type="button" class="erp-bell" data-bs-toggle="offcanvas" data-bs-target="#alertsPanel"
                 aria-controls="alertsPanel" aria-label="Low stock alerts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="erp-bell-n js-alert-n" hidden></span></button>
@@ -67,7 +69,7 @@
 
     {% if user.is_authenticated %}{% include "stock/_nav_icons.html" %}{% endif %}
     <aside class="erp-sidebar" id="erpSidebar">
-      <a class="erp-brand" href="{% url 'home' %}">KHAN<span>PERFUME</span></a>
+      <a class="erp-brand" href="{% url 'home' %}">{% if company.logo %}<img src="{{ company.logo }}" alt="">{% endif %}<b>{{ company.first }}{% if company.rest %} <span>{{ company.rest }}</span>{% endif %}</b></a>
 
       {% if user.is_authenticated %}
         <div class="erp-store">
@@ -211,7 +213,7 @@
 
       {% if user.is_authenticated %}
       <footer class="text-center text-muted py-4">
-        &copy; 2025 KHAN PERFUME
+        &copy; {% now "Y" %} {{ company.name }}
       </footer>
       {% endif %}
     </main>

@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from .forms import PrintProfileForm, StoreForm
 from .models import Category, PrintProfile, Store
 from .permissions import admin_required
+from .services.brand_logo import clean_logo
 from .stores import ACTIVE_STORE_SESSION_KEY, ALL_STORES, can_switch_store, resolve_active_store
 
 
@@ -79,8 +80,22 @@ def business_settings_view(request):
             share_markup = number(request.POST.get('purchase_share_markup'), 0, 1000)
         except (InvalidOperation, ValueError):
             errors.append('Enter the purchase share markup in euro, e.g. 0.')
+        name = ' '.join((request.POST.get('company_name') or '').split())[:60]
+        logo = None
+        if request.FILES.get('company_logo'):
+            try:
+                logo = clean_logo(request.FILES['company_logo'])
+            except ValueError as e:
+                errors.append(str(e))
         if not errors:
             with transaction.atomic():
+                if name:
+                    settings_row.company_name = name
+                old_logo = settings_row.company_logo.name
+                if logo is not None:
+                    settings_row.company_logo.save('logo.png', logo, save=False)
+                elif request.POST.get('remove_logo') == '1':
+                    settings_row.company_logo = ''
                 for shop in shops:
                     if fees.get(shop.id) is not None and fees[shop.id] != shop.card_fee_pct:
                         shop.card_fee_pct = fees[shop.id]
@@ -92,12 +107,12 @@ def business_settings_view(request):
                 payer = next((s for s in shops if str(s.id) == request.POST.get('purchasing_store')), None)
                 if payer is not None:
                     settings_row.purchasing_store = payer
-                if (request.POST.get('portal_name') or '').strip():
+                if 'portal_name' in request.POST:
                     settings_row.portal_name = request.POST['portal_name'].strip()[:60]
                 if 'wholesale_store' in request.POST:
                     settings_row.wholesale_store = next(
                         (s for s in shops if str(s.id) == request.POST.get('wholesale_store')), None)
-                settings_row.save(update_fields=['transfer_markup', 'purchase_share_markup', 'purchasing_store',
+                settings_row.save(update_fields=['company_name', 'company_logo', 'transfer_markup', 'purchase_share_markup', 'purchasing_store',
                                                  'wholesale_store', 'portal_name', 'updated_at'])
                 for (store_id, cat_id), amount in new_targets.items():
                     row = targets.get((store_id, cat_id))
@@ -109,6 +124,8 @@ def business_settings_view(request):
                     elif row.monthly_amount != amount:
                         row.monthly_amount = amount
                         row.save(update_fields=['monthly_amount', 'updated_at'])
+            if old_logo and old_logo != settings_row.company_logo.name:
+                settings_row.company_logo.storage.delete(old_logo)
             messages.success(request, 'Shop settings saved.')
             return redirect('business_settings')
 
@@ -133,6 +150,10 @@ def business_settings_view(request):
 @admin_required
 def print_profile_edit_view(request):
     active_store, store_is_all = resolve_active_store(request)
+    # A link from Shop settings names the shop, whichever one is being viewed.
+    asked = request.GET.get('store', '')
+    if asked.isdigit() and can_switch_store(request.user):
+        active_store = Store.objects.filter(pk=asked).first() or active_store
     target_store = active_store or Store.get_default()
     profile = PrintProfile.get_for_store(target_store)
     next_url = request.GET.get('next', '').strip() or request.POST.get('next', '').strip() or reverse('dashboard')

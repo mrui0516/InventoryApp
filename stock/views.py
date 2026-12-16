@@ -9,8 +9,9 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.text import slugify
 
-from .models import Product
+from .models import BusinessSettings, Product
 from .permissions import has_manager_access, manager_required
 
 
@@ -106,7 +107,7 @@ def download_db_backup(request):
 
     stamp = timezone.localtime().strftime('%Y%m%d-%H%M%S')
     resp = HttpResponse(data, content_type='application/octet-stream')
-    resp['Content-Disposition'] = f'attachment; filename="scentory-db-{stamp}.sqlite3"'
+    resp['Content-Disposition'] = f'attachment; filename="{slugify(BusinessSettings.current().company) or 'inventory'}-db-{stamp}.sqlite3"'
     return resp
 
 

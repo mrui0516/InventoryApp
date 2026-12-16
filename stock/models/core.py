@@ -24,9 +24,8 @@ class Store(models.Model):
                                        verbose_name='Card fee (%)')
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # Which categories this store actually sells. Khan Perfume carries perfume
-    # and phone accessories; Scentory is perfume only, and its staff should not
-    # be wading through phone cases at the till. Left empty the store sells
+    # Which categories this store actually sells: a perfume-only shop's staff
+    # should not be wading through phone cases at the till. Left empty the store sells
     # everything, so adding a category later is a tick box, not a code change.
     sellable_categories = models.ManyToManyField(
         'Category', blank=True, related_name='stores')
@@ -59,40 +58,19 @@ class StoreProfile(models.Model):
         return f"{self.user} @ {self.store or 'no store'}"
 
 
-# What the shop tells a customer about paying, printed at the foot of a quote.
-# It lives on the print profile rather than in this file so a changed phone
-# number or IBAN is an edit on the Print Header page, not a deploy. Written
-# without emoji on purpose: the PDF's standard fonts have no glyphs for them,
-# so they would print as blanks or boxes - what is typed here is what prints.
-DEFAULT_PAYMENT_INFO = """Relativamente ao pagamento, pode escolher uma das seguintes opções:
-
-MB WAY
-Número: 920303435
-
-Transferência bancária
-IBAN: PT50 0033 0000 45602078635 05
-Titular: RUI MAO
-
-Revolut
-Número: 920303435
-ou
-Revolut: https://revolut.me/rm0516
-
-Após efetuar o pagamento, agradecemos que nos envie o comprovativo para podermos confirmar e dar seguimento à preparação da encomenda."""
-
-
 class PrintProfile(models.Model):
     store = models.OneToOneField(
         Store, on_delete=models.CASCADE, null=True, blank=True, related_name='print_profile',
     )
-    name = models.CharField(max_length=120, default='KHAN PERFUME')
-    nif = models.CharField(max_length=32, blank=True, default='517067226')
-    phone = models.CharField(max_length=40, blank=True, default='(+351) 920 106 263')
-    address = models.CharField(max_length=255, blank=True, default='CENTRO BABILONIA LOJA 90A, AMADORA, 2700-337')
-    email = models.EmailField(blank=True, default='SADIWALIKHAN@YAHOO.COM')
+    name = models.CharField(max_length=120, default='')
+    nif = models.CharField(max_length=32, blank=True, default='')
+    phone = models.CharField(max_length=40, blank=True, default='')
+    address = models.CharField(max_length=255, blank=True, default='')
+    email = models.EmailField(blank=True, default='')
     footer_note = models.CharField(max_length=160, blank=True, default='Thank you for your purchase.')
-    payment_info = models.TextField(blank=True, default=DEFAULT_PAYMENT_INFO,
-                                    verbose_name='Payment instructions')
+    # Printed at the foot of a quote: MB WAY, IBAN. No emoji - the PDF's
+    # standard fonts have no glyphs for them.
+    payment_info = models.TextField(blank=True, default='', verbose_name='Payment instructions')
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -123,8 +101,9 @@ class PrintProfile(models.Model):
             return cls.objects.create(
                 store=store, name=store.name or base.name, nif=base.nif, phone=base.phone,
                 address=base.address, email=base.email, footer_note=base.footer_note,
+                payment_info=base.payment_info,
             )
-        return cls.objects.create(store=store, name=store.name or 'KHAN PERFUME')
+        return cls.objects.create(store=store, name=store.name)
 
     @classmethod
     def get_solo(cls):
@@ -138,6 +117,10 @@ class BusinessSettings(models.Model):
     ``card_fee_pct``: the card fee for an order without a shop; each shop has
     its own (``Store.card_fee_pct``).
     """
+    # Who this installation belongs to: the menu, the sign-in page, the tab's
+    # title. What a document prints is each shop's own header (PrintProfile).
+    company_name = models.CharField(max_length=60, blank=True, default='')
+    company_logo = models.ImageField(upload_to='company/', blank=True, default='')
     card_fee_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('1.00'),
                                        verbose_name='Card fee (%)')
     # What a shop charges the other per unit on top of cost when goods move
@@ -153,7 +136,8 @@ class BusinessSettings(models.Model):
     # are its own, and customers see its phone. Empty: the default shop.
     wholesale_store = models.ForeignKey(Store, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     # What customers read at the top of the catalogue and its login page.
-    portal_name = models.CharField(max_length=60, default='Scentory B2B')
+    # Empty: the company's name.
+    portal_name = models.CharField(max_length=60, blank=True, default='')
     # € per unit on top of cost for that share. Each payment keeps its own.
     purchase_share_markup = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'),
                                                 verbose_name='Purchase share markup (€ per unit)')
@@ -198,6 +182,14 @@ class BusinessSettings(models.Model):
         if _current is None:
             _current = cls.get()
         return _current
+
+    @property
+    def company(self):
+        """The company's name, never empty: until it is set, the default shop's."""
+        if self.company_name:
+            return self.company_name
+        store = Store.get_default()
+        return store.name if store else 'Inventory'
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)

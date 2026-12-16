@@ -20,6 +20,7 @@ class NameTests(PortalMixin):
 
     def test_the_portal_is_called_scentory_b2b(self):
         self.client.logout()
+        BusinessSettings.objects.update(portal_name="Scentory B2B")
         self.assertContains(self.client.get(reverse("portal_login")), "Scentory B2B")
 
     def test_the_name_is_set_in_shop_settings(self):

@@ -4,8 +4,21 @@
 <div class="page-shell ss-page">
   <div class="page-head"><h1 class="page-title">Shop settings</h1></div>
   {% for e in errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
-  <form method="post">
+  <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
+    <section class="page-card pad" aria-label="Company">
+      <h2 class="ss-h">Company</h2>
+      <div class="ss-company">
+        <div class="ss-logo">{% if settings_row.company_logo %}<img src="{{ settings_row.company_logo.url }}" alt="Logo">{% else %}<span aria-hidden="true">{{ company.name|slice:":1" }}</span>{% endif %}</div>
+        <label class="ss-f"><span>Name</span>
+          <input type="text" class="form-control" name="company_name" maxlength="60" value="{{ settings_row.company }}" required></label>
+        <label class="ss-f"><span>Logo (JPG, PNG or WebP, up to 2 MB)</span>
+          <input type="file" class="form-control" name="company_logo" accept=".jpg,.jpeg,.png,.webp"></label>
+        {% if settings_row.company_logo %}<label class="ss-check"><input type="checkbox" name="remove_logo" value="1"> Remove the logo</label>{% endif %}
+      </div>
+      <div class="ss-links">{% for s in shops %}<a href="{% url 'print_profile_edit' %}?store={{ s.shop.id }}">{{ s.shop.name }}: header on documents</a>{% endfor %}</div>
+    </section>
+
     <section class="page-card pad" aria-label="Card fee">
       <h2 class="ss-h">Card fee</h2>
       <div class="ss-grid">
@@ -53,7 +66,7 @@
     <section class="page-card pad" aria-label="Wholesale orders">
       <h2 class="ss-h">Wholesale orders</h2>
       <label class="ss-f" style="max-width:18rem;"><span>Name customers see</span>
-        <input type="text" class="form-control" name="portal_name" maxlength="60" value="{{ settings_row.portal_name }}" aria-label="Name customers see"></label>
+        <input type="text" class="form-control" name="portal_name" maxlength="60" value="{{ settings_row.portal_name }}" placeholder="{{ settings_row.company }}" aria-label="Name customers see"></label>
       <label class="ss-f" style="max-width:18rem;"><span>Handled by</span>
         <select class="form-select" name="wholesale_store" aria-label="Wholesale orders handled by">
           <option value="">Default shop</option>
@@ -77,6 +90,12 @@
   .ss-h{ font-size:1.05rem; font-weight:700; margin:0 0 .6rem; }
   .ss-f{ display:grid; gap:.25rem; margin:0; min-width:0; }
   .ss-f > span{ font-size:.85rem; font-weight:700; color:var(--app-muted); }
+  .ss-company{ display:grid; grid-template-columns:72px minmax(0,1fr) minmax(0,1fr); gap:.75rem; align-items:end; }
+  .ss-logo{ width:72px; height:72px; display:grid; place-items:center; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:#fff; overflow:hidden; }
+  .ss-logo img{ width:100%; height:100%; object-fit:contain; padding:5px; }
+  .ss-logo span{ font-size:1.6rem; font-weight:800; color:var(--app-muted); }
+  .ss-check{ grid-column:2 / -1; display:flex; align-items:center; gap:.45rem; min-height:32px; }
+  .ss-links{ display:flex; flex-wrap:wrap; gap:.35rem 1.2rem; margin-top:.8rem; }
   .ss-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(9.5rem, 14rem)); gap:.75rem; }
   .ss-tr{ display:grid; grid-template-columns:minmax(0,1fr) repeat(var(--shops, 2), minmax(0,9.5rem)); gap:.5rem;
     align-items:center; padding:.4rem 0; border-top:1px solid var(--app-border); }
@@ -86,6 +105,9 @@
   .ss-bar{ padding:.2rem 0 .6rem; }
   .ss-bar .btn{ min-height:44px; min-width:8rem; }
   @media (max-width:575.98px){
+    .ss-company{ grid-template-columns:72px minmax(0,1fr); }
+    .ss-company > .ss-f:nth-of-type(2), .ss-check{ grid-column:1 / -1; }
+    .ss-page input.form-control, .ss-page .form-select{ font-size:16px; min-height:44px; }
     .ss-head{ display:none; }
     .ss-tr{ grid-template-columns:repeat(var(--shops, 2), minmax(0,1fr)); }
     .ss-cat{ grid-column:1 / -1; }

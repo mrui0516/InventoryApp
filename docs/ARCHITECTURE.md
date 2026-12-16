@@ -670,6 +670,11 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 - 调货表单直接 POST 到 `stock_transfers`（`action=move`，`next=/reorder/`）。买货由 `reorder_views.reorder_view` 存进 session `reorder_to_inbound`，转到 `/inbound/?reorder=1`；`inbound_prefill` 输出 `reorderLines`，页面触发和 Quick import 同一个 `quickimport:apply` 事件。下单成功后才清掉，所以刷新不丢。
 - Inbound 页脚本里的 `const IVA` 必须保留：`recalcAndSave` 每一行都用它，缺了就无法确认入库（54abaaa 误删，这次补回，`test_reorder` 有检查）。
 
+### 5.0h 公司信息（2026-12-16，迁移 0104）
+
+- `BusinessSettings.company_name` / `company_logo`；模板变量 `company`（`name`、`first`、`rest`、`logo`）由 `context_processors.company` 提供，登录前也有。标志经 `brand_logo.clean_logo` 转成小 PNG，存 `media/company/`，换新时删旧文件。
+- `PrintProfile` 的默认值全部清空。迁移 0104：已有订单的系统沿用默认店单据上的名称；空数据库清掉旧迁移写进去的第一家店资料。
+
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 
 `management/commands/fill_inspirations.py` 读 `stock/data/inspirations.csv`（列 `brand,line,name,inspired_by`），按 `(brand, model, name)` 小写分组匹配在售 Perfume（`scent_source` 为空的）。同组已有值时取最常见的那个补给空着的容量，否则用清单的值；从不覆盖已有值。默认只打印计划，`--apply` 才在一个事务里 `update()`。按文字分组而不是按 id，所以清单在本机整理、到 PA 上执行也对得上；报告列出仍空着的产品和没对上产品的清单行。
