@@ -110,7 +110,7 @@ def build_stock_ledger(product):
             'kind': 'adjust',
             'rank': 2,
             'id': a.id,
-            'label': f'Manual adjust · {a.get_adjustment_type_display()}',
+            'label': f'Manual adjust · {a.get_reason_display() or a.get_adjustment_type_display()}',
             'ref': (f'Batch #{a.purchase_id}' if a.purchase_id else 'Total stock'),
             'who': a.user.get_username() if a.user_id else '',
             'in_qty': (balance_delta if balance_delta > 0 else 0),

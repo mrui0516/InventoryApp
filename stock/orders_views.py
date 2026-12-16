@@ -184,7 +184,7 @@ def load_orders(start, end, *, active_store, store_is_all, show_profit):
         .annotate(business_at=Coalesce('order__created_at', 'date'))
         .filter(Q(order__created_at__date__gte=start, order__created_at__date__lte=end)
                 | Q(order__isnull=True, date__date__gte=start, date__date__lte=end))
-        .select_related('order__customer', 'order__store', 'product', 'customer')
+        .select_related('order__customer', 'order__store', 'order__created_by', 'product', 'customer')
         .prefetch_related('product__images', 'order__payments', 'order__charges')
         .order_by('-business_at', '-order_id', '-id'),
         active_store, store_is_all))
@@ -212,6 +212,8 @@ def load_orders(start, end, *, active_store, store_is_all, show_profit):
                 # wholesale or retail, by the customer's type; walk-ins are retail
                 'kind': 'revenda' if (customer and customer.kind == 'revenda') else 'retail',
                 'store_name': order.store.name if (order and order.store_id) else '',
+                'sold_by': ((order.created_by.get_full_name() or order.created_by.username)
+                            if order and order.created_by_id else ''),
                 'created_at': created,
                 'day': created.date(),
                 'items': [],

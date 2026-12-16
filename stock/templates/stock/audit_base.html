@@ -7,6 +7,11 @@
   /* pages: underlined tabs, scroll sideways on a phone */
   .aud-tabs{ display:flex; gap:1.1rem; border-bottom:1px solid var(--app-border); margin-bottom:.7rem;
     overflow-x:auto; scrollbar-width:none; }
+  .aud-totals{ display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:.5rem; margin-bottom:.8rem; }
+  .aud-totals > div{ display:grid; gap:.1rem; padding:.55rem .7rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .aud-totals span,.aud-totals small,.aud-fig small{ font-size:.85rem; color:var(--app-muted); }
+  .aud-totals b{ font-size:1.1rem; font-variant-numeric:tabular-nums; } .aud-totals b.down{ color:var(--app-danger); }
+  .aud-fig small{ display:block; font-weight:600; }
   .aud-tabs::-webkit-scrollbar{ display:none; }
   .aud-tabs a{ padding:.5rem 0; font-weight:700; font-size:.92rem; color:var(--app-muted); text-decoration:none;
     border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
@@ -21,7 +26,7 @@
   .aud-seg a.on{ background:var(--app-text); color:#fff; }
 
   .aud-list{ background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
-  .aud-day{ padding:.4rem .75rem; font-size:.78rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+  .aud-day{ padding:.4rem .75rem; font-size:.85rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
     color:var(--app-muted); background:var(--app-bg, #f6f7f9); border-bottom:1px solid var(--app-border); }
   .aud-row{ display:grid; grid-template-columns:3.2rem minmax(0,1fr) auto; gap:.2rem .75rem; align-items:baseline;
     padding:.55rem .75rem; border-bottom:1px solid var(--app-border); }
@@ -30,7 +35,7 @@
   .aud-time{ font-variant-numeric:tabular-nums; color:var(--app-muted); font-size:.85rem; }
   .aud-main{ min-width:0; }
   .aud-line1{ display:flex; align-items:baseline; gap:.45rem; flex-wrap:wrap; }
-  .aud-tag{ font-size:.72rem; font-weight:800; padding:.08rem .45rem; border-radius:999px; white-space:nowrap; }
+  .aud-tag{ font-size:.85rem; font-weight:800; padding:.08rem .45rem; border-radius:999px; white-space:nowrap; }
   .aud-tag.info{ background:var(--app-accent-soft); color:var(--app-accent-ink, var(--app-accent)); }
   .aud-tag.warn{ background:var(--app-warn-soft); color:var(--app-warn); }
   .aud-tag.danger{ background:#fdecec; color:#b42318; }
@@ -78,7 +83,7 @@
     <form method="get">
       <input type="hidden" name="period" value="{{ period }}">
       {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-      <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="{{ search_hint }}" aria-label="Search">
+      <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="{{ search_hint }}" aria-label="Search">
     </form>
     {% endif %}
     {% block extra_filters %}{% endblock %}

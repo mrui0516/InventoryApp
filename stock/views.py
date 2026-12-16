@@ -51,7 +51,7 @@ from .models import (
     StockAdjustmentLog, SaleOrderPayment, Store, StoreProfile,
     PedidoDraft, Concentration, ProductType,
 )
-from .services import finance
+from .services import finance, inbound_log
 from .models.expenses import PAID_METHODS
 from .services import order_charges
 from .services import submissions
@@ -96,7 +96,7 @@ from .services.order_corrections import (
     save_sale_order_correction,
 )
 from .services.profit import sale_profit_map_for_sale_ids
-from .services.stock_ops import consume_for_sale, consume_stock_fifo
+from .services.stock_ops import consume_for_sale, consume_stock_fifo, last_cost
 from .services.stock_ledger import build_stock_ledger
 from .services import rebuild_all_daily_summaries
 
@@ -795,6 +795,7 @@ def inbound_view(request):
                 order.save(update_fields=['total_amount'])
                 if terms:
                     finance.apply_terms(order, terms, request.user)
+                inbound_log.record(request.user, 'placed', order, inbound_log.goods(order))
 
                 context['success'] = (
                     f'Pending order #{order.id} created for {supplier.name}, €{order_total:.2f}. '
@@ -945,6 +946,7 @@ def _receive_counted(request, order):
         with transaction.atomic():
             submissions.claim(request)      # rolls back with the receipt if it fails
             done = receive(order, counts, build_product_label)
+            _log_received(request, order, done)
     except submissions.AlreadySubmitted:
         messages.info(request, 'That delivery was already recorded - it was not added again.')
         return here
@@ -952,6 +954,10 @@ def _receive_counted(request, order):
         messages.error(request, f'Order #{order.id} not received. {e}')
         return here
     return _say_received(request, order, done)
+
+
+def _log_received(request, order, done):
+    inbound_log.record(request.user, 'received', order, f"{done['units']} in stock, {done['left']} still to come")
 
 
 def _say_received(request, order, done):
@@ -970,7 +976,10 @@ def _say_received(request, order, done):
 def _close_rest(request, order):
     from .services.inbound_receipt import close_rest
     try:
-        done = close_rest(order)
+        with transaction.atomic():
+            done = close_rest(order)
+            inbound_log.record(request.user, 'closed', order,
+                               f"{done['units']} unit(s) not coming, €{done['amount']:.2f} off the bill")
     except ValueError as e:
         messages.error(request, f'Order #{order.id} not closed. {e}')
         return redirect('inbound_receive', order_id=order.id)
@@ -1042,7 +1051,10 @@ def _save_pending_order(request, order, action):
             messages.error(request, f'Order #{order.id} cannot be removed: ask an admin.')
             return redirect('inbound')
         deleted_id = order.id
-        order.delete()
+        with transaction.atomic():
+            summary = inbound_log.goods(order)
+            order.delete()
+            inbound_log.record(request.user, 'cancelled', ref=deleted_id, summary=summary)
         messages.success(request, f'Pending order #{deleted_id} cancelled.')
         return redirect('inbound')
 
@@ -1078,6 +1090,7 @@ def _save_pending_order(request, order, action):
                 return redirect('inbound')
             deleted_id = order.id
             order.delete()
+            inbound_log.record(request.user, 'cancelled', ref=deleted_id, summary='No products left')
             messages.success(request, f'Pending order #{deleted_id} cancelled (no products left).')
             return redirect('inbound')
         if not items:
@@ -1104,9 +1117,12 @@ def _save_pending_order(request, order, action):
                 counts = {it.pk: split_for_receipt(it.allocation, it.quantity, shops, build_product_label(it.product))
                           for it in items}
                 done = receive(order, counts, build_product_label)
+                _log_received(request, order, done)
             except ValueError as e:
                 messages.error(request, f'Order #{order.id} not received. {e}')
                 return back
+        if not done:
+            inbound_log.record(request.user, 'edited', order, inbound_log.goods(order))
         if terms:
             finance.apply_terms(order, terms, request.user)
     if done:
@@ -1352,7 +1368,7 @@ def outbound_view(request):
     try:
         with transaction.atomic():
             submissions.claim(request)      # rolls back with the sale if it fails
-            order = SaleOrder.objects.create(customer=customer, store=active_store)
+            order = SaleOrder.objects.create(customer=customer, store=active_store, created_by=request.user)
 
             for row in parsed_items:
                 try:
@@ -2178,6 +2194,8 @@ def direct_stock_in_rollback(request):
 
     ids = [int(x) for x in (request.POST.get('ids') or '').split(',') if x.strip().isdigit()]
     ok, message = roll_back_direct(ids) if ids else (False, 'Nothing to roll back.')
+    if ok:
+        inbound_log.record(request.user, 'rolled_back', summary=message)
     (messages.success if ok else messages.error)(request, message)
     nxt = request.POST.get('next') or ''
     if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()},
@@ -2199,6 +2217,8 @@ def inbound_order_rollback(request, order_id):
 
     order = get_object_or_404(InboundOrder, pk=order_id)
     ok, message = roll_back_receipt(order, request.user)
+    if ok:
+        inbound_log.record(request.user, 'rolled_back', order, inbound_log.goods(InboundOrder.objects.get(pk=order.pk)))
     (messages.success if ok else messages.error)(request, message)
 
     nxt = request.POST.get('next') or ''
@@ -2839,6 +2859,7 @@ def edit_product_view(request, pk):
         'purchases': purchases,
         'shop_moves': shop_moves,
         'batch_columns': columns,
+        'adjust_reasons': StockAdjustmentLog.REASON_CHOICES,
         'batch_shown': batch_shown,
         'batch_folded': batch_folded,
         'shop_split': shop_split([product.id]).get(product.id, []),
@@ -3384,7 +3405,8 @@ def audit_admin_view(request):
 def audit_stock_view(request):
     from .services import audit
     period, since, query = _audit_filters(request)
-    return _audit_page(request, 'audit_stock', 'stock/audit_stock.html', audit.stock_counts(since, query),
+    rows = audit.stock_counts(since, query)
+    return _audit_page(request, 'audit_stock', 'stock/audit_stock.html', rows, totals=audit.stock_totals(rows),
                        period=period, query=query, search_hint='Product, EAN, user')
 
 
@@ -3396,6 +3418,15 @@ def audit_deliveries_view(request):
     return _audit_page(request, 'audit_deliveries', 'stock/audit_deliveries.html',
                        audit.deliveries(since, query),
                        period=period, query=query, search_hint='Inbound #, supplier, invoice')
+
+
+@login_required
+@admin_required
+def audit_inbound_view(request):
+    from .services import audit
+    period, since, query = _audit_filters(request)
+    return _audit_page(request, 'audit_inbound', 'stock/audit_feed.html', audit.inbound_changes(since, query),
+                       period=period, query=query, search_hint='Inbound #, supplier, user')
 
 
 @login_required
@@ -4607,6 +4638,7 @@ def inbound_order_edit_view(request, order_id):
                         return redirect(next_url)
                     deleted_order_id = order.id
                     order.delete()
+                    inbound_log.record(request.user, 'deleted', ref=deleted_order_id, summary='No products left')
                     transaction.on_commit(rebuild_all_daily_summaries)
                     messages.success(request, f'Order #{deleted_order_id} deleted (no products left).')
                     return redirect(next_url)
@@ -4614,6 +4646,8 @@ def inbound_order_edit_view(request, order_id):
                 from .services.inbound_receipt import refresh_total
                 order.save(update_fields=['supplier', 'invoice_no', 'invoice_date', 'note', 'created_at'])
                 refresh_total(order)
+                inbound_log.record(request.user, 'edited', order,
+                                   inbound_log.goods(InboundOrder.objects.get(pk=order.pk)))
                 transaction.on_commit(rebuild_all_daily_summaries)
 
             messages.success(request, f'Order #{order.id} updated.')
@@ -4670,6 +4704,7 @@ def direct_purchase_edit_view(request, purchase_id):
                 purchase_label = build_product_label(purchase.product)
                 with transaction.atomic():
                     purchase.delete()
+                    inbound_log.record(request.user, 'deleted', summary=f'Direct stock-in: {purchase_label}')
                     transaction.on_commit(rebuild_all_daily_summaries)
                 messages.success(request, f'Purchase "{purchase_label}" deleted.')
                 return redirect(next_url)
@@ -6735,6 +6770,14 @@ def ar_add_items_view(request, invoice_id):
     messages.success(request, f"{len(names)} item(s) added, +€{total_added:.2f}.")
     return redirect('ar_detail', invoice_id=invoice.id)
 
+def _adjust_reason(data):
+    """``{reason, note}`` of a stock change made by hand; a reason is required."""
+    reason = str(data.get('reason') or '').strip()
+    if reason not in dict(StockAdjustmentLog.REASON_CHOICES):
+        raise ValueError('Choose why the stock changes.')
+    return {'reason': reason, 'note': str(data.get('note') or '').strip()[:200]}
+
+
 # API: 调整单个购买批次的 remaining
 @login_required
 @require_POST
@@ -6760,6 +6803,7 @@ def api_adjust_purchase_stock(request):
         purchase = get_object_or_404(Purchase.objects.select_related('product'), pk=purchase_id)
         if new_remaining > purchase.quantity:
             return JsonResponse({'success': False, 'error': 'Remaining stock cannot exceed original quantity'})
+        why = _adjust_reason(data)
 
         with transaction.atomic():
             old_remaining = purchase.remaining
@@ -6777,6 +6821,9 @@ def api_adjust_purchase_stock(request):
                 adjustment_type='purchase_remaining',
                 old_value=old_remaining,
                 new_value=new_remaining,
+                store=purchase.store,
+                cost=(purchase.cost_price or Decimal('0')) * abs(new_remaining - old_remaining),
+                **why,
             )
             inventory_snapshot = build_inventory_snapshot(purchase.product)
 
@@ -6812,6 +6859,10 @@ def api_adjust_batch_group(request):
         target = int(data.get('new_remaining', 0))
     except (TypeError, ValueError):
         return JsonResponse({'success': False, 'error': 'Enter a whole number.'})
+    try:
+        why = _adjust_reason(data)
+    except ValueError as e:
+        return JsonResponse({'success': False, 'error': str(e)})
     batches = list(Purchase.objects.select_related('product').filter(pk__in=ids).order_by('date', 'id'))
     if not batches or len(batches) != len(set(ids)):
         return JsonResponse({'success': False, 'error': 'Those batches are gone. Reload the page.'})
@@ -6840,7 +6891,8 @@ def api_adjust_batch_group(request):
                 return JsonResponse({'success': False, 'error': 'Stock changed concurrently, please retry.'})
             StockAdjustmentLog.objects.create(
                 user=request.user, product=product, purchase=batch, adjustment_type='purchase_remaining',
-                old_value=batch.remaining, new_value=new)
+                old_value=batch.remaining, new_value=new, store=batch.store,
+                cost=(batch.cost_price or Decimal('0')) * abs(new - batch.remaining), **why)
             change -= new - batch.remaining
         inventory_snapshot = build_inventory_snapshot(product)
         from .services.pricing import sync_perfume_price
@@ -6892,12 +6944,16 @@ def api_adjust_total_stock(request):
                     'inventory_snapshot': build_inventory_snapshot(product),
                 })
 
+            why = _adjust_reason(data)
             if difference > 0:
+                # At what the product last cost: at 0 the units would sell as pure profit.
+                unit_cost = last_cost(product)
+                cost = unit_cost * difference
                 Purchase.objects.create(
                     product=product,
                     supplier=None,
                     quantity=difference,
-                    cost_price=Decimal('0.00'),
+                    cost_price=unit_cost,
                     remaining=difference,
                     inbound_order=None,
                     store=store,
@@ -6906,7 +6962,7 @@ def api_adjust_total_stock(request):
             else:
                 # 复用 FIFO 原子条件扣减：SQLite 上 select_for_update 是 no-op，
                 # consume_stock_fifo 用条件 UPDATE 保证并发安全
-                consume_stock_fifo(product, abs(difference), store, own_only=True)
+                cost = consume_stock_fifo(product, abs(difference), store, own_only=True)
                 message = f'Decreased stock by {abs(difference)}'
 
             from .services.pricing import sync_perfume_price
@@ -6919,6 +6975,9 @@ def api_adjust_total_stock(request):
                 adjustment_type='total_stock',
                 old_value=current_total,
                 new_value=new_total,
+                store=store,
+                cost=cost,
+                **why,
             )
             inventory_snapshot = build_inventory_snapshot(product)
 

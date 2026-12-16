@@ -183,6 +183,7 @@
   </style>
 
   {% if not print_mode %}
+    {% if order.created_by %}<div class="d-print-none mb-2">Sold by <b>{{ order.created_by.get_full_name|default:order.created_by.username }}</b> &middot; {{ order.created_at|date:"j M Y H:i" }}</div>{% endif %}
     <div class="d-print-none mb-3 receipt-actions">
       {% if can_print_receipt %}
         <a href="{{ print_a4_url }}" target="_blank" rel="noopener" class="btn btn-primary">Print A4</a>

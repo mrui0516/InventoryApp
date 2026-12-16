@@ -15,7 +15,7 @@ from .shopify_catalog import ShopifyCatalogState, ShopifyCatalogLease
 from .catalog import (Category, Brand, ProductSeries, Product, ProductContent, ProductImage, RestockRequest,
                       Concentration, FragranceFamily, Inspiration)
 from .partners import Supplier, Customer
-from .inventory import InboundOrder, InboundPendingItem, Purchase, StockAdjustmentLog
+from .inventory import InboundLog, InboundOrder, InboundPendingItem, Purchase, StockAdjustmentLog
 from .sales import (SaleOrder, Sale, SaleOrderChangeLog, SaleOrderPayment,
                     SaleOrderCharge, PedidoDraft)
 from .finance import ARInvoice, ARItem, ARPayment
@@ -41,7 +41,7 @@ __all__ = [
     # partners
     'Supplier', 'Customer',
     # inventory
-    'InboundOrder', 'InboundPendingItem', 'Purchase', 'StockAdjustmentLog',
+    'InboundLog', 'InboundOrder', 'InboundPendingItem', 'Purchase', 'StockAdjustmentLog',
     # sales
     'SaleOrder', 'Sale', 'SaleOrderChangeLog', 'SaleOrderPayment',
     'SaleOrderCharge', 'PedidoDraft',

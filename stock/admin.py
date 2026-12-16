@@ -294,11 +294,12 @@ class PrintProfileAdmin(admin.ModelAdmin):
 
 @admin.register(StockAdjustmentLog)
 class StockAdjustmentLogAdmin(admin.ModelAdmin):
-    list_display = ('product', 'adjustment_type', 'old_value', 'new_value', 'user', 'created_at')
-    list_filter = ('adjustment_type', 'created_at')
+    list_display = ('product', 'adjustment_type', 'reason', 'old_value', 'new_value', 'cost', 'user', 'created_at')
+    list_filter = ('reason', 'adjustment_type', 'created_at')
     search_fields = ('product__name', 'product__barcode')
     date_hierarchy = 'created_at'
-    readonly_fields = ('user', 'product', 'purchase', 'adjustment_type', 'old_value', 'new_value', 'created_at')
+    readonly_fields = ('user', 'product', 'purchase', 'store', 'adjustment_type', 'reason', 'note', 'old_value',
+                       'new_value', 'cost', 'created_at')
 
     def has_add_permission(self, request):
         return False

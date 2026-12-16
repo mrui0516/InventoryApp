@@ -11,8 +11,8 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2046 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
-| 数据库迁移 | ✅ 最新 `0098_inbound_part_delivery`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
+| 自动化测试 | ✅ 2051 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 数据库迁移 | ✅ 最新 `0099_operators_and_reasons`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
 | 错误日志 | ✅ Settings → Audit → Errors | 500 崩溃、安全警告、Cloudinary/Shopify 警告写入 `ErrorLog` 与 PA 错误日志 |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2046 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2051 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -46,8 +46,6 @@
 | 项 | 现状 | 风险 |
 |---|---|---|
 | 密钥曾在对话中以明文出现 | `SECRET_KEY`、`SHOPIFY_ADMIN_TOKEN`、`CLOUDINARY_API_KEY/SECRET` 需在各自后台重新生成、只写进 PA 上的 `.env`，然后 Reload | 高，直到轮换 |
-| 收银与入库不记录操作人 | `SaleOrder`、`InboundOrder` 没有用户字段，Audit 只能看到修正、手动改库存和后台操作是谁做的 | 中 |
-| 取消待收货单、撤销收货不留记录 | 不进 Audit | 中 |
 | Chart.js 从 CDN 加载且未锁版本 | `cdn.jsdelivr.net/npm/chart.js` 会自动跟到新大版本，可能哪天图表突然坏掉 | 中 |
 | `views.py` 约 6,200 行 | 按 ARCHITECTURE 第 8 节路线图逐步拆分 | 低 |
 | 利润按 FIFO 全量重放 | 当前规模（约 2,000 张订单）没有性能问题，规模大了再看 | 低 |
@@ -64,8 +62,7 @@
 ## 5. 下一步
 
 1. 轮换第 4 节第 1 条的密钥。
-2. 收银、入库记录操作人（`SaleOrder.created_by`、`InboundOrder.created_by` / `received_by`），让 Audit 能回答"这单是谁卖的"。
-3. Chart.js 改为锁定版本（或放进 `static/`）。
+2. Chart.js 改为锁定版本（或放进 `static/`）。
 
 ---
 
@@ -73,6 +70,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-16: **操作人与改库存原因**（迁移 0099，只加字段和一张表）：每张销售单记下谁卖的；入库的下单、到货、修改、关闭、撤回、取消、删除都有记录（Audit → Inbound，单子删了记录还在）；手动改库存必须选原因，并记下店和成本；补回的件数按最近进价，不再是 €0。侧边栏：文字加亮、每项加图标、分组整行可收放，Products 移进 Stock 组。PRD F2.1.3、F2.9.8。
 - 2026-12-16: **进货款各店付各的**（无迁移）：应付、已付、未付、分期都按店分开；付款面板每家店一行，可以一次记两家；选单店时只看该店那部分；一家付了全款的记录可以一键 Split by shop。PRD F2.20a.9。
 - 2026-12-15: **分批收货 + 手机收货页**（迁移 0098，只加字段）：同一张单分次到货，到多少入多少，其余仍在途；新的 Receive 页只点数量和分店，改单移到 Edit order；可关闭剩余；撤回一次撤一批。修复：在途 IVA 单在 Purchases 欠款多算 IVA；改进货记录会改掉到货日期。
 - 2026-12-15: **SSH 部署脚本** `scripts/pa_deploy.sh`：专用密钥只能运行 `check` 和 `deploy <sha>`；先备份，任何一步失败就停，网站返回 200 才算成功。安装见 DEPLOY.md。

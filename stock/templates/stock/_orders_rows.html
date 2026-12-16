@@ -23,6 +23,7 @@
     <div data-part="title">{% if row.order_id %}Order #{{ row.order_id }}{% else %}Legacy sale{% endif %} &middot; {{ row.created_at|date:"Y-m-d H:i" }}{% if row.store_name %} &middot; {{ row.store_name }}{% endif %}{% if row.kind == 'revenda' %} <span class="ch-tag revenda">Revenda</span>{% endif %}</div>
     <div data-part="body">
       <div class="ol-cust">{% if row.customer_url %}<a href="{{ row.customer_url }}">{{ row.customer_name }}</a>{% else %}{{ row.customer_name }}{% endif %}</div>
+      {% if row.sold_by %}<div class="sp-sub">Sold by {{ row.sold_by }}</div>{% endif %}
       <div class="ord-items">
         {% for item in row.items %}<div class="ol-item{% if item.is_match %} is-hit{% endif %}">{% include "stock/_daily_order_item.html" %}</div>{% endfor %}
       </div>

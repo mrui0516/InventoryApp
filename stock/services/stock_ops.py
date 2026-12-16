@@ -103,6 +103,13 @@ def consume_stock_fifo(product, quantity, store=None, *, sample=False, own_only=
     return cost_basis.quantize(Decimal('0.01'))
 
 
+def last_cost(product):
+    """What the product last cost, for units found in a count; 0 if never bought."""
+    cost = (Purchase.objects.filter(product=product, cost_price__gt=0).order_by('-date', '-id')
+            .values_list('cost_price', flat=True).first())
+    return cost or Decimal('0.00')
+
+
 SalePart = namedtuple('SalePart', 'quantity is_sample cost_basis')
 
 

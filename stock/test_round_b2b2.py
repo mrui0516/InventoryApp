@@ -181,12 +181,12 @@ class MenuTests(PortalMixin):
         start = html.index('<nav class="erp-nav">')
         return html[start:html.index("</nav>", start)]
 
-    def test_stock_then_products_then_b2b(self):
+    def test_stock_with_products_then_b2b(self):
         nav = self.nav()
-        order = [nav.index(f">{g}<") for g in ("Stock", "Products", "B2B", "Customers")]
+        order = [nav.index(f">{g}<") for g in ("Stock", "B2B", "Customers")]
         self.assertEqual(order, sorted(order))
-        stock = nav[nav.index(">Stock<"):nav.index(">Products<")]
-        for name in ("outbound", "inbound", "stock_transfers", "supplier_list"):
+        stock = nav[nav.index(">Stock<"):nav.index(">B2B<")]
+        for name in ("outbound", "product_list", "inbound", "stock_transfers", "supplier_list"):
             self.assertIn(f'href="{reverse(name)}"', stock, name)
         self.assertNotIn(">Purchasing<", nav)
 

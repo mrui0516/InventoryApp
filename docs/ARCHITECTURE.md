@@ -89,7 +89,7 @@ InventoryApp/
     │   ├── submissions.py            # 一次性提交令牌：在记录的同一事务里写入 FormSubmission
     │   ├── summaries.py              # DailySalesSummary 重算
     │   ├── dashboard.py              # 月度快照、环比、销售目标、多店对比
-    │   ├── audit.py                  # Settings → Audit 6 个页面的数据
+    │   ├── audit.py                  # Settings → Audit 各页面的数据
     │   ├── names.py                  # 品牌 / 系列 / 名称的统一写法（每词首字母大写，缩写与代码保留）
     │   ├── sell_through.py           # 看板 Sell-through：近 90 天到货 → 跌破低库存线用了几天
     │   ├── quick_import.py           # 快速识别：粘贴文字 / 文字 PDF → 行 → 匹配产品
@@ -632,6 +632,13 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 - 副作用：`TestCase` 的外层事务从一开始就是写事务，在同一连接上做 SQLite 在线备份会一直 SQLITE_LOCKED，所以 `BackupDbCommandTests`、`DownloadDbBackupViewTests` 用 `TransactionTestCase`。线上 `backup_db` 和下载备份都在 autocommit 下运行，不受影响。
 - 提交后的回调不得抛回请求：日汇总见 5.3；`outbound_view` 的兜底 `except` 走 `_sell_failed`：令牌已被认领 = 已入账 → 警告并跳转，否则 `OperationalError` → "NOT recorded"；`_sale_order_correction_view` 捕获 `OperationalError` → 表单错误，不再 500。
 - `system_log`：同一条 WARNING（指纹相同）60 秒内只写一次库，期间的次数在下一次写入时补上；ERROR、`stock.auth`（失败登录）、`django.security` 不节流。跳过前先查这一行是否还在（回滚后会不在）。
+
+### 5.0c 操作人与改库存原因（2026-12-16，迁移 0099，只加字段和一张表）
+
+- `SaleOrder.created_by`：收银和补录时写入；旧单为空，页面不显示。
+- `InboundLog`（`services/inbound_log.py` 的 `record(user, action, order, summary, ref)`）：`order` 外键 SET_NULL，另存 `order_ref` 编号，所以取消、删除后仍能按编号查到。
+- `StockAdjustmentLog` 加 `reason`、`note`、`store`、`cost`（件数差 × 进价，损失为负）。三个改库存接口都经过 `_adjust_reason(data)`，没有原因返回 400。`stock_ops.last_cost(product)` 给补回的件数定价。
+- 侧栏图标是 `_nav_icons.html` 里的一组 SVG symbol，`base.html` 用 `<use href="#ni-...">` 引用，不加外部请求。
 
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 

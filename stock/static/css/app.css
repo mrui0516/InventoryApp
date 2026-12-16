@@ -147,7 +147,7 @@ td.text-end,th.text-end,.mono-num{ font-variant-numeric:tabular-nums; font-featu
 /* Keyboard focus is always visible (mouse clicks stay clean) */
 :focus-visible{ outline:2px solid var(--app-accent); outline-offset:2px; border-radius:2px; }
 .btn:focus-visible,.form-control:focus-visible,.form-select:focus-visible,
-.erp-nav-link:focus-visible,summary:focus-visible,a:focus-visible{ outline:2px solid var(--app-accent); outline-offset:2px; }
+summary:focus-visible,a:focus-visible{ outline:2px solid var(--app-accent); outline-offset:2px; }
 /* Media never overflows its container */
 img,svg,video,canvas{ max-width:100%; }
 img{ height:auto; }
@@ -172,26 +172,52 @@ img{ height:auto; }
   display:flex; align-items:baseline; gap:.3rem;
   padding:1.05rem 1.2rem; text-decoration:none;
   font-weight:800; font-size:1.1rem; letter-spacing:.04em; color:#fff;
-  border-bottom:1px solid rgba(255,255,255,.08);
+  border-bottom:1px solid rgba(255,255,255,.14);
 }
 .erp-brand span{ font-weight:600; font-size:.92rem; color:#7cc4f7; letter-spacing:.02em; }
+.erp-store{ padding:.7rem .9rem .75rem; }
+.erp-store-k{ margin-bottom:.3rem; font-size:.85rem; font-weight:700; color:#d6d3d1; }
+.erp-store-v{ padding:.4rem .7rem; font-weight:800; color:#fff; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:.6rem; }
 .erp-nav{ flex:1 1 auto; padding:.55rem .6rem 1rem; display:flex; flex-direction:column; gap:.1rem; }
+/* Group headings fold their links: the whole row is the button, the arrow says
+   which way it is (down: open, right: folded) and a folded group keeps the
+   count of what waits inside. Read on #1c1917: links 13:1, headings 11:1. */
 .erp-nav-group{
-  font-size:.68rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
-  color:#a8a29e; padding:.95rem .8rem .35rem;
+  display:flex; align-items:center; gap:.5rem; min-height:36px; margin-top:.55rem; padding:.3rem .8rem;
+  font-size:.85rem; font-weight:800; letter-spacing:.02em; color:#d6d3d1;
+  border-top:1px solid rgba(255,255,255,.14);
 }
+.erp-nav-group[data-nav-fold],.erp-nav-fold > summary{ cursor:pointer; user-select:none; }
+.erp-nav-group[data-nav-fold]:hover,.erp-nav-fold > summary:hover{ color:#fff; background:rgba(255,255,255,.08); }
+.erp-nav-group[data-nav-fold]::after,.erp-nav-fold > summary::after{
+  content:""; flex:none; width:.5rem; height:.5rem; margin:-.2rem .15rem 0 auto; color:#fff;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform .15s;
+}
+.erp-nav-group[data-nav-fold].folded::after,.erp-nav-fold:not([open]) > summary::after{ margin-top:0; transform:rotate(-45deg); }
+.erp-nav-group .nav-n{ margin-left:auto; }
+.erp-nav-group:not(.folded) .nav-n{ display:none; }
+.erp-nav-group.folded:has(.nav-n)::after{ margin-left:0; }
 .erp-nav-link{
-  display:block; padding:.52rem .8rem; border-radius:var(--app-radius-sm);
-  color:rgba(255,255,255,.74); text-decoration:none; font-weight:600; font-size:.92rem;
-  white-space:nowrap;
+  display:flex; align-items:center; gap:.65rem; min-height:38px; padding:.4rem .8rem; border-radius:var(--app-radius-sm);
+  color:#e7e5e4; text-decoration:none; font-weight:600; font-size:.94rem; white-space:nowrap;
 }
-.erp-nav-link:hover{ background:rgba(255,255,255,.07); color:#fff; }
-.erp-nav-link.active{ background:rgba(59,166,241,.18); color:#fff; box-shadow:inset 3px 0 0 var(--app-accent); }
+.erp-nav-link .nl{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ni{ flex:none; width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.erp-nav-link .ni{ color:#a8a29e; }
+.erp-nav-link:hover{ background:rgba(255,255,255,.1); color:#fff; }
+.erp-nav-link:hover .ni,.erp-nav-link.active .ni{ color:#fff; }
+.erp-nav-link.active{ background:var(--app-accent); color:#fff; }
+.nav-n{ flex:none; display:inline-grid; place-items:center; min-width:1.4rem; height:1.4rem; margin-left:auto; padding:0 .35rem;
+  font-size:.85rem; font-weight:800; line-height:1; color:#fff; background:#dc2626; border-radius:999px; }
+.erp-nav-link:focus-visible,.erp-nav-group:focus-visible{ outline:2px solid #7cc4f7; outline-offset:-2px; }
 .erp-userbox{
   padding:.8rem; display:flex; flex-direction:column; gap:.5rem;
-  border-top:1px solid rgba(255,255,255,.08);
+  border-top:1px solid rgba(255,255,255,.14);
 }
-.erp-user{ font-size:.84rem; color:rgba(255,255,255,.6); }
+.erp-userbox .btn{ display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:38px; color:#fff; border-color:rgba(255,255,255,.45); }
+.erp-userbox .btn:hover{ color:#1c1917; background:#fff; border-color:#fff; }
+.erp-userbox .ni{ width:17px; height:17px; }
+.erp-user{ font-size:.88rem; color:#d6d3d1; }
 
 .erp-content{ margin-left:var(--sidebar-w); padding:1.35rem clamp(1rem,2vw,2rem); max-width:1560px; }
 
@@ -661,7 +687,7 @@ body.anon .erp-content{
   /* Comfortable tap targets (WCAG ~44px) */
   .btn{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
   .btn-sm{ min-height:38px; }
-  .erp-nav-link{ padding:.7rem .8rem; }
+  .erp-nav-link,.erp-nav-group{ min-height:44px; }
   /* Wide tables scroll inside their own box instead of the page */
   .table-responsive{ -webkit-overflow-scrolling:touch; }
   /* Big page titles shrink a touch more on the smallest screens */
@@ -676,10 +702,8 @@ body.anon .erp-content{
 /* ===== Round A: navigation by task ===================================== */
 
 /* Settings fold in the side menu: low-frequency, closed unless you are in it. */
-.erp-nav-fold > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; }
+.erp-nav-fold > summary{ list-style:none; }
 .erp-nav-fold > summary::-webkit-details-marker{ display:none; }
-.erp-nav-fold > summary::after{ content:"\25B8"; margin-left:auto; font-size:.8rem; transition:transform .15s; }
-.erp-nav-fold[open] > summary::after{ transform:rotate(90deg); }
 
 /* The store a sale lands in, on the phone top bar. */
 /* shrinks before anything else in the bar can push the page wider than the phone */
@@ -723,7 +747,7 @@ body.anon .erp-content{
            border:1px solid rgba(255,255,255,.3); border-radius:var(--app-radius-sm);
            background:transparent; color:#fff; cursor:pointer; flex:0 0 auto; }
 .erp-bell-n{ min-width:1.25rem; height:1.25rem; padding:0 .3rem; border-radius:999px;
-             background:#ef4444; color:#fff; font-size:.72rem; font-weight:800; line-height:1.25rem;
+             background:#dc2626; color:#fff; font-size:.85rem; font-weight:800; line-height:1.25rem;
              text-align:center; font-variant-numeric:tabular-nums; }
 .erp-bell .erp-bell-n{ position:absolute; top:-6px; right:-6px; box-shadow:0 0 0 2px #1c1917; }
 .erp-alerts{ display:flex; align-items:center; gap:.55rem; width:calc(100% - 1.8rem); margin:0 .9rem .6rem;

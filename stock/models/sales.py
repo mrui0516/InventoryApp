@@ -17,6 +17,9 @@ class SaleOrder(models.Model):
     card_fee = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     note = models.CharField(max_length=200, blank=True, null=True)
+    # Who rang it up (2026-12-16 on; empty on older orders).
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
 
     def __str__(self):
         return f"Order #{self.id} - {self.created_at:%Y-%m-%d}"

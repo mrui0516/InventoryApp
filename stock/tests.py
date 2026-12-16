@@ -385,7 +385,7 @@ class WorkflowRegressionTests(TestCase):
         denied_client.login(username="cashier", password="pw123456")
         denied = denied_client.post(
             reverse("api_adjust_purchase_stock"),
-            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4}),
+            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4, "reason": "count"}),
             content_type="application/json",
         )
         self.assertEqual(denied.status_code, 403)
@@ -394,7 +394,7 @@ class WorkflowRegressionTests(TestCase):
         staff_client.login(username="manager", password="pw123456")
         allowed = staff_client.post(
             reverse("api_adjust_purchase_stock"),
-            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4}),
+            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4, "reason": "count"}),
             content_type="application/json",
         )
 
@@ -430,7 +430,7 @@ class InventoryAdjustmentSyncTests(TestCase):
 
         response = self.client.post(
             reverse("api_adjust_purchase_stock"),
-            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4}),
+            data=json.dumps({"purchase_id": self.purchase.id, "new_remaining": 4, "reason": "count"}),
             content_type="application/json",
         )
 
@@ -451,7 +451,7 @@ class InventoryAdjustmentSyncTests(TestCase):
 
         response = self.client.post(
             reverse("api_adjust_total_stock"),
-            data=json.dumps({"product_id": self.product.id, "new_total_stock": 0}),
+            data=json.dumps({"product_id": self.product.id, "new_total_stock": 0, "reason": "count"}),
             content_type="application/json",
         )
 
@@ -3794,7 +3794,7 @@ class PerfumePricingTriggerTests(TestCase):
         user_model.objects.create_user(username="adj_mgr", password="pw123456", is_staff=True)
         self.client.login(username="adj_mgr", password="pw123456")
         self.client.post(reverse("api_adjust_purchase_stock"),
-                         data={"purchase_id": cheap.id, "new_remaining": 0},
+                         data={"purchase_id": cheap.id, "new_remaining": 0, "reason": "count"},
                          content_type="application/json")
         p.refresh_from_db()
         self.assertEqual(p.wholesale_price, Decimal("30"))   # cheap batch emptied -> pricier current
@@ -8233,19 +8233,18 @@ class RoundANavigationTests(TestCase):
             _pick_store(self.client, store)
         html = self.client.get(reverse("customer_search")).content.decode()
         nav = html[html.index('<nav class="erp-nav">'):html.index('</nav>', html.index('<nav class="erp-nav">'))]
-        return re.findall(r'class="erp-nav-link[^"]*"[^>]*>([^<]+)</a>', nav), nav
+        return re.findall(r'class="nl">([^<]+)</span>', nav), nav
 
     def test_the_admin_menu_is_grouped_by_task(self):
         # With one store picked: under "All stores" Sell and Pedido are left
         # out since 2026-10-25 (AllStoresNavTests).
         links, nav = self._menu(self.admin, store=self.store_a)
-        self.assertEqual(links, ["Today", "Dashboard", "Orders", "Sell", "Inbound", "Transfers", "Suppliers",
-                                 "Products",
+        self.assertEqual(links, ["Today", "Dashboard", "Orders", "Sell", "Products", "Inbound", "Transfers", "Suppliers",
                                  "Overview", "Pedidos", "Catalog View", "Restock requests",
                                  "Customers", "IOU", "Finance",
                                  "Attendance", "Tools", "Team", "Stores", "Print Header",
                                  "Shop settings", "Rules", "Catalog", "Correct orders", "Audit"])
-        for group in ("Stock", "Products", "B2B", "Customers", "Finance", "Settings"):
+        for group in ("Stock", "B2B", "Customers", "Finance", "Settings"):
             self.assertIn(f">{group}<", nav)
 
     def test_the_old_names_are_gone(self):
@@ -8256,7 +8255,7 @@ class RoundANavigationTests(TestCase):
     def test_an_employee_sees_only_their_four_jobs(self):
         links, nav = self._menu(self.employee)
         # Deliveries: the check lists of orders on the way (2026-10-28)
-        self.assertEqual(links, ["Today", "Orders", "Sell", "Deliveries", "Products", "Customers"])
+        self.assertEqual(links, ["Today", "Orders", "Sell", "Products", "Deliveries", "Customers"])
         self.assertNotIn("Purchasing", nav)
         self.assertNotIn("Settings", nav)
 

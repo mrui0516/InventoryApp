@@ -122,7 +122,8 @@ def save_sale_order_correction(*, order, customer, note, order_datetime, line_it
             _restore_current_stock(previous_line_items, order.store)
 
     if order is None:
-        order = SaleOrder.objects.create(customer=customer, note=note or '', store=target_store, affects_stock=effective_affects_stock)
+        order = SaleOrder.objects.create(customer=customer, note=note or '', store=target_store, affects_stock=effective_affects_stock,
+                                         created_by=changed_by)
 
     SaleOrder.objects.filter(pk=order.pk).update(
         customer=customer,

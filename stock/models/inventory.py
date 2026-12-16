@@ -176,10 +176,44 @@ class Purchase(models.Model):
         ]
 
 
+class InboundLog(models.Model):
+    """Who did what to an inbound order; kept when the order itself is deleted.
+    Read by Settings -> Audit -> Inbound (services/inbound_log.py writes it)."""
+    ACTION_CHOICES = [
+        ('placed', 'Placed'),
+        ('received', 'Received'),
+        ('edited', 'Edited'),
+        ('closed', 'Closed'),
+        ('rolled_back', 'Rolled back'),
+        ('cancelled', 'Cancelled'),
+        ('deleted', 'Deleted'),
+    ]
+    order = models.ForeignKey(InboundOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='logs')
+    order_ref = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    action = models.CharField(max_length=12, choices=ACTION_CHOICES)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    summary = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f"Inbound #{self.order_ref}: {self.get_action_display()}"
+
+
 class StockAdjustmentLog(models.Model):
     ADJUSTMENT_TYPE_CHOICES = [
         ('purchase_remaining', 'Purchase Remaining'),
         ('total_stock', 'Total Stock'),
+    ]
+    # Why the stock was changed by hand: asked every time since 2026-12-16.
+    REASON_CHOICES = [
+        ('count', 'Counted'),
+        ('damaged', 'Damaged'),
+        ('missing', 'Missing'),
+        ('own_use', 'Own use or gift'),
+        ('mistake', 'Entry mistake'),
     ]
 
     user = models.ForeignKey(
@@ -194,6 +228,11 @@ class StockAdjustmentLog(models.Model):
     adjustment_type = models.CharField(max_length=20, choices=ADJUSTMENT_TYPE_CHOICES)
     old_value = models.IntegerField()
     new_value = models.IntegerField()
+    reason = models.CharField(max_length=10, choices=REASON_CHOICES, blank=True, db_index=True)
+    note = models.CharField(max_length=200, blank=True)
+    store = models.ForeignKey('Store', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # What the units added or taken off cost, all together (empty on older rows).
+    cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

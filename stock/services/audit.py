@@ -3,8 +3,10 @@ changed, who changed it and what went wrong without opening Django admin.
 
 * Orders     - ``SaleOrderChangeLog``: orders added, edited or deleted through
                Correct orders, with who, why and each line before/after;
-* Stock      - ``StockAdjustmentLog``: stock counts set by hand;
+* Stock      - ``StockAdjustmentLog``: stock changed by hand, why, and what it cost;
 * Deliveries - ``InboundOrder`` received, and how long each took to arrive;
+* Inbound    - ``InboundLog``: who placed, received, edited, closed, rolled
+               back or cancelled an inbound order;
 * Admin edits - Django admin's own history (``LogEntry``) of everything
                added, changed or deleted in /admin/;
 * Accounts   - every login, its role, store and last sign-in, plus failed logins;
@@ -24,6 +26,7 @@ PAGES = (
     ('audit_orders', 'Orders'),
     ('audit_stock', 'Stock'),
     ('audit_deliveries', 'Deliveries'),
+    ('audit_inbound', 'Inbound'),
     ('audit_finance', 'Finance'),
     ('audit_admin', 'Admin edits'),
     ('audit_accounts', 'Accounts'),
@@ -132,12 +135,13 @@ def order_changes(since, query):
 
 def stock_counts(since, query):
     from ..models import StockAdjustmentLog
-    logs = StockAdjustmentLog.objects.select_related('user', 'product').order_by('-created_at', '-id')
+    logs = StockAdjustmentLog.objects.select_related('user', 'product', 'store').order_by('-created_at', '-id')
     if since:
         logs = logs.filter(created_at__gte=since)
     if query:
         logs = logs.filter(Q(product__name__icontains=query) | Q(product__brand__icontains=query)
-                           | Q(product__barcode__icontains=query) | Q(user__username__icontains=query))
+                           | Q(product__barcode__icontains=query) | Q(user__username__icontains=query)
+                           | Q(note__icontains=query))
     return [{
         'when': log.created_at,
         'product': log.product.display_name,
@@ -148,7 +152,45 @@ def stock_counts(since, query):
         'diff': log.new_value - log.old_value,
         'scope': 'One batch' if log.adjustment_type == 'purchase_remaining' else 'Whole product',
         'who': _who(log.user),
+        'reason': log.get_reason_display(),
+        'note': log.note,
+        'store': log.store.name.split()[0] if log.store_id else '',
+        # money lost (minus) or found (plus), at cost
+        'cost': None if log.cost is None else (-log.cost if log.new_value < log.old_value else log.cost),
     } for log in logs]
+
+
+def stock_totals(rows):
+    """``[{label, units, cost}]`` of ``stock_counts``: what left or came back by
+    hand, by reason; an entry mistake is neither lost nor found, so it is last."""
+    from ..models import StockAdjustmentLog
+    order = [label for _key, label in StockAdjustmentLog.REASON_CHOICES]
+    totals = {}
+    for row in rows:
+        if not row['reason']:
+            continue
+        total = totals.setdefault(row['reason'], {'label': row['reason'], 'units': 0, 'cost': Decimal('0.00')})
+        total['units'] += row['diff']
+        total['cost'] += row['cost'] or 0
+    return sorted(totals.values(), key=lambda t: order.index(t['label']))
+
+
+def inbound_changes(since, query):
+    from ..models import InboundLog
+    logs = InboundLog.objects.select_related('user', 'order__supplier')
+    if since:
+        logs = logs.filter(created_at__gte=since)
+    if query:
+        match = Q(summary__icontains=query) | Q(user__username__icontains=query)
+        if query.lstrip('#').isdigit():
+            match |= Q(order_ref=int(query.lstrip('#')))
+        logs = logs.filter(match)
+    tones = {'cancelled': 'danger', 'deleted': 'danger', 'rolled_back': 'warn', 'edited': 'warn', 'closed': 'warn'}
+    return [{'when': log.created_at, 'tone': tones.get(log.action, 'info'), 'tag': log.get_action_display(),
+             'title': f'Inbound #{log.order_ref}' if log.order_ref else 'Stock-in', 'detail': log.summary,
+             'reason': '', 'changes': [], 'who': _who(log.user),
+             'link': reverse('inbound_order_edit', args=[log.order_id])
+             if log.order_id and log.order.status == 'received' else ''} for log in logs]
 
 
 def deliveries(since, query):

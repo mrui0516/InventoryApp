@@ -272,7 +272,7 @@ class BatchGroupCorrectionTests(PagesMixin, TestCase):
     def post(self, ids, n):
         import json
         return self.client.post(reverse("api_adjust_batch_group"),
-                                json.dumps({"purchase_ids": ids, "new_remaining": n}),
+                                json.dumps({"purchase_ids": ids, "new_remaining": n, "reason": "count"}),
                                 content_type="application/json").json()
 
     def test_fewer_come_off_the_oldest_and_more_go_into_the_newest(self):

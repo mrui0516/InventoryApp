@@ -62,15 +62,15 @@
 
 - **F2.1.1** 用户必须登录才能访问除登录页外的所有页面（`@login_required`）。
 - **F2.1.2 起点(`home`)**：登录后、点品牌、点底部 Business、访问根路径 `/`,都进 `home_view`,由它按角色分流——**经理进 Today(`daily_summary`)**,先看当天的数字、订单和待办;**员工进 `dashboard`**(员工版本只显示当天工作)。`LOGIN_REDIRECT_URL = 'home'`。未登录访问受保护页面跳转到 `/login/`。
-- **F2.1.3 侧栏按任务分组(2026-10-16 改版)**：原来 17 个按模块散排的入口,改为按"来做什么事"分组:
+- **F2.1.3 侧栏按任务分组（2026-12-16 现状）**：每个入口一个图标加文字；分组标题整行可点，右侧箭头表示收放，收起时标题上显示组内待处理数量。
   | 组 | 入口 | 可见 |
   |---|---|---|
-  | (顶部) | **Today**、**Dashboard**、**Orders** —— 三个独立页面 | Today、Orders 全部(员工的 Today = `dashboard` 的员工版);Dashboard 经理 |
-  | Sell | Sell(收银)、Pedido | Sell 全部;Pedido 经理。**选 All stores 时整组隐藏**(2026-10-25):销售和 Pedido 草稿都必须落在某一家店;手机底栏的 Sell 位改为 **Orders**,选回具体店铺即恢复。Today 首屏的 Sell / Pedido 按钮同样隐藏 |
-  | Products | Products、Catalog View | Products 全部;其余经理 |
-  | Customers | Customers、IOU | Customers 全部;IOU 经理 |
-  | Purchasing | Inbound、Suppliers | 经理 |
-  | Settings(默认折叠,身处其中某页时展开) | Attendance、Tools(经理);Team、Stores、Print Header、Shop settings(原 Fees)、Correct orders(原 Order audit)、Audit(超管) | 见左 |
+  | (顶部) | **Today**、**Dashboard**、**Orders** | Today、Orders 全部（员工的 Today = `dashboard` 的员工版）；Dashboard 经理 |
+  | Stock | Sell、Products、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products 全部；其余经理。选 All stores 时 Sell 隐藏 |
+  | B2B | Overview、Pedidos、Catalog View、Restock requests | 经理 |
+  | Customers | Customers、IOU | Customers 全部；IOU 经理 |
+  | Finance | Finance | 超管 |
+  | Settings（默认折叠，身处其中某页时展开） | Attendance、Tools（经理）；Team、Stores、Print Header、Shop settings、Rules、Catalog、Correct orders、Audit（超管） | 见左 |
 
   **所有 URL 和权限不变**。同一天曾试过把 Today / Orders / Dashboard 合成一个 "Business" 入口加页内标签条,老板看过后改回三个独立入口——三个平铺的菜单项更直接。
 - **F2.1.4 手机底部 5 个标签**:Today · Sell · Products · Customers · More(More 打开完整侧栏)。Today 标签只在 Today 页(员工:其 dashboard)亮起。
@@ -631,6 +631,7 @@
   - **显示**：产品列表的库存列（2026-11-02 重做）——在某一家店里：彩色数字是**本店**件数（颜色按本店：充足 / 偏少 / 无货），下面灰色小字是另一家（"Khan 3"）；选"全部店铺"：彩色数字是两店合计，下面写各店件数（电脑 "Khan 3 · Scentory 5"，手机为省位置写 "K 3 · S 5"）。在某一家店里时，库存筛选（In stock / Low / Out of stock）、"in stock" 计数和按库存排序也按本店件数；全部店铺时按合计；导出仍按合计。在途只显示 "🚚+6"。产品侧栏、详情页显示 "Khan 3 · Scentory 2"；编辑页的批次标出所属店；看板选了一家店时库存部分只算这家店；修正库存（`api_adjust_total_stock`）改的是当前店铺的库存。
   - **进货记录按"一次进货"显示**：一行收货按店存成几批、调货又会拆批，但在 Orders → Purchases、供应商页、产品详情页里，同一进货单（直接入库则同一时刻）同一款、同一成本合并成一行，显示总数和各店数量（"×8 · Khan 4 · Scentory 4"）。各店数量是**收货时分给这家店的数量**（`Purchase.received_store`，调货不改变它）。直接入库拆到两家店时，"Adjust" 按店各给一个链接。进货单编辑页仍按批次逐行编辑，每行标出店名。
   - **入库记录（2026-11-02）**：Inbound 页右上 "Inbound records" 打开 Orders → Purchases（本月）。在某一家店里只列这家店收到的货，数量和金额都是这家店的部分；选"全部店铺"列全部，每张单下面写各店"件数 · 金额"（没收到的店写 0），顶部每家店一个数字格（金额 + 件数）。
+  - **F2.9.8 谁做的、为什么（2026-12-16）**：销售单显示 "Sold by"（订单页、Orders 列表）。**Audit → Inbound** 列出下单、到货、修改、关闭剩余、撤回、取消、删除，各带操作人和货品概要；单子删除后记录仍在。**手动改库存必须选原因**（盘点、损坏、丢失、过期、自用、录入错误等），可写备注；Audit → Stock 按原因合计件数和成本。补回的件数按该产品最近一次进价计成本。
   - **产品编辑页 Stock batches（2026-11-02）**：一次进货一行（日期、共进几件、单价、供应商），右边每家店一列"剩余 / 原有"和一个 Correct；同一家店在这次进货里有几个小批次（多次调货产生）时合成一格，Correct 填这家店的总数，后台按先进先出从最早的批次扣、补回时补进最新且有空位的批次（`api_adjust_batch_group`，每个改动的批次照常记 Audit → Stock）。还有库存的行和最新 3 行显示，其余收进 "N older batches, sold out"。
   - **单店利润**：调货视为卖给另一家店（成本 + 加价），在调货当天记：调出店利润 + 加价，调入店利润 − 加价；两家合计抵消，公司总利润不变。看板选了一家店时，毛利（含环比、渠道卡片）和全年分月利润都包含这部分，毛利卡片显示 "transfers +/−EUR X"；"全部店铺" 的店铺对比里每家店的利润也包含。选了渠道时只算为该渠道销售自动调的货（手动调拨不属于任何渠道）。期初调拨没有加价。
   - **期初**：迁移把现有批次全部归默认店 Khan Perfume；`manage.py split_opening_stock --to Scentory --units 2` 预览，加 `--apply` 执行（每款给 Scentory 2 件，不足 2 件的全给；期初调拨不记欠款；只能执行一次）。之后点货差异用 Transfers 调整。
