@@ -11,8 +11,8 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2082 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
-| 数据库迁移 | ✅ 最新 `0102_cash_count`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
+| 自动化测试 | ✅ 2092 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 数据库迁移 | ✅ 最新 `0103_reorder_rules`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
 | 错误日志 | ✅ Settings → Audit → Errors | 500 崩溃、安全警告、Cloudinary/Shopify 警告写入 `ErrorLog` 与 PA 错误日志 |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2082 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2092 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -70,6 +70,8 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-16: **修复：Inbound 新建入库单无法确认**。54abaaa（分批收货）误删了页面脚本里的 IVA 税率，加商品后报错，确认按钮一直不可用。已补回并加了检查。
+- 2026-12-16: **补货建议**（迁移 0103，两个设置）：菜单 Reorder，按销售速度和到货天数算，先调货再按供应商买，带到 Inbound 下单。PRD F2.9.12。
 - 2026-12-16: **每日现金清点**（迁移 0102，一张新表）：菜单 Cash count，点到的钱对上销售、退款、IOU 和柜里付出，差额和取走的钱每天留记录。PRD F2.9.11。
 - 2026-12-16: **盘点**（迁移 0101，两张新表）：Stock → Stocktake，手机扫码点数、即时保存，经理看差异后才改库存，按成本合计缺和多。PRD F2.9.10。
 - 2026-12-16: **退货与换货**（迁移 0100，重建销售行表，不改数据）：从原单退，选件数、退款和能否再卖；换货接着在 Sell 选新货，只收或退差额；所有报表当天抵减。手机上订单详情的商品表可以横向滑动。PRD F2.9.9。

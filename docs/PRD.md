@@ -66,7 +66,7 @@
   | 组 | 入口 | 可见 |
   |---|---|---|
   | (顶部) | **Today**、**Dashboard**、**Orders**、**Cash count** | Today、Orders、Cash count 全部（员工的 Today = `dashboard` 的员工版）；Dashboard 经理 |
-  | Stock | Sell、Products、Stocktake、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products、Stocktake 全部；其余经理。选 All stores 时 Sell 隐藏 |
+  | Stock | Sell、Products、Stocktake、Reorder、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products、Stocktake 全部；其余经理。选 All stores 时 Sell 隐藏 |
   | B2B | Overview、Pedidos、Catalog View、Restock requests | 经理 |
   | Customers | Customers、IOU | Customers 全部；IOU 经理 |
   | Finance | Finance | 超管 |
@@ -493,6 +493,13 @@
   - 应有 = 上次留下 + 上次清点之后的现金销售 − 现金退款 + IOU 现金收款 − 柜里付出。**保存之后**才显示应有多少和差额。
   - 同一天可以重点，后一次覆盖，第一次点的数留给经理看。经理看每天的记录：应有、点到、差额、取走。选 All stores 时只能看，不能点。
   - 不读 Finance 的支出和供应商付款：那些"现金"不一定出自柜台，由清点的人自己填。
+- **F2.9.12 补货建议（2026-12-16）**：**Reorder**，经理和超管。低库存面板底部也有入口。
+  - 速度 = 最近 60 天卖出（减退货，不算样品）÷ 有货可卖的天数。已经卖空的，只算到最后一笔销售那天。
+  - 现货加在途撑不过"到货天数 + 7 天"才列出，补到够卖"到货天数 + 30 天"。30 天在 Rules 的 Reorder enough for 里改。
+  - 到货天数用供应商实际入库单的中位数。没有记录、不到 1 天或超过 45 天的不可信，改用 Rules 里的 Delivery time if not measured（默认 7 天）。
+  - 先建议**店铺调货**：一家缺、另一家超出自己所需才调，按 Move 直接生成调拨单（照常记欠款）。剩下不够的才**按供应商买**。
+  - 数量都能改，填 0 就跳过。买货点 **Open in Inbound**，供应商、商品、数量、上次进价带到 Inbound，核对并选付款方式后才下单；这个页面自己不下单。
+  - 关了补货铃铛的、已归档的、最近 60 天没卖出的，都不列。
 - **F2.9.7 审计(Settings → Audit,2026-10-28,仅超管)**:`/settings/audit/` 进入后分 6 个页面,顶部下划线标签切换(手机可横向滑动),各页有搜索与时间段 7 / 30(默认)/ 90 天 / All,每页 50 条,按天分组。服务 `services/audit.py`。
   - **Orders**(`audit_orders`):`SaleOrderChangeLog` 补录 / 修改 / 删除,谁、原因、金额前后;修改时逐行列出 `数量 a → b`、`价格 a → b`、新增 `+`、删除 `−`,以及客户、店铺变更(超过 3 行折叠)。
   - **Stock**(`audit_stock`):`StockAdjustmentLog` 手动改库存,旧数 → 新数、±差(红减绿增)、整品 / 单批次、谁、EAN。

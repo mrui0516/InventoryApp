@@ -116,6 +116,7 @@
         <a class="erp-nav-link {% if current_url in 'product_list,product_detail,edit_product,add_product,product_prices' %}active{% endif %}" href="{% url 'product_list' %}"><svg class="ni" aria-hidden="true"><use href="#ni-tag"/></svg><span class="nl">Products</span></a>
         <a class="erp-nav-link {% if current_url|slice:":9" == 'stocktake' %}active{% endif %}" href="{% url 'stocktakes' %}"><svg class="ni" aria-hidden="true"><use href="#ni-count"/></svg><span class="nl">Stocktake</span></a>
         {% if user|is_manager_user %}
+        <a class="erp-nav-link {% if current_url == 'reorder' %}active{% endif %}" href="{% url 'reorder' %}"><svg class="ni" aria-hidden="true"><use href="#ni-reorder"/></svg><span class="nl">Reorder</span></a>
         <a class="erp-nav-link {% if current_url == 'inbound' %}active{% endif %}" href="{% url 'inbound' %}"><svg class="ni" aria-hidden="true"><use href="#ni-inbox"/></svg><span class="nl">Inbound</span></a>
         <a class="erp-nav-link {% if current_url == 'stock_transfers' %}active{% endif %}" href="{% url 'stock_transfers' %}"><svg class="ni" aria-hidden="true"><use href="#ni-swap"/></svg><span class="nl">Transfers</span></a>
         <a class="erp-nav-link {% if current_url in 'supplier_list,supplier_create,supplier_edit,supplier_detail' %}active{% endif %}" href="{% url 'supplier_list' %}"><svg class="ni" aria-hidden="true"><use href="#ni-truck"/></svg><span class="nl">Suppliers</span></a>

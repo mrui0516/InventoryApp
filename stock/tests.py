@@ -8239,7 +8239,7 @@ class RoundANavigationTests(TestCase):
         # With one store picked: under "All stores" Sell and Pedido are left
         # out since 2026-10-25 (AllStoresNavTests).
         links, nav = self._menu(self.admin, store=self.store_a)
-        self.assertEqual(links, ["Today", "Dashboard", "Orders", "Cash count", "Sell", "Products", "Stocktake", "Inbound", "Transfers", "Suppliers",
+        self.assertEqual(links, ["Today", "Dashboard", "Orders", "Cash count", "Sell", "Products", "Stocktake", "Reorder", "Inbound", "Transfers", "Suppliers",
                                  "Overview", "Pedidos", "Catalog View", "Restock requests",
                                  "Customers", "IOU", "Finance",
                                  "Attendance", "Tools", "Team", "Stores", "Print Header",

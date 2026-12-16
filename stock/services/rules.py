@@ -33,6 +33,8 @@ SECTIONS = (
         ('catalog_low_stock_below', '"Stock reduzido" below', 'units', WHOLE, 1, 1000),
         ('low_stock_alert_below', 'Low stock alert below', 'units', WHOLE, 1, 1000),
         ('samples_per_shop', 'Samples kept per shop', 'units', WHOLE, 0, 20),
+        ('reorder_cover_days', 'Reorder enough for', 'days', WHOLE, 1, 365),
+        ('reorder_lead_days', 'Delivery time if not measured', 'days', WHOLE, 1, 120),
     )),
     ('Auto pricing (perfumes)', (
         ('wholesale_markup', 'Wholesale = cost +', '€', MONEY, 0, 10000),

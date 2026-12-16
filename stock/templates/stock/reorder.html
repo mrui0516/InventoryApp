@@ -1,0 +1,99 @@
+{% extends 'stock/base.html' %}
+{% load l10n %}
+{% block title %}Reorder{% endblock %}
+{% block content %}
+<style>
+  .ro{ max-width:72rem; }
+  .ro-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem 1rem; margin-bottom:.4rem; }
+  .ro-head h1{ font-size:1.35rem; font-weight:800; margin:0; }
+  .ro-head span{ color:var(--app-muted); font-size:.9rem; }
+  .ro-jump{ margin-left:auto; font-weight:700; padding:.35rem 0; }
+  #buy{ scroll-margin-top:72px; }
+  .ro h2{ font-size:1rem; font-weight:800; margin:1.1rem 0 .5rem; }
+  .ro-card{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); margin-bottom:.8rem; overflow:hidden; }
+  .ro-top{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .9rem; padding:.7rem .9rem; border-bottom:1px solid var(--app-border); }
+  .ro-top b{ font-size:1.02rem; overflow-wrap:anywhere; }
+  .ro-top small{ font-size:.88rem; color:var(--app-muted); }
+  .ro-cols, .ro-row{ display:grid; grid-template-columns:44px minmax(0,1fr) 6.6rem 5.4rem 5.4rem 4.4rem 5.2rem 5rem; gap:.2rem .8rem; align-items:center; padding:.5rem .9rem; }
+  .ro-cols{ font-size:.86rem; font-weight:700; color:var(--app-muted); padding-bottom:.35rem; }
+  .ro-cols span:nth-child(n+3):not(.q){ text-align:right; overflow-wrap:anywhere; }
+  .ro-cols.mv, .ro-row.mv{ grid-template-columns:44px minmax(0,1fr) 7rem 5.4rem 5.4rem 4.4rem 5.2rem; }
+  .ro-cols span.q{ text-align:center; }
+  .ro-row{ border-top:1px solid var(--app-border); }
+  .ro-img{ width:44px; height:44px; object-fit:contain; border-radius:6px; background:#fff; border:1px solid var(--app-border); }
+  .ro-name{ min-width:0; }
+  .ro-name a{ display:block; color:var(--app-text); font-weight:700; text-decoration:none; overflow-wrap:anywhere; line-height:1.3; }
+  .ro-name a:hover{ text-decoration:underline; }
+  .ro-name small{ font-size:.86rem; color:var(--app-muted); }
+  .ro-fig, .ro-cost{ text-align:right; font-variant-numeric:tabular-nums; min-width:0; }
+  .ro-fig i{ display:none; }
+  .ro-fig small{ display:block; font-size:.86rem; color:var(--app-muted); line-height:1.25; }
+  .ro-fig.out b{ color:var(--app-danger); }
+  .ro-qty input{ min-height:44px; text-align:center; font-weight:700; padding:.3rem; }
+  .ro-foot{ display:flex; align-items:center; justify-content:flex-end; gap:.6rem 1.2rem; padding:.7rem .9rem; border-top:1px solid var(--app-border); background:var(--app-surface-2); }
+  .ro-foot span{ font-variant-numeric:tabular-nums; font-weight:700; }
+  .ro-foot .btn{ min-height:44px; min-width:9rem; }
+  .ro-none{ padding:1rem .9rem; color:var(--app-muted); }
+  @media (max-width:991.98px){
+    .ro-cols{ display:none; }
+    .ro-card > .ro-top + .ro-cols + .ro-row{ border-top:0; }
+    /* photo and name, with the quantity beside them; the figures in one line under */
+    .ro-row, .ro-row.mv{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem .5rem; padding:.7rem .9rem; align-items:start; position:relative; }
+    .ro-img{ position:absolute; left:.9rem; top:.75rem; }
+    .ro-name{ grid-column:1 / 4; padding-left:54px; min-height:44px; }
+    .ro-qty{ grid-column:4; grid-row:1; }
+    .ro-qty input{ font-size:16px; }
+    .ro-fig{ text-align:left; }
+    .ro-fig i{ display:block; font-style:normal; font-size:.86rem; color:var(--app-muted); overflow-wrap:anywhere; line-height:1.2; }
+    .ro-cost{ display:none; }
+    .ro-foot{ justify-content:space-between; }
+  }
+</style>
+<div class="ro">
+  <div class="ro-head"><h1>Reorder</h1><span>Enough for {{ cover }} days{% if user.is_superuser %} &middot; <a href="{% url 'business_rules' %}">change</a>{% endif %}</span>{% if moves and buys %}<a class="ro-jump" href="#buy">Buy &darr;</a>{% endif %}</div>
+
+  {% if moves %}
+  <h2>Move between the shops</h2>
+  {% for m in moves %}
+  <form method="post" action="{% url 'stock_transfers' %}" class="ro-card" data-ro>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="move">
+    <input type="hidden" name="direction" value="{{ m.from.id|unlocalize }}-{{ m.to.id|unlocalize }}">
+    <input type="hidden" name="next" value="{% url 'reorder' %}">
+    <div class="ro-top"><b>{{ m.from.name }} &rarr; {{ m.to.name }}</b><small>{{ m.lines|length }} product{{ m.lines|length|pluralize }}</small></div>
+    {% include 'stock/_reorder_lines.html' with lines=m.lines move=m %}
+    <div class="ro-foot"><span data-ro-sum>{{ m.units }} units</span><button type="submit" class="btn btn-primary">Move</button></div>
+  </form>
+  {% endfor %}
+  {% endif %}
+
+  <h2 id="buy">Buy</h2>
+  {% for b in buys %}
+  <form method="post" class="ro-card" data-ro data-money>
+    {% csrf_token %}
+    <input type="hidden" name="supplier" value="{{ b.supplier_id|default_if_none:''|unlocalize }}">
+    <div class="ro-top"><b>{{ b.name|default:"No supplier yet" }}</b><small>{{ b.lines|length }} product{{ b.lines|length|pluralize }}{% if b.out %}, {{ b.out }} out of stock{% endif %}</small><small>{% if b.measured %}Delivers in {{ b.lead }} days{% else %}Delivery time not measured, {{ b.lead }} days used{% endif %}</small></div>
+    {% include 'stock/_reorder_lines.html' with lines=b.lines move=None %}
+    <div class="ro-foot"><span data-ro-sum>{{ b.units }} units &middot; &euro;{{ b.amount|floatformat:2 }}</span><button type="submit" class="btn btn-primary">Open in Inbound</button></div>
+  </form>
+  {% empty %}<div class="ro-card ro-none">Nothing to buy now.</div>{% endfor %}
+</div>
+<script>
+document.querySelectorAll('[data-ro]').forEach((card) => {
+  const go = card.querySelector('button[type=submit]'), sum = card.querySelector('[data-ro-sum]');
+  const count = () => {
+    let units = 0, money = 0;
+    card.querySelectorAll('[data-ro-line]').forEach((line) => {
+      const n = Math.max(0, parseInt(line.querySelector('input[name=quantity]').value, 10) || 0);
+      units += n; money += n * (parseFloat(line.dataset.cost) || 0);
+    });
+    sum.textContent = units + ' unit' + (units === 1 ? '' : 's') + ('money' in card.dataset ? ' · €' + money.toFixed(2) : '');
+    go.disabled = !units;
+  };
+  card.addEventListener('input', count);
+  card.addEventListener('submit', () => { go.disabled = true; });
+  count();
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+</script>
+{% endblock %}

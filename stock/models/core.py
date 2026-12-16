@@ -174,6 +174,10 @@ class BusinessSettings(models.Model):
     catalog_low_stock_below = models.PositiveIntegerField(default=3)
     low_stock_alert_below = models.PositiveIntegerField(default=5)
     samples_per_shop = models.PositiveIntegerField(default=1)
+    # Reorder (services/reorder.py): a purchase lasts this long, and how long a
+    # supplier takes while none of its orders has been timed.
+    reorder_cover_days = models.PositiveIntegerField(default=30)
+    reorder_lead_days = models.PositiveIntegerField(default=7)
     wholesale_markup = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('10.00'))
     retail_markup = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('12.00'))
     pvp_uplift = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('2.00'))

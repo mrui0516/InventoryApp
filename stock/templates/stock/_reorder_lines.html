@@ -1,0 +1,22 @@
+{% load l10n %}{# The lines of one Reorder card: `lines`, and `move` when they go between shops. #}
+<div class="ro-cols{% if move %} mv{% endif %}" aria-hidden="true"><span></span><span>Product</span>{% if move %}<span>{{ move.from.name }}</span><span>{{ move.to.name }}</span>{% else %}<span>Stock</span><span>On the way</span>{% endif %}<span>Sold {{ window }} d</span><span>Lasts</span><span class="q">{% if move %}Move{% else %}Buy{% endif %}</span>{% if not move %}<span>Last cost</span>{% endif %}</div>
+{% for l in lines %}
+<div class="ro-row{% if move %} mv{% endif %}" data-ro-line data-cost="{{ l.cost|default_if_none:'0'|unlocalize }}">
+  <input type="hidden" name="product_id" value="{{ l.product.id }}">
+  {% if l.image_url %}<img class="ro-img" src="{{ l.image_url }}" alt="" loading="lazy"{% if l.image_fallback and l.image_fallback != l.image_url %} data-fallback="{{ l.image_fallback }}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.removeAttribute('data-fallback');}else{this.style.visibility='hidden';}"{% endif %}>{% else %}<span class="ro-img" aria-hidden="true"></span>{% endif %}
+  <div class="ro-name"><a href="{% url 'product_detail' l.product.id %}">{{ l.product.display_name }}</a><small>{{ l.product.barcode }}</small></div>
+  {% if move %}
+  <div class="ro-fig"><i>{{ move.from_short }}</i><b>{{ l.has }}</b></div>
+  <div class="ro-fig{% if not l.lacks %} out{% endif %}"><i>{{ move.to_short }}</i><b>{{ l.lacks }}</b></div>
+  <div class="ro-fig"><i>Sold {{ window }} d</i><b>{{ l.pace }}</b></div>
+  <div class="ro-fig"><i>Lasts</i><b>{{ l.lasts_there }} d</b></div>
+  {% else %}
+  <div class="ro-fig{% if not l.available %} out{% endif %}"><i>Stock</i><b>{{ l.available }}</b>{% if l.shops|length > 1 %}{% for s in l.shops %}<small>{{ s.name }} {{ s.units }}</small>{% endfor %}{% endif %}</div>
+  <div class="ro-fig"><i>On the way</i><b>{{ l.coming }}</b></div>
+  <div class="ro-fig"><i>Sold {{ window }} d</i><b>{{ l.sold }}</b></div>
+  <div class="ro-fig{% if not l.available %} out{% endif %}"><i>Lasts</i><b>{{ l.days_left }} d</b></div>
+  {% endif %}
+  <div class="ro-qty"><input type="number" inputmode="numeric" class="form-control" name="quantity" value="{{ l.quantity|unlocalize }}" min="0" max="{% if move %}{{ l.has|unlocalize }}{% else %}1000{% endif %}" step="1" aria-label="{% if move %}Move{% else %}Buy{% endif %} {{ l.product.display_name }}"></div>
+  {% if not move %}<div class="ro-cost">{% if l.cost is not None %}&euro;{{ l.cost|floatformat:2 }}{% else %}&mdash;{% endif %}</div>{% endif %}
+</div>
+{% endfor %}

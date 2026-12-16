@@ -602,6 +602,7 @@
   }
 </style>
 
+{% if prefill %}{{ prefill|json_script:"reorderLines" }}{% endif %}
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const barcodeInput = document.getElementById('barcode');
@@ -900,6 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // A unit costs its price, plus IVA, plus its line's shipping over the quantity.
+  const IVA = {{ iva_rate|stringformat:'s' }} / 100;
   const addIva = document.getElementById('add-iva');
   const shippingInput = document.getElementById('shipping');
   const shipBar = document.getElementById('ship-bar');
@@ -1074,8 +1076,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (cost != null) tr.querySelector('.cost').value = Number(cost).toFixed(2);
     });
     recalcAndSave();
-    setInfo('info', `Added <strong>${lines.length}</strong> line${lines.length === 1 ? '' : 's'} from quick import - check them, then confirm.`);
+    setInfo('info', `Added <strong>${lines.length}</strong> line${lines.length === 1 ? '' : 's'} from ${(e.detail && e.detail.from) || 'quick import'} - check them, then confirm.`);
   });
+
+  // Reorder: its supplier and quantities, ready to check.
+  const prefill = JSON.parse((document.getElementById('reorderLines') || {}).textContent || 'null');
+  if (prefill) {
+    if (prefill.supplier) {
+      supplierSearch.value = prefill.supplier.name;
+      supplierSelect.value = prefill.supplier.id;
+      addIva.checked = !!prefill.supplier.adds_iva;
+    }
+    document.dispatchEvent(new CustomEvent('quickimport:apply', { detail: { lines: prefill.lines, from: 'Reorder' } }));
+  }
 
   // Shared by the Enter key and the camera scanner.
   function lookupBarcode(code){

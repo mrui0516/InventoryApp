@@ -657,6 +657,13 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 
 - `CashCount`（店 + 日期唯一），服务 `services/cash_count.py`，视图 `cash_views.py`。现金收入按时间取：上次 `counted_at` 到现在的 `order.created_at`，所以清点之后的销售算进第二天。各项金额在保存时写死，以后改单不影响已点的那天。
 
+### 5.0g 补货建议（2026-12-16，迁移 0103，两个设置字段）
+
+- `services/reorder.py` 的 `suggestions()` 只读，返回 `moves`（店 → 店）和 `buys`（按供应商）。常量 `WINDOW` 60、`SAFETY` 7、`MIN_DAYS` 14、`LONGEST` 45；`BusinessSettings.reorder_cover_days` / `reorder_lead_days` 在 Rules 改。
+- 可卖数用 `full_price_units`（扣掉样品）；在途用 `InboundPendingItem.quantity`，有 `allocation` 的算到对应店铺，避免给快到货的店再调货。没有店铺的批次只算进总数，不能调。
+- 调货表单直接 POST 到 `stock_transfers`（`action=move`，`next=/reorder/`）。买货由 `reorder_views.reorder_view` 存进 session `reorder_to_inbound`，转到 `/inbound/?reorder=1`；`inbound_prefill` 输出 `reorderLines`，页面触发和 Quick import 同一个 `quickimport:apply` 事件。下单成功后才清掉，所以刷新不丢。
+- Inbound 页脚本里的 `const IVA` 必须保留：`recalcAndSave` 每一行都用它，缺了就无法确认入库（54abaaa 误删，这次补回，`test_reorder` 有检查）。
+
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 
 `management/commands/fill_inspirations.py` 读 `stock/data/inspirations.csv`（列 `brand,line,name,inspired_by`），按 `(brand, model, name)` 小写分组匹配在售 Perfume（`scent_source` 为空的）。同组已有值时取最常见的那个补给空着的容量，否则用清单的值；从不覆盖已有值。默认只打印计划，`--apply` 才在一个事务里 `update()`。按文字分组而不是按 id，所以清单在本机整理、到 PA 上执行也对得上；报告列出仍空着的产品和没对上产品的清单行。

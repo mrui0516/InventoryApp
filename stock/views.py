@@ -666,11 +666,13 @@ def _refreshes_low_stock(view):
 @never_cache        # a reopened phone browser loads it fresh, not an old copy
 def inbound_view(request):
 
+    from .reorder_views import SESSION_KEY as REORDER_LINES, inbound_prefill
     from .services.store_stock import active_stores
     today = timezone.localdate()
     shops = active_stores()
     context = {
         'today': today,
+        'prefill': inbound_prefill(request),     # what Reorder sent here
         **_pending_context(),
         'alloc_stores': shops if len(shops) > 1 else [],
         'iva_rate': current_iva_rate(),
@@ -807,6 +809,7 @@ def inbound_view(request):
                 raise ValueError('Choose the supplier: every stock-in is recorded with its supplier.')
 
     except submissions.AlreadySubmitted:
+        request.session.pop(REORDER_LINES, None)
         messages.info(request, 'That stock-in was already recorded - it was not added again.')
         return redirect('inbound')
     except Product.DoesNotExist:
@@ -818,6 +821,7 @@ def inbound_view(request):
 
     if context.get('success') and not context.get('error'):
         # Redirect, so a refresh shows the page again instead of resending it.
+        request.session.pop(REORDER_LINES, None)
         messages.success(request, context['success'])
         return redirect('inbound')
 

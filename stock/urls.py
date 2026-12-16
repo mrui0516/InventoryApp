@@ -4,7 +4,7 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 
-from . import (cash_views, catalog_views, finance_views, orders_views, panel_views, pedido_views, portal_views, returns_views, stocktake_views, views,
+from . import (cash_views, catalog_views, finance_views, orders_views, panel_views, pedido_views, portal_views, reorder_views, returns_views, stocktake_views, views,
                wholesale_views)
 
 
@@ -162,6 +162,7 @@ urlpatterns = [
     path('sale-orders/manage/<int:order_id>/edit/', views.sale_order_correction_edit_view, name='sale_order_correction_edit'),
     path('print-profile/', views.print_profile_edit_view, name='print_profile_edit'),
     path('sale-orders/<int:order_id>/', views.sale_order_detail_view, name='sale_order_detail'),
+    path('reorder/', reorder_views.reorder_view, name='reorder'),
     path('cash-count/', cash_views.count_view, name='cash_count'),
     path('stocktakes/', stocktake_views.list_view, name='stocktakes'),
     path('stocktakes/<int:pk>/', stocktake_views.count_view, name='stocktake'),
