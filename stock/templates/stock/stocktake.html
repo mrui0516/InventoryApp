@@ -1,0 +1,171 @@
+{% extends 'stock/base.html' %}
+{% block title %}Stocktake #{{ count.id }}{% endblock %}
+{% block content %}
+<style>
+  .sc{ max-width:60rem; }
+  .sc h1{ margin:0; font-size:1.3rem; font-weight:800; }
+  .sc-sub{ font-size:.9rem; color:var(--app-muted); overflow-wrap:anywhere; }
+  .sc-tools{ padding:.6rem 0 .3rem; background:var(--app-bg); }
+  @media (min-width:992px){ .sc-tools{ position:sticky; top:0; z-index:4; } }
+  .sc-find{ display:flex; min-width:0; }
+  .sc-find input{ flex:1 1 auto; min-width:0; min-height:44px; border-top-right-radius:0; border-bottom-right-radius:0; }
+  .sc-find .btn{ border-top-left-radius:0; border-bottom-left-radius:0; }
+  .sc-show{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:.5rem; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); overflow:hidden; }
+  .sc-show button{ min-height:40px; border:0; background:var(--app-surface); font-size:.9rem; font-weight:700; color:var(--app-muted); white-space:nowrap; }
+  .sc-show button[aria-pressed="true"]{ background:var(--app-text); color:var(--app-surface); }
+  .sc-said{ min-height:1.6rem; line-height:1.6rem; font-size:.9rem; font-weight:700; color:#0f766e; overflow-wrap:anywhere; }
+  .sc-said.bad{ color:var(--app-danger); }
+  .sc-list{ display:grid; gap:.4rem; }
+  .sc-row{ display:grid; grid-template-columns:48px minmax(0,1fr) 11rem; align-items:center; gap:.5rem .8rem; padding:.5rem .7rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .sc-row[hidden]{ display:none; }
+  .sc-row.is-done{ border-color:#0f766e; box-shadow:inset 3px 0 0 #0f766e; }
+  .sc-row.is-hit{ outline:2px solid var(--app-accent); outline-offset:1px; }
+  .sc-img{ width:48px; height:48px; object-fit:contain; border-radius:var(--app-radius-xs); background:var(--app-surface-2); display:flex; align-items:center; justify-content:center; }
+  .sc-name{ font-weight:700; font-size:.95rem; line-height:1.25; overflow-wrap:anywhere; }
+  .sc-code{ font-size:.88rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+  .sc-step{ display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:.3rem; }
+  .sc-step button, .sc-step input{ width:100%; height:44px; padding:0; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface); color:var(--app-text); }
+  .sc-step button{ font-size:1.3rem; font-weight:700; line-height:1; touch-action:manipulation; }
+  .sc-step button:disabled{ opacity:.35; }
+  .sc-step input{ text-align:center; font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; -moz-appearance:textfield; appearance:textfield; }
+  .sc-step input::-webkit-inner-spin-button, .sc-step input::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  .sc-step input::placeholder{ color:var(--app-muted); font-weight:400; }
+  .sc-none{ padding:1rem; text-align:center; color:var(--app-muted); }
+  .sc-bar{ position:sticky; bottom:calc(var(--tabbar-live) + .5rem); z-index:5; transition:bottom .22s ease; display:flex; align-items:center; justify-content:space-between; gap:.8rem;
+    margin-top:1rem; padding:.6rem .8rem; background:var(--app-surface); border:1px solid var(--app-border-strong); border-radius:var(--app-radius); box-shadow:0 8px 24px rgba(16,24,40,.14); }
+  .sc-bar strong{ display:block; font-size:1.1rem; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .sc-bar small{ font-size:.88rem; color:var(--app-muted); }
+  .sc-bar .btn{ min-height:46px; min-width:8rem; display:inline-flex; align-items:center; justify-content:center; font-weight:700; }
+  @media (max-width:575.98px){ .sc input{ font-size:16px; } .sc-row{ grid-template-columns:48px minmax(0,1fr) 8.6rem; gap:.5rem; padding:.5rem; } .sc-step{ grid-template-columns:40px minmax(0,1fr) 40px; gap:.2rem; } }
+</style>
+<div class="sc">
+  <h1>{{ count.scope }}</h1>
+  <div class="sc-sub">Stocktake #{{ count.id }} &middot; {{ count.store.name }} &middot; samples included</div>
+  <div class="sc-tools">
+    <div class="sc-find">
+      <input type="search" id="sc-find" class="form-control" placeholder="Scan or search" autocomplete="off" aria-label="Scan or search a product">
+      <button type="button" class="btn btn-outline-secondary scan-cam-btn" id="sc-cam" aria-label="Scan barcode with camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h2M18 5h2a1 1 0 0 1 1 1v2M21 16v2a1 1 0 0 1-1 1h-2M6 19H4a1 1 0 0 1-1-1v-2M7 9v6M10 9v6M13 9v6M17 9v6"/></svg></button>
+    </div>
+    <div class="sc-show" role="group" aria-label="Show"><button type="button" data-show="all" aria-pressed="true">All <span id="n-all"></span></button><button type="button" data-show="left" aria-pressed="false">Left <span id="n-left"></span></button><button type="button" data-show="done" aria-pressed="false">Counted <span id="n-done"></span></button></div>
+    <div class="sc-said" id="sc-said" aria-live="polite"></div>
+  </div>
+  <div class="sc-list" id="sc-list" data-url="{% url 'stocktake_line' count.id %}">
+    {% for r in rows %}
+    <article class="sc-row{% if r.line %} is-done{% endif %}" data-id="{{ r.product.pk }}" data-ean="{{ r.product.barcode|default:'' }}" data-text="{{ r.label|lower }} {{ r.product.barcode|default:'' }}" data-v="{{ r.counted|default_if_none:'' }}">
+      {% if r.image_url %}<img class="sc-img" src="{{ r.image_url }}" alt="" loading="lazy">{% else %}<div class="sc-img">&mdash;</div>{% endif %}
+      <div><div class="sc-name">{{ r.label }}</div><div class="sc-code">{{ r.product.barcode|default:"No EAN" }}</div></div>
+      <div class="sc-step" role="group" aria-label="Counted: {{ r.label }}"><button type="button" data-step="-1" aria-label="One less">&minus;</button><input type="number" min="0" step="1" inputmode="numeric" placeholder="&ndash;" value="{{ r.counted|default_if_none:'' }}" aria-label="Units on the shelf"><button type="button" data-step="1" aria-label="One more">+</button></div>
+    </article>
+    {% endfor %}
+    <div class="sc-none" id="sc-none" hidden>Nothing to show here.</div>
+  </div>
+  <div class="sc-bar">
+    <div><strong id="sc-progress">&nbsp;</strong><small id="sc-units">&nbsp;</small></div>
+    {% if manager %}<a class="btn btn-primary" href="{% url 'stocktake_review' count.id %}">Review</a>{% else %}<a class="btn btn-primary" href="{% url 'stocktakes' %}">Done</a>{% endif %}
+  </div>
+</div>
+{% include 'stock/_camera_scan.html' %}
+<script>
+(function () {
+  const list = document.getElementById('sc-list'), said = document.getElementById('sc-said'), find = document.getElementById('sc-find');
+  const rows = Array.from(list.querySelectorAll('.sc-row')), none = document.getElementById('sc-none');
+  const csrf = '{{ csrf_token }}';
+  let show = 'all', busy = 0;
+  const box = (row) => row.querySelector('input');
+  const say = (text, bad) => { said.textContent = text; said.classList.toggle('bad', !!bad); return text; };
+  function paint(row) {
+    const value = box(row).value, done = value !== '';
+    row.classList.toggle('is-done', done);
+    row.querySelector('[data-step="-1"]').disabled = !done || Number(value) === 0;
+  }
+  function tally() {
+    const done = rows.filter((r) => box(r).value !== '');
+    document.getElementById('n-all').textContent = rows.length;
+    document.getElementById('n-left').textContent = rows.length - done.length;
+    document.getElementById('n-done').textContent = done.length;
+    document.getElementById('sc-progress').textContent = `${done.length} of ${rows.length} products`;
+    document.getElementById('sc-units').textContent = `${done.reduce((t, r) => t + Number(box(r).value), 0)} units counted`;
+  }
+  function filter() {
+    const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let seen = 0;
+    rows.forEach((r) => {
+      const done = box(r).value !== '';
+      // a row just counted stays where it is until the list is switched
+      const fits = show === 'all' || (show === 'done') === done || r.dataset.keep === show;
+      r.hidden = !(fits && words.every((w) => r.dataset.text.includes(w)));
+      if (!r.hidden) seen += 1;
+    });
+    none.hidden = seen > 0;
+  }
+  // Saved as it is counted: the phone can lock, and two people can count together.
+  // One request after the other for a product; the server's number is the true one.
+  function send(body, row) {
+    const go = () => post(body, row);
+    if (!row) return go();
+    row.waiting = (row.waiting || 0) + 1;
+    row.queue = (row.queue || Promise.resolve()).then(go);
+    return row.queue;
+  }
+  async function post(body, row) {
+    busy += 1;
+    let data = null;
+    try {
+      const answer = await fetch(list.dataset.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(body) });
+      data = await answer.json().catch(() => ({ error: 'Not saved. Please try again.' }));
+      if (!answer.ok) { say(data.error || 'Not saved. Please try again.', true); data = null; }
+    } catch (error) { say('No connection: not saved. Please try again.', true); }
+    busy -= 1;
+    if (row) {
+      if (data) row.dataset.v = data.counted === null ? '' : data.counted;
+      row.waiting -= 1;
+      if (!row.waiting) { box(row).value = row.dataset.v; paint(row); tally(); }
+    }
+    return data;
+  }
+  function bump(row, by) {
+    row.dataset.keep = show;
+    box(row).value = Math.max((Number(box(row).value) || 0) + by, 0); paint(row); tally();
+    return send({ product: row.dataset.id, add: by }, row);
+  }
+  rows.forEach((row) => {
+    paint(row);
+    row.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => bump(row, Number(b.dataset.step))));
+    const input = box(row);
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+    input.addEventListener('change', () => {
+      row.dataset.keep = show;
+      if (input.value !== '') input.value = Math.max(Math.floor(Number(input.value) || 0), 0);
+      paint(row); tally(); send({ product: row.dataset.id, units: input.value }, row);
+    });
+  });
+  function scanned(code) {
+    const row = rows.find((r) => r.dataset.ean === code);
+    find.value = '';
+    if (!row) {                                        // on the shelf, none in the system
+      send({ barcode: code, add: 1 }).then((data) => { if (data) location.reload(); });
+      return say(`${code}…`);
+    }
+    rows.forEach((r) => r.classList.toggle('is-hit', r === row));
+    bump(row, 1); filter(); row.hidden = false; row.scrollIntoView({ block: 'center' });
+    return say(`${row.querySelector('.sc-name').textContent}: ${box(row).value}`);
+  }
+  find.addEventListener('input', filter);
+  find.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const typed = find.value.trim();
+    if (typed && (rows.some((r) => r.dataset.ean === typed) || /^\d{8,14}$/.test(typed))) scanned(typed);
+  });
+  document.getElementById('sc-cam').addEventListener('click', () => window.cameraScan(scanned, 'One scan counts one unit.'));
+  document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => {
+    show = b.dataset.show; rows.forEach((r) => { delete r.dataset.keep; });
+    document.querySelectorAll('[data-show]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); filter();
+  }));
+  window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  tally(); filter();
+})();
+</script>
+{% endblock %}

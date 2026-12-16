@@ -1,0 +1,60 @@
+{% extends 'stock/base.html' %}
+{% block title %}Stocktake{% endblock %}
+{% block content %}
+<style>
+  .sk{ max-width:60rem; }
+  .sk h1{ font-size:1.35rem; font-weight:800; margin:0 0 .8rem; }
+  .sk h2{ font-size:1rem; font-weight:800; margin:1.2rem 0 .5rem; }
+  .sk-new{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:.6rem; align-items:end; padding:.9rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .sk-new label{ display:block; margin-bottom:.25rem; font-size:.9rem; font-weight:700; }
+  .sk-new .form-select, .sk-new .btn{ min-height:44px; width:100%; }
+  .sk-list{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); overflow:hidden; }
+  .sk-row{ display:grid; grid-template-columns:minmax(0,1fr) 9rem 9rem; gap:.2rem 1rem; align-items:center; padding:.7rem .9rem; color:var(--app-text); text-decoration:none; }
+  .sk-row + .sk-row{ border-top:1px solid var(--app-border); }
+  .sk-row:hover{ background:var(--app-surface-2); }
+  .sk-row b{ overflow-wrap:anywhere; }
+  .sk-row small{ display:block; font-size:.88rem; color:var(--app-muted); }
+  .sk-fig{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sk-fig small{ font-weight:400; }
+  .sk-fig.down{ color:var(--app-danger); } .sk-fig.up{ color:#15803d; }
+  .sk-none{ padding:.9rem; color:var(--app-muted); }
+  @media (max-width:767.98px){
+    .sk-new{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .sk-new > div:first-of-type, .sk-new .btn{ grid-column:1 / -1; }
+    .sk-row{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .sk-row > div:first-child{ grid-column:1 / -1; }
+    .sk-fig{ text-align:left; }
+  }
+</style>
+<div class="sk">
+  <h1>Stocktake</h1>
+  {% if manager %}
+  <form method="post" class="sk-new">
+    {% csrf_token %}
+    <div><label for="sk-store">Shop</label><select class="form-select" id="sk-store" name="store" required>{% if not store %}<option value="">Choose</option>{% endif %}{% for s in shops %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+    <div><label for="sk-cat">Category</label><select class="form-select" id="sk-cat" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label for="sk-brand">Brand</label><select class="form-select" id="sk-brand" name="brand"><option value="">All</option>{% for b in brands %}<option>{{ b }}</option>{% endfor %}</select></div>
+    <button type="submit" class="btn btn-primary">Start counting</button>
+  </form>
+  {% endif %}
+
+  <h2>Counting now</h2>
+  <div class="sk-list">
+    {% for c in open_counts %}
+    <a class="sk-row" href="{% url 'stocktake' c.id %}"><div><b>{{ c.scope }}</b><small>#{{ c.id }} &middot; {{ c.store.name }} &middot; {{ c.created_at|date:"j M Y H:i" }}{% if c.created_by %} &middot; {{ c.created_by.username }}{% endif %}</small></div><div class="sk-fig">{{ c.products }}<small>products</small></div><div class="sk-fig">{{ c.units|default:0 }}<small>units</small></div></a>
+    {% empty %}<div class="sk-none">No stocktake is open.</div>{% endfor %}
+  </div>
+
+  {% if manager %}
+  <h2>Done</h2>
+  <div class="sk-list">
+    {% for c in page_obj %}
+    <a class="sk-row" href="{% url 'stocktake_review' c.id %}"><div><b>{{ c.scope }}</b><small>#{{ c.id }} &middot; {{ c.store.name }} &middot; {{ c.closed_at|date:"j M Y H:i" }}{% if c.closed_by %} &middot; {{ c.closed_by.username }}{% endif %}</small></div>
+      {% if c.status == 'cancelled' %}<div class="sk-fig">Cancelled<small>no change</small></div><div class="sk-fig"></div>
+      {% else %}<div class="sk-fig{% if c.missing_units %} down{% endif %}">&minus;&euro;{{ c.missing_cost|floatformat:2 }}<small>{{ c.missing_units }} missing</small></div><div class="sk-fig{% if c.extra_units %} up{% endif %}">+&euro;{{ c.extra_cost|floatformat:2 }}<small>{{ c.extra_units }} extra</small></div>{% endif %}</a>
+    {% empty %}<div class="sk-none">Nothing counted yet.</div>{% endfor %}
+  </div>
+  {% if page_obj.has_other_pages %}<div class="d-flex gap-2 mt-3">{% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}{% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}</div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

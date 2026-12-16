@@ -1,0 +1,74 @@
+{% extends 'stock/base.html' %}
+{% load math_extras %}
+{% block title %}Stocktake #{{ count.id }}{% endblock %}
+{% block content %}
+<style>
+  .sr{ max-width:60rem; }
+  .sr h1{ margin:0; font-size:1.3rem; font-weight:800; }
+  .sr-sub{ font-size:.9rem; color:var(--app-muted); }
+  .sr-kpi{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.6rem; margin:.9rem 0; }
+  .sr-kpi div{ padding:.7rem .8rem; background:var(--app-surface); border:1px solid var(--app-border); border-radius:var(--app-radius-sm); }
+  .sr-kpi span, .sr-kpi small{ display:block; font-size:.88rem; color:var(--app-muted); }
+  .sr-kpi b{ display:block; font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .sr-list{ border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); overflow:hidden; }
+  .sr-head, .sr-row{ display:grid; grid-template-columns:minmax(0,1fr) 5.5rem 5.5rem 5.5rem 7rem; gap:.2rem .8rem; align-items:center; padding:.55rem .9rem; }
+  .sr-head{ font-size:.88rem; font-weight:700; color:var(--app-muted); background:var(--app-surface-2); }
+  .sr-row{ border-top:1px solid var(--app-border); }
+  .sr-n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sr-n i{ display:none; font-style:normal; font-size:.88rem; color:var(--app-muted); }
+  .sr-name{ font-weight:700; overflow-wrap:anywhere; color:var(--app-text); text-decoration:none; }
+  .sr-who{ font-size:.88rem; color:var(--app-muted); }
+  .sr .down{ color:var(--app-danger); } .sr .up{ color:#15803d; }
+  .sr details{ margin-top:1rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); }
+  .sr summary{ padding:.75rem .9rem; font-weight:700; cursor:pointer; }
+  .sr-left{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.8rem; padding:.45rem .9rem; border-top:1px solid var(--app-border); font-size:.95rem; }
+  .sr-left span{ overflow-wrap:anywhere; }
+  .sr-zero{ display:flex; align-items:center; gap:.6rem; min-height:44px; margin-top:.8rem; font-weight:600; }
+  .sr-zero input{ width:20px; height:20px; flex:none; }
+  .sr-acts{ display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1rem; }
+  .sr-acts .btn{ min-height:46px; display:inline-flex; align-items:center; justify-content:center; font-weight:700; }
+  .sr-acts .btn-link{ margin-left:auto; }
+  @media (max-width:767.98px){
+    .sr-kpi{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .sr-head{ display:none; }
+    .sr-row{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .sr-row > div:first-child{ grid-column:1 / -1; }
+    .sr-n{ text-align:left; } .sr-n i{ display:block; }
+    .sr-acts .btn{ flex:1 1 40%; } .sr-acts .btn-link{ margin:0; }
+  }
+</style>
+<div class="sr">
+  <h1>{{ count.scope }}</h1>
+  <div class="sr-sub">Stocktake #{{ count.id }} &middot; {{ count.store.name }} &middot; {{ count.get_status_display }}{% if count.closed_at %} {{ count.closed_at|date:"j M Y H:i" }}{% endif %}{% if count.closed_by %} by {{ count.closed_by.username }}{% endif %}</div>
+  <div class="sr-kpi">
+    <div><span>Counted</span><b>{{ counted }}</b><small>{{ same }} match</small></div>
+    <div><span>Missing</span><b{% if missing_units %} class="down"{% endif %}>&minus;&euro;{{ missing_cost|floatformat:2 }}</b><small>{{ missing_units }} units</small></div>
+    <div><span>Extra</span><b{% if extra_units %} class="up"{% endif %}>+&euro;{{ extra_cost|floatformat:2 }}</b><small>{{ extra_units }} units</small></div>
+    <div><span>Not counted</span><b>{{ uncounted|length }}</b><small>{{ uncounted_units }} units in stock</small></div>
+  </div>
+
+  <div class="sr-list">
+    <div class="sr-head"><div>Product</div><div class="sr-n">System</div><div class="sr-n">Counted</div><div class="sr-n">Change</div><div class="sr-n">At cost</div></div>
+    {% for l in diffs %}
+    <div class="sr-row"><div><a class="sr-name" href="{% url 'product_detail' l.product_id %}">{{ l.label }}</a><div class="sr-who">{{ l.product.barcode|default:"No EAN" }}{% if l.counted_by %} &middot; {{ l.counted_by.username }}{% endif %}</div></div>
+      <div class="sr-n"><i>System</i>{{ l.expected }}</div><div class="sr-n"><i>Counted</i><b>{{ l.counted }}</b></div><div class="sr-n {% if l.diff < 0 %}down{% else %}up{% endif %}"><i>Change</i><b>{% if l.diff > 0 %}+{% else %}&minus;{% endif %}{{ l.diff|absval }}</b></div><div class="sr-n"><i>At cost</i>{% if l.cost < 0 %}&minus;{% endif %}&euro;{{ l.cost|absval|floatformat:2 }}</div></div>
+    {% empty %}<div class="sr-row"><div class="sr-who">{% if counted %}Everything counted matches.{% else %}Nothing was counted.{% endif %}</div></div>{% endfor %}
+  </div>
+
+  {% if uncounted %}
+  <details><summary>Not counted &middot; {{ uncounted|length }}</summary>{% for p in uncounted %}<div class="sr-left"><span>{{ p.label }}</span><b>{{ p.held }}</b></div>{% endfor %}</details>
+  {% endif %}
+
+  {% if is_open %}
+  <form method="post" onsubmit="return confirm(event.submitter && event.submitter.name === 'cancel' ? 'Cancel this stocktake? Stock does not change.' : 'Change the stock of {{ count.store.name|escapejs }} to what was counted?');">
+    {% csrf_token %}
+    {% if uncounted and counted %}<label class="sr-zero"><input type="checkbox" name="zero" value="1"> Set the {{ uncounted|length }} not counted to 0</label>{% endif %}
+    <div class="sr-acts">
+      <button type="submit" class="btn btn-primary"{% if not counted %} disabled{% endif %}>Apply to stock</button>
+      <a class="btn btn-outline-secondary" href="{% url 'stocktake' count.id %}">Keep counting</a>
+      <button type="submit" name="cancel" value="1" class="btn btn-link text-danger">Cancel stocktake</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -66,7 +66,7 @@
   | 组 | 入口 | 可见 |
   |---|---|---|
   | (顶部) | **Today**、**Dashboard**、**Orders** | Today、Orders 全部（员工的 Today = `dashboard` 的员工版）；Dashboard 经理 |
-  | Stock | Sell、Products、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products 全部；其余经理。选 All stores 时 Sell 隐藏 |
+  | Stock | Sell、Products、Stocktake、Inbound、Transfers、Suppliers（员工另有 Deliveries） | Sell、Products、Stocktake 全部；其余经理。选 All stores 时 Sell 隐藏 |
   | B2B | Overview、Pedidos、Catalog View、Restock requests | 经理 |
   | Customers | Customers、IOU | Customers 全部；IOU 经理 |
   | Finance | Finance | 超管 |
@@ -483,6 +483,11 @@
   - **Exchange**：先记退货，再打开 Sell 选新货，上方显示顾客还要付（或要退）多少。退款先抵新单，各付款方式只剩真正收付的差额；刷卡手续费只按差额算。一张退货只能抵一次。选 All stores 时没有这个按钮。
   - 有退货的单不能改或删，要先删退货；退货单不能改，只能删（超管，Correct orders），删除会把库存还原。
   - 客户上次售价、批发折扣不看退货。运费不自动退。
+- **F2.9.10 盘点（2026-12-16）**：Stock → **Stocktake**。一次盘一家店，可以只盘一个品类或一个品牌。
+  - 经理开始；员工和经理都能点数（员工只看本店）。手机扫码一次加 1，也可以按 ± 或直接输入；**每点一次就存**，锁屏不丢，两个人可以同时点。可只看 Left / Counted。点数页不显示系统数量。清空数字 = 还没点。
+  - 经理在 **Review** 看差异：系统数、点到数、增减、成本合计，以及没点到的产品。**Apply to stock** 才改库存；没点到的默认不动，勾选后才归零。也可以取消，库存不变。
+  - 系统数按"点这个产品的那一刻"记，应用时只加减差额，所以点完之后卖出的不会重复扣。
+  - 多出来的先补回原来的进货批次，超过进过的总数才新建一批（按最近进价）。每个产品记一条 Counted（Audit → Stock）。损失只在盘点记录和 Audit 里看，**不进** Finance 的净利润。
 - **F2.9.7 审计(Settings → Audit,2026-10-28,仅超管)**:`/settings/audit/` 进入后分 6 个页面,顶部下划线标签切换(手机可横向滑动),各页有搜索与时间段 7 / 30(默认)/ 90 天 / All,每页 50 条,按天分组。服务 `services/audit.py`。
   - **Orders**(`audit_orders`):`SaleOrderChangeLog` 补录 / 修改 / 删除,谁、原因、金额前后;修改时逐行列出 `数量 a → b`、`价格 a → b`、新增 `+`、删除 `−`,以及客户、店铺变更(超过 3 行折叠)。
   - **Stock**(`audit_stock`):`StockAdjustmentLog` 手动改库存,旧数 → 新数、±差(红减绿增)、整品 / 单批次、谁、EAN。

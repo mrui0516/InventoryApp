@@ -647,6 +647,12 @@ SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，�
 - 退货行总有 `cost_basis`（负数；报废为 0）。没有 `cost_basis` 的旧单走 FIFO 重放时，退回的件数按退货成本插回队首（`profit.unit_costs_returned`），`DailySalesSummary` 同理。
 - 换货：`settle_exchange` 把退款改记到新单的付款方式上，净额就是实收实付；`card_fees.record` 用抵扣后的金额。
 
+### 5.0e 盘点（2026-12-16，迁移 0101，两张新表）
+
+- `models/counts.py`：`StockCount`（店、品类、品牌、状态、应用后的缺/多件数与成本）、`StockCountLine`（每产品一行，`counted` 与点数时的 `expected`）。服务 `services/stocktake.py`，视图 `stocktake_views.py`。
+- `line_api` 收 `add`（扫码、±，可并发累加）或 `units`（输入；空 = 删除该行）。前端同一产品的请求排队发送，以服务器返回的数为准。
+- `apply` 先用条件 UPDATE 把状态改成 applied，重复提交会被拒绝。减少走 `consume_stock_fifo(own_only)`；增加先 `restore_stock_fifo`，超出部分建新批次。后者的日志类型是 `total_stock`，库存流水按它避免重复计数。
+
 ### 5.13y5 Inspired by 批量填写（2026-11-21）
 
 `management/commands/fill_inspirations.py` 读 `stock/data/inspirations.csv`（列 `brand,line,name,inspired_by`），按 `(brand, model, name)` 小写分组匹配在售 Perfume（`scent_source` 为空的）。同组已有值时取最常见的那个补给空着的容量，否则用清单的值；从不覆盖已有值。默认只打印计划，`--apply` 才在一个事务里 `update()`。按文字分组而不是按 id，所以清单在本机整理、到 PA 上执行也对得上；报告列出仍空着的产品和没对上产品的清单行。

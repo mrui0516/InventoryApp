@@ -42,6 +42,7 @@ __all__ = [
     'Supplier', 'Customer',
     # inventory
     'InboundLog', 'InboundOrder', 'InboundPendingItem', 'Purchase', 'StockAdjustmentLog',
+    'StockCount', 'StockCountLine',
     # sales
     'SaleOrder', 'Sale', 'SaleOrderChangeLog', 'SaleOrderPayment',
     'SaleOrderCharge', 'PedidoDraft',
@@ -60,4 +61,5 @@ __all__ = [
     'AttendanceRecord',
 ]
 
+from .counts import StockCount, StockCountLine  # noqa: E402
 from .accounts import AccountLink, CustomerAccount, PortalVisit  # noqa: E402

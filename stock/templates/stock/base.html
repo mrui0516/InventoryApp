@@ -113,6 +113,7 @@
         <a class="erp-nav-link {% if current_url == 'outbound' %}active{% endif %}" href="{% url 'outbound' %}"><svg class="ni" aria-hidden="true"><use href="#ni-cart"/></svg><span class="nl">Sell</span></a>
         {% endif %}
         <a class="erp-nav-link {% if current_url in 'product_list,product_detail,edit_product,add_product,product_prices' %}active{% endif %}" href="{% url 'product_list' %}"><svg class="ni" aria-hidden="true"><use href="#ni-tag"/></svg><span class="nl">Products</span></a>
+        <a class="erp-nav-link {% if current_url|slice:":9" == 'stocktake' %}active{% endif %}" href="{% url 'stocktakes' %}"><svg class="ni" aria-hidden="true"><use href="#ni-count"/></svg><span class="nl">Stocktake</span></a>
         {% if user|is_manager_user %}
         <a class="erp-nav-link {% if current_url == 'inbound' %}active{% endif %}" href="{% url 'inbound' %}"><svg class="ni" aria-hidden="true"><use href="#ni-inbox"/></svg><span class="nl">Inbound</span></a>
         <a class="erp-nav-link {% if current_url == 'stock_transfers' %}active{% endif %}" href="{% url 'stock_transfers' %}"><svg class="ni" aria-hidden="true"><use href="#ni-swap"/></svg><span class="nl">Transfers</span></a>
