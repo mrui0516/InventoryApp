@@ -9,7 +9,7 @@
   </div>
   <div class="rcv-pay-fields">
     <label data-pay-for="paid"{% if pay.mode != 'paid' %} hidden{% endif %}><span class="rcv-label">Paid by</span>
-      <select name="pay_store" class="form-select">{% if pay_shops|length > 1 %}<option value="each">Each shop, its own part</option>{% endif %}{% for shop in pay_shops %}<option value="{{ shop.id }}">{{ shop.name }}{% if pay_shops|length > 1 %}, all of it{% endif %}</option>{% endfor %}</select></label>
+      <select name="pay_store" class="form-select">{% if pay_shops|length > 1 %}<option value="each">Each its part</option>{% endif %}{% for shop in pay_shops %}<option value="{{ shop.id }}">{% if pay_shops|length > 1 %}All: {% endif %}{{ shop.name }}</option>{% endfor %}</select></label>
     <label data-pay-for="paid"{% if pay.mode != 'paid' %} hidden{% endif %}><span class="rcv-label">How</span>
       <select name="pay_method" class="form-select">{% for value, name in pay_methods %}<option value="{{ value }}"{% if value == 'bank' %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
     <label data-pay-for="paid"{% if pay.mode != 'paid' %} hidden{% endif %}><span class="rcv-label">Paid on</span><input type="date" name="pay_on" class="form-control" value="{{ today|date:'Y-m-d' }}"></label>

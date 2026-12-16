@@ -671,7 +671,7 @@
   - 一笔付款先抵付款店自己的货，多出的才抵另一家。所以由一家付了全款的旧单仍是已付清；付多了显示在付款的那家。
   - 付款面板每家店一行：勾选谁付，填金额；可以只记一家，也可以两家一次记完（记成两笔）。只剩一家没付时自动勾上；选了单店时勾该店；两家都没付且在 All stores 时不预选。
   - 还没分店的货：任何一家都能付，默认算给 Settings 里 "Goods not split yet, paid by" 的店。
-  - Inbound 的付款选 Paid 时，Paid by 默认 "Each shop, its own part"，每家记一笔；也可以选某一家付全部。
+  - Inbound 的付款选 Paid 时，Paid by 默认 "Each its part"，每家记一笔；也可以选某一家付全部。
   - 一笔付款包含另一家的货时，Finance → Suppliers → Payments 有 "Split by shop"（全是另一家的货时叫 "Paid by …"），一键拆成每家一笔，日期和方式不变，并记入 Audit。
   - 选单店时，Finance 总览、Suppliers、Purchases（含 Unpaid 筛选和 PDF）只看该店那部分，状态也是该店自己的；All stores 时写明哪家还欠多少。单店视图看不到还没分店的货。
 - **F2.20a.6** Today、客户页原来的 "Net Profit"（毛利减刷卡手续费）改名 **Profit**。Orders → Purchases 的面板对管理员显示 Paid、Owing。Settings → Audit 增加 Finance 页。
