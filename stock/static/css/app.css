@@ -1306,3 +1306,111 @@ a.rec-name:hover{ color:var(--app-accent-ink); text-decoration:underline; }
 .d-grid{ grid-template-columns:minmax(0,1fr); }
 .table-shell{ max-width:100%; overflow-x:auto; }
 @media (max-width:575.98px){ .erp-content .row.g-4{ --bs-gutter-x:1rem; } }
+
+/* ==========================================================================
+   Dialogs (2026-12-17). One set of rules for every .modal in the system.
+   A phone gets a sheet: full width, against the bottom edge, as tall as its
+   content up to the whole screen. The head and the buttons stay put and the
+   body scrolls. --vv-h / --vv-top (base.html) are the part of the screen the
+   keyboard leaves free, so the buttons stay above it.
+   ========================================================================== */
+.modal-content{ border:1px solid var(--app-border); border-radius:var(--app-radius); }
+.modal-header{ background:var(--app-surface-2); }
+.modal-title{ min-width:0; font-size:1.1rem; font-weight:700; overflow-wrap:anywhere; }
+.modal-header .btn-close{ flex:0 0 44px; box-sizing:border-box; width:44px; height:44px; margin:-.4rem -.6rem -.4rem auto; padding:0; }
+.modal-body{ overscroll-behavior:contain; }
+.lm-body{ display:grid; gap:.65rem; align-content:start; }
+.modal-photo .modal-body{ padding:.75rem; background:var(--app-surface-2); }
+.modal-photo .modal-body img{ display:block; width:100%; max-height:calc(100vh - 9.5rem); object-fit:contain; border-radius:var(--app-radius-sm); }
+@media (max-width:575.98px), (max-height:500px) and (pointer:coarse){
+  .modal{ --bs-modal-margin:0px; top:var(--vv-top, 0); height:var(--vv-h, 100%); }
+  .modal-dialog{ display:flex; align-items:flex-end; width:100%; max-width:none; min-height:100%; margin:0; }
+  .modal-dialog-scrollable{ height:100%; }
+  .modal-content{ width:100%; border-width:1px 0 0; border-radius:var(--app-radius) var(--app-radius) 0 0; }
+  .modal-header{ padding:.25rem .25rem .25rem 1rem; }
+  .modal-title{ font-size:1.05rem; }
+  .modal-header .btn-close{ margin:0 0 0 auto; }
+  .modal-body{ padding:.7rem 1rem; }
+  .lm-body{ gap:.5rem; }
+  .modal-footer{ gap:.5rem; padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); }
+  .modal-footer > *{ margin:0; }
+  .theme-stone .modal-footer > .btn{ flex:1 1 0; min-height:48px; }
+  .theme-stone .modal-footer > :is(.btn-primary, .btn-danger){ flex-grow:2; }
+  .theme-stone .modal .form-control, .theme-stone .modal .form-select{ min-height:44px; }
+  .modal-photo .modal-body img{ max-height:calc(100vh - 6rem); }
+}
+
+/* ---- What the entry dialogs are made of (_line_modal.html, Shipping / fee) ---- */
+.lm-row{ display:grid; gap:.35rem; min-width:0; }
+.theme-stone .lm-label{ font-size:.85rem; font-weight:800; color:var(--app-muted); }
+.lm-label-row{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+/* the tap area is 40px; the negative margin keeps the row as low as its text */
+.theme-stone .lm-check{ display:inline-flex; align-items:center; gap:.45rem; min-height:40px; margin:-.45rem 0; padding-left:1rem; font-size:.9rem; font-weight:700; cursor:pointer; }
+.lm-check .form-check-input{ flex:0 0 auto; width:1.2rem; height:1.2rem; margin:0; }
+.line-modal-product{ display:grid; grid-template-columns:48px minmax(0,1fr); gap:.65rem; align-items:center; padding:.5rem .7rem;
+  border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface-2); }
+.lm-thumb{ width:48px; height:48px; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); overflow:hidden; background:var(--app-surface); }
+.lm-thumb img{ display:block; width:100%; height:100%; object-fit:cover; }
+.lm-thumb.empty{ display:none; }
+.lm-ident{ min-width:0; }
+.lm-thumb.empty + .lm-ident{ grid-column:1 / -1; }      /* no photo: the name takes the whole row */
+.lm-brand{ font-size:.85rem; font-weight:800; line-height:1.25; color:var(--app-muted); }
+.lm-name{ font-size:.95rem; font-weight:700; line-height:1.25; color:var(--app-text); overflow-wrap:anywhere; }
+.lm-meta{ display:flex; flex-wrap:wrap; gap:0 .5rem; margin-top:.1rem; font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+.lm-stock{ font-weight:700; }
+.qty-chips{ display:flex; gap:.35rem; }
+.qty-chip{ flex:1 1 0; min-width:0; min-height:44px; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface);
+  color:var(--app-text); font-size:.95rem; font-weight:700; font-variant-numeric:tabular-nums; cursor:pointer; }
+.theme-stone .qty-input{ flex:0 0 4.2rem; width:4.2rem; min-height:44px; padding-inline:.4rem; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+.price-toggle{ display:flex; gap:.4rem; }
+.price-opt{ flex:1 1 0; min-width:0; min-height:48px; padding:.3rem .4rem; border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface);
+  color:var(--app-text); font-size:.9rem; font-weight:600; line-height:1.25; cursor:pointer; }
+.price-opt span{ display:block; font-weight:700; color:var(--app-accent-ink); font-variant-numeric:tabular-nums; }
+.price-opt small{ display:block; font-size:.85rem; font-weight:600; color:var(--app-muted); }
+/* labels in one row, fields in the next: the two fields line up whatever the labels do */
+.lm-money{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.15rem .5rem; }
+.theme-stone .lm-money label{ margin:0; font-size:.85rem; font-weight:600; color:var(--app-muted); }
+.lm-money .form-control, .pay-split .form-control{ font-variant-numeric:tabular-nums; }
+.pay-balls{ display:flex; gap:.4rem; }
+.pay-ball{ flex:1 1 0; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:center; gap:.35rem; padding:.3rem;
+  border:1px solid var(--app-border-strong); border-radius:var(--app-radius-sm); background:var(--app-surface); color:var(--app-text); font-size:.9rem; font-weight:700; cursor:pointer; }
+.pay-ball-dot{ flex:0 0 1.4rem; width:1.4rem; height:1.4rem; display:grid; place-items:center; border-radius:999px; background:var(--app-accent-soft); color:var(--app-accent-ink); font-size:.85rem; }
+.pay-ball.active .pay-ball-dot{ background:var(--app-accent-ink); color:#fff; }
+:is(.qty-chip, .price-opt, .pay-ball):hover:not(:disabled){ border-color:var(--app-accent-line); background:var(--app-surface-2); }
+:is(.qty-chip, .price-opt, .pay-ball).active{ border-color:var(--app-accent); background:var(--app-accent-soft); color:var(--app-accent-ink); box-shadow:0 0 0 1px var(--app-accent) inset; }
+:is(.qty-chip, .price-opt):disabled{ opacity:.4; cursor:not-allowed; }
+.pay-split{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.2rem .5rem; }
+.theme-stone .pay-split label{ display:grid; gap:.15rem; margin:0; font-size:.85rem; font-weight:700; }
+.pay-remaining{ margin-right:auto; font-size:.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.pay-remaining.ok{ color:var(--app-good); }
+.pay-remaining.bad{ color:var(--app-danger); }
+.modal-footer > .lm-error{ flex:1 0 100%; font-size:.9rem; font-weight:700; color:var(--app-danger); }
+.modal-footer > .lm-total{ flex:1 0 100%; display:flex; align-items:baseline; justify-content:space-between; gap:1rem; font-variant-numeric:tabular-nums; }
+.lm-total span{ font-size:.95rem; font-weight:600; color:var(--app-muted); }
+.lm-total strong{ font-size:1.2rem; font-weight:800; color:var(--app-text); }
+
+/* ---- Confirm dialogs (Sell, Inbound): total, facts, what to check, the lines ---- */
+.review-label{ display:block; font-size:.85rem; font-weight:600; color:var(--app-muted); }
+.review-modal-value{ display:block; min-width:0; font-size:.9rem; font-weight:700; color:var(--app-text); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rv-total{ display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; padding:.5rem .8rem;
+  border:1px solid var(--app-accent-line); border-radius:var(--app-radius-sm); background:var(--app-accent-soft); }
+.rv-total strong{ font-size:1.5rem; font-weight:800; line-height:1.1; color:var(--app-accent-ink); font-variant-numeric:tabular-nums; }
+.rv-facts{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.45rem; }
+.rv-facts > div{ min-width:0; padding:.45rem .6rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface-2); }
+.guardrail-panel{ padding:.6rem .75rem; border:1px solid var(--app-warn-line); border-radius:var(--app-radius-sm); background:var(--app-warn-soft); color:var(--app-warn); }
+.guardrail-panel[hidden]{ display:none; }
+.guardrail-title{ font-size:.88rem; font-weight:700; }
+.guardrail-list{ display:grid; gap:.2rem; margin:.25rem 0 0; padding-left:1.1rem; font-size:.88rem; overflow-wrap:anywhere; }
+.review-line-items{ display:grid; gap:.4rem; }
+.review-line-item{ display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; padding:.5rem .65rem;
+  border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface); font-size:.9rem; }
+.review-line-item > :first-child{ min-width:0; overflow-wrap:anywhere; }
+.review-line-item > .text-end{ flex:0 0 auto; white-space:nowrap; }
+.review-line-item strong{ font-weight:700; color:var(--app-text); }
+.review-line-meta{ margin-top:.1rem; font-size:.85rem; color:var(--app-muted); font-variant-numeric:tabular-nums; }
+@media (max-width:575.98px){
+  /* one box, a fact a line */
+  .rv-facts{ grid-template-columns:minmax(0,1fr); gap:0; padding:.2rem .75rem; border:1px solid var(--app-border); border-radius:var(--app-radius-sm); background:var(--app-surface-2); }
+  .rv-facts > div{ display:flex; align-items:baseline; justify-content:space-between; gap:1rem; padding:.3rem 0; border:0; }
+  .rv-facts .review-label{ flex:0 0 auto; }
+}

@@ -1,6 +1,6 @@
 ﻿{% extends 'stock/base.html' %}{% load math_extras %}
 {% load submissions %}
-{% load static %}
+{% load static static_version %}
 {% block title %}Inbound{% endblock %}
 
 {% block content %}
@@ -152,8 +152,8 @@
             <h3 class="operation-title">Products received</h3>
           </div>
           <div class="summary-badge-row">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="clear-cart" hidden>Clear</button>
             <span class="summary-badge" id="summary-line-count">0 products</span>
-            
           </div>
         </div>
 
@@ -216,32 +216,18 @@
         <h5 class="modal-title">Final Inbound Review</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body">
-        <div class="review-modal-grid">
-          <div class="review-modal-card">
-            <div class="review-label">Supplier</div>
-            <div class="review-modal-value" id="review-supplier">No supplier yet</div>
-          </div>
-          <div class="review-modal-card">
-            <div class="review-label">Items</div>
-            <div class="review-modal-value" id="review-qty">0 pcs</div>
-          </div>
-          <div class="review-modal-card">
-            <div class="review-label">Invoice</div>
-            <div class="review-modal-value" id="review-invoice">No invoice linked</div>
-          </div>
-          <div class="review-modal-card">
-            <div class="review-label">Total</div>
-            <div class="review-modal-value" id="review-total">€0.00</div>
-          </div>
+      <div class="modal-body lm-body">
+        <div class="rv-total"><span class="review-label">Total</span><strong id="review-total">€0.00</strong></div>
+        <div class="rv-facts">
+          <div><span class="review-label">Supplier</span><span class="review-modal-value" id="review-supplier">No supplier yet</span></div>
+          <div><span class="review-label">Items</span><span class="review-modal-value" id="review-qty">0 pcs</span></div>
+          <div><span class="review-label">Invoice</span><span class="review-modal-value" id="review-invoice">No invoice linked</span></div>
         </div>
-
-        <div class="guardrail-panel mt-3">
+        <div class="guardrail-panel" id="review-warning-wrap">
           <div class="guardrail-title">Please double-check</div>
           <ul class="guardrail-list" id="review-warning-list"></ul>
         </div>
-
-        <div class="review-line-items mt-3" id="review-line-items"></div>
+        <div class="review-line-items" id="review-line-items"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back to edit</button>
@@ -251,19 +237,7 @@
   </div>
 </div>
 
-<div class="modal fade" id="productPreviewModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="productPreviewModalTitle">Product Image</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body p-3">
-        <img id="productPreviewModalImg" src="" alt="" class="img-fluid w-100 rounded-4">
-      </div>
-    </div>
-  </div>
-</div>
+{% include 'stock/_photo_modal.html' with id='productPreviewModal' title_id='productPreviewModalTitle' img_id='productPreviewModalImg' %}
 
 <style>
   /* --ds-* design tokens inherited from app.css (canonical dense-flat) */
@@ -356,46 +330,6 @@
   .checkout-bar-right{ display:flex; align-items:center; gap:.9rem; margin-left:auto; }
   .checkout-bar-total strong{ display:block; font-size:1.25rem; font-weight:800; color:var(--app-text); font-variant-numeric:tabular-nums; line-height:1.1; }
   .checkout-bar .btn{ min-width:11rem; }
-  .review-label{
-    display:block;
-    color:var(--ds-muted);
-    font-size:.85rem;
-    font-weight:900;
-  }
-  .review-modal-grid{
-    display:grid;
-    grid-template-columns:repeat(2, minmax(0,1fr));
-    gap:.8rem;
-  }
-  .review-modal-card{
-    padding:.9rem;
-    border-radius:var(--app-radius);
-    background:var(--app-surface-2);
-    border:1px solid var(--app-border);
-  }
-  .review-line-items{
-    display:grid;
-    gap:.7rem;
-  }
-  .review-line-item{
-    display:flex;
-    justify-content:space-between;
-    gap:1rem;
-    align-items:flex-start;
-    padding:.85rem .95rem;
-    border-radius:var(--app-radius);
-    background:var(--app-surface-2);
-    border:1px solid var(--app-border);
-  }
-  .review-line-item strong{
-    color:var(--ds-text);
-    font-weight:900;
-  }
-  .review-line-meta{
-    color:var(--ds-muted);
-    font-size:.88rem;
-    margin-top:.18rem;
-  }
   #cart-table tbody tr.row-warning{
     background:var(--app-warn-soft);
   }
@@ -530,13 +464,6 @@
     color:var(--ds-text);
     line-height:1.3;
   }
-  #productPreviewModal .modal-content{
-    border-radius:var(--app-radius);
-    border:1px solid var(--ds-border);
-  }
-  #productPreviewModal .modal-body{
-    background:var(--app-surface-2);
-  }
   @media (max-width: 991.98px){
     .product-image-preview{
       display:none !important;
@@ -593,14 +520,14 @@
   }
 
   @media (max-width: 576px){
-    .operation-layout,
-    .review-modal-grid{
+    .operation-layout{
       grid-template-columns:minmax(0,1fr);
     }
   }
 </style>
 
 {% if prefill %}{{ prefill|json_script:"reorderLines" }}{% endif %}
+<script src="{% static_v 'js/entry.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const barcodeInput = document.getElementById('barcode');
@@ -874,9 +801,8 @@ document.addEventListener('DOMContentLoaded', () => {
     reviewQty.textContent = `${state.totalQty} pcs`;
     reviewInvoice.textContent = summaryInvoice.textContent;
     reviewTotal.textContent = formatMoney(state.total);
-    reviewWarningList.innerHTML = state.warnings.length
-      ? state.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('')
-      : '<li>No warnings. You are ready to confirm this inbound.</li>';
+    reviewWarningList.innerHTML = state.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('');
+    document.getElementById('review-warning-wrap').hidden = !state.warnings.length;
     reviewLineItems.innerHTML = Array.from(cartBody.querySelectorAll('tr')).map((tr) => `
       <div class="review-line-item">
         <div>
@@ -968,7 +894,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
     itemsJson.value = JSON.stringify(items);
+    document.getElementById('clear-cart').hidden = !items.length;
     renderSummary();
+    keep();
   }
 
   function addToCart(displayName, barcode, lastCost=null, imageUrl='') {
@@ -982,6 +910,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tr = document.createElement('tr');
     tr.dataset.barcode = barcode;
     tr.dataset.lastCost = lastCost != null ? lastCost : '';
+    tr.dataset.image = imageUrl || '';
     const safeTitle = displayName || barcode;
     tr.dataset.title = safeTitle;
     const imageBlock = imageUrl
@@ -1038,6 +967,68 @@ document.addEventListener('DOMContentLoaded', () => {
     recalcAndSave();
   }
 
+  // ===== An entry not sent yet survives a refresh and a refusal =====
+  let draft = null;              // set once the page has its lines back
+  let picked = null;
+  const entryForm = document.getElementById('inbound-form');
+  const payBox = entryForm.querySelector('[data-rcv-pay]');
+  const invoiceFile = document.getElementById('invoice-file');
+  function pickSupplier(s) {
+    picked = { id: String(s.id), name: s.name };
+    supplierSearch.value = s.name;
+    supplierSelect.value = s.id;
+  }
+  function keep() {
+    if (!draft) return;
+    const rows = Array.from(cartBody.querySelectorAll('tr'));
+    const pay = {};
+    if (payBox) payBox.querySelectorAll('[name]').forEach((f) => { if (f.type !== 'radio' || f.checked) pay[f.name] = f.value; });
+    const due = payBox && payBox.querySelector('[data-rcv-due]');
+    draft.save(!rows.length ? null : {
+      reorder, pay, due: due ? due.dataset.rcvDue : '',
+      supplier: supplierSelect.value ? picked : null,
+      invoice: invoiceNoInput.value, date: invoiceDateInput.value, iva: addIva.checked, shipping: shippingInput.value,
+      file: invoiceFile.files.length > 0,
+      rows: rows.map((tr) => ({
+        title: tr.dataset.title, barcode: tr.dataset.barcode, last: tr.dataset.lastCost, image: tr.dataset.image,
+        qty: tr.querySelector('.qty').value, cost: tr.querySelector('.cost').value, ship: tr.querySelector('.ship').value,
+      })),
+    });
+  }
+  function restoreEntry(d) {
+    if (d.supplier) pickSupplier(d.supplier);
+    invoiceNoInput.value = d.invoice || '';
+    if (d.date) invoiceDateInput.value = d.date;
+    addIva.checked = !!d.iva;
+    shippingInput.value = d.shipping || '';
+    d.rows.forEach((r) => {
+      addToCart(r.title, r.barcode, r.last === '' ? null : Number(r.last), r.image);
+      const tr = cartBody.lastElementChild;
+      tr.querySelector('.qty').value = r.qty;
+      tr.querySelector('.cost').value = r.cost;
+      tr.querySelector('.ship').value = r.ship;
+    });
+    if (payBox) {
+      payBox.querySelectorAll('[name]').forEach((f) => {
+        if (f.type === 'radio') f.checked = d.pay[f.name] === f.value;
+        else if (d.pay[f.name] != null) f.value = d.pay[f.name];
+      });
+      const due = payBox.querySelector('[data-rcv-due]');
+      if (due && d.due) due.dataset.rcvDue = d.due;
+      payBox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    recalcAndSave();
+    if (d.file) setInfo('warning', 'Choose the invoice file again.');
+  }
+  entryForm.addEventListener('input', keep);
+  entryForm.addEventListener('change', keep);
+  document.getElementById('clear-cart').addEventListener('click', () => {
+    if (!confirm('Remove every product from this list?')) return;
+    cartBody.innerHTML = '';
+    recalcAndSave();
+    barcodeInput.focus();
+  });
+
   // === Barcode enter ===
   barcodeInput.addEventListener('keydown', (e)=>{
     if (e.key !== 'Enter') return;
@@ -1077,17 +1068,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setInfo('info', `Added <strong>${lines.length}</strong> line${lines.length === 1 ? '' : 's'} from ${(e.detail && e.detail.from) || 'quick import'} - check them, then confirm.`);
   });
 
-  // Reorder: its supplier and quantities, ready to check.
-  const prefill = JSON.parse((document.getElementById('reorderLines') || {}).textContent || 'null');
-  if (prefill) {
-    if (prefill.supplier) {
-      supplierSearch.value = prefill.supplier.name;
-      supplierSelect.value = prefill.supplier.id;
-      addIva.checked = !!prefill.supplier.adds_iva;
-    }
-    document.dispatchEvent(new CustomEvent('quickimport:apply', { detail: { lines: prefill.lines, from: 'Reorder' } }));
-  }
-
   // Shared by the Enter key and the camera scanner.
   function lookupBarcode(code){
     return fetch(`/check_barcode/?scope=stock&barcode=${encodeURIComponent(code)}`)
@@ -1105,6 +1085,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('camera-scan-btn').addEventListener('click', () => {
     window.cameraScan(lookupBarcode, 'Keep ~15cm away and zoom in — scanned products are added straight to the list.');
   });
+
+  // A scanner fired while a quantity or a price has the focus.
+  scanGuard({ own: '#barcode', onScan: lookupBarcode });
 
   // === Autocomplete (same logic as outbound) ===
   function debounce(fn, delay=220){ let timer; return (...args)=>{ clearTimeout(timer); timer=setTimeout(()=>fn(...args), delay); }; }
@@ -1147,6 +1130,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // 供应商模糊搜索（替代下拉框）
   let supplierTimer = null;
   supplierSearch.addEventListener('input', function () {
+    if (picked && this.value === picked.name) {
+      supplierSelect.value = picked.id;
+      supplierSuggestions.classList.add('d-none');
+      clearTimeout(supplierTimer);
+      renderSummary();
+      return;
+    }
     supplierSelect.value = '';           // 未从列表选择则视为未选供应商
     renderSummary();
     const q = this.value.trim();
@@ -1163,8 +1153,7 @@ document.addEventListener('DOMContentLoaded', () => {
             b.className = 'list-group-item list-group-item-action';
             b.textContent = s.name;
             b.onclick = () => {
-              supplierSearch.value = s.name;
-              supplierSelect.value = s.id;
+              pickSupplier(s);
               supplierSuggestions.classList.add('d-none');
               addIva.checked = !!s.adds_iva;         // a Portuguese supplier quotes without IVA
               recalcAndSave();
@@ -1199,6 +1188,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     inboundForm.dataset.submitted = '1';
+    draft.send();
     submitBtn.disabled = true; submitBtn.textContent = 'Processing...';
   });
   confirmInboundBtn?.addEventListener('click', () => {
@@ -1224,6 +1214,24 @@ document.addEventListener('DOMContentLoaded', () => {
     bootstrap.Modal.getOrCreateInstance(reviewModalEl).hide();
     inboundForm.requestSubmit();
   });
+  // What was being entered before a refresh or a refusal; else what Reorder sent:
+  // its supplier and quantities, ready to check.
+  const prefill = JSON.parse((document.getElementById('reorderLines') || {}).textContent || 'null');
+  const reorder = prefill ? JSON.stringify(prefill) : '';
+  const mine = entryDraft('inbound:{{ user.id }}');
+  const kept = mine.read({{ error|yesno:'true,false' }});
+  // Lines just sent from Reorder start afresh; the same ones again are the draft.
+  const restored = !!kept && (!prefill || kept.reorder === reorder);
+  if (restored) restoreEntry(kept);
+  if (!restored && prefill) {
+    if (prefill.supplier) {
+      pickSupplier(prefill.supplier);
+      addIva.checked = !!prefill.supplier.adds_iva;
+    }
+    document.dispatchEvent(new CustomEvent('quickimport:apply', { detail: { lines: prefill.lines, from: 'Reorder' } }));
+  }
+  draft = mine;
+
   renderSummary();
 });
 </script>

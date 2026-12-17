@@ -319,14 +319,7 @@
   {% endif %}
 </div>
 
-<div class="modal fade" id="productImgModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content" style="background:#000;">
-      <button type="button" class="btn-close btn-close-white ms-auto m-2" data-bs-dismiss="modal" aria-label="Close"></button>
-      <img id="productZoomImg" src="" alt="" style="width:100%;height:auto;display:block;border-radius:.4rem;">
-    </div>
-  </div>
-</div>
+{% include 'stock/_photo_modal.html' with id='productImgModal' title_id='productImgModalTitle' img_id='productZoomImg' %}
 
 <style>
   /* stock number on top, "on the way" on its own line below - never side by side */

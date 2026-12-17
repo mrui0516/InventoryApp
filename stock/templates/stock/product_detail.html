@@ -242,13 +242,7 @@
   </div>
 </div>
 
-<div class="modal fade" id="productImageModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content border-0 bg-dark">
-      <img id="productImageModalTarget" class="img-fluid rounded" alt="" style="max-height:85vh; object-fit:contain;">
-    </div>
-  </div>
-</div>
+{% include 'stock/_photo_modal.html' with id='productImageModal' title_id='productImageModalTitle' img_id='productImageModalTarget' %}
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

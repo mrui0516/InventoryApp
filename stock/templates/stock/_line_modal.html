@@ -1,0 +1,232 @@
+{# One product line: quantity, price, discount, payment. Shared by Sell and Correct order. #}
+{# const dialog = lineDialog({onSave, room, refuse, lastPrice, startsAsSample}); dialog.open(product, line or null) #}
+<div class="modal fade" id="lineItemModal" tabindex="-1" aria-hidden="true" aria-labelledby="lineItemModalTitle">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="lineItemModalTitle">Add product</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body lm-body">
+        <div class="line-modal-product">
+          <div class="lm-thumb" id="line-modal-thumb-wrap"><img id="line-modal-thumb" alt=""></div>
+          <div class="lm-ident">
+            <div class="lm-brand" id="line-modal-brand"></div>
+            <div class="lm-name" id="line-modal-name">Product</div>
+            <div class="lm-meta"><span id="line-modal-barcode"></span><span class="lm-stock" id="line-modal-stock"></span></div>
+          </div>
+        </div>
+
+        <div class="lm-row">
+          <label class="lm-label" for="line-modal-qty">Quantity</label>
+          <div class="qty-chips" id="line-modal-qty-chips">
+            <button type="button" class="qty-chip" data-qty="1">1</button>
+            <button type="button" class="qty-chip" data-qty="2">2</button>
+            <button type="button" class="qty-chip" data-qty="3">3</button>
+            <button type="button" class="qty-chip" data-qty="4">4</button>
+            <button type="button" class="qty-chip" data-qty="5">5</button>
+            <input type="text" inputmode="numeric" maxlength="5" class="form-control qty-input" id="line-modal-qty" value="1" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="lm-row">
+          <div class="lm-label-row">
+            <span class="lm-label">Price</span>
+            <label class="lm-check"><input type="checkbox" class="form-check-input" id="line-modal-sample"> Sample</label>
+          </div>
+          <div class="price-toggle" id="line-modal-price-toggle">
+            <button type="button" class="price-opt" data-kind="retail">Retail <span id="line-modal-retail">€0.00</span></button>
+            <button type="button" class="price-opt" data-kind="wholesale">Wholesale <span id="line-modal-wholesale">€0.00</span></button>
+            {# What this customer paid last time; only shown when there is one. #}
+            <button type="button" class="price-opt d-none" data-kind="last">Last <span id="line-modal-last">€0.00</span><small id="line-modal-last-date"></small></button>
+          </div>
+          <div class="lm-money">
+            <label for="line-modal-base">Unit price</label>
+            <label for="line-modal-discount">Discount / unit</label>
+            <div class="input-group"><span class="input-group-text">€</span><input type="text" inputmode="decimal" class="form-control" id="line-modal-base" placeholder="0.00" autocomplete="off"></div>
+            <div class="input-group"><span class="input-group-text">&minus;€</span><input type="text" inputmode="decimal" class="form-control" id="line-modal-discount" placeholder="0.00" autocomplete="off"></div>
+          </div>
+        </div>
+
+        <div class="lm-row">
+          <div class="lm-label-row">
+            <span class="lm-label">Payment</span>
+            <span class="pay-remaining" id="line-modal-pay-remaining" aria-live="polite"></span>
+            <label class="lm-check"><input type="checkbox" class="form-check-input" id="line-modal-split-toggle"> Split</label>
+          </div>
+          <div class="pay-balls" id="line-modal-pay">
+            <button type="button" class="pay-ball" data-method="cash"><span class="pay-ball-dot" aria-hidden="true">€</span>Cash</button>
+            <button type="button" class="pay-ball" data-method="card"><span class="pay-ball-dot" aria-hidden="true">▭</span>Card</button>
+            <button type="button" class="pay-ball" data-method="mbway"><span class="pay-ball-dot" aria-hidden="true">↗</span>MBWay</button>
+          </div>
+          <div class="pay-split d-none" id="line-modal-split">
+            <label>Cash €<input type="text" inputmode="decimal" class="form-control line-pay-amount" data-method="cash" placeholder="0.00" autocomplete="off"></label>
+            <label>Card €<input type="text" inputmode="decimal" class="form-control line-pay-amount" data-method="card" placeholder="0.00" autocomplete="off"></label>
+            <label>MBWay €<input type="text" inputmode="decimal" class="form-control line-pay-amount" data-method="mbway" placeholder="0.00" autocomplete="off"></label>
+          </div>
+        </div>
+      </div>
+      {# The total and a refusal sit with the buttons: in sight however far the body is scrolled. #}
+      <div class="modal-footer">
+        <div class="lm-error d-none" id="line-modal-error" role="alert"></div>
+        <div class="lm-total"><span id="line-modal-final"></span><strong id="line-modal-linetotal">€0.00</strong></div>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="line-modal-save">Add to cart</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* Options, all but onSave optional:
+     onSave(fields, product, line)   the line is right; line is null for a new one
+     room(product, line)             units this line may take (default: no limit)
+     refuse(product, line, qty)      a sentence when the quantity cannot be had
+     lastPrice(product)              {price, date} this customer last paid, or null
+     startsAsSample(product)         tick Sample on a new line */
+window.lineDialog = function (options) {
+  const METHODS = ['cash', 'card', 'mbway'];
+  const $ = (id) => document.getElementById(id);
+  const el = $('lineItemModal'), qtyIn = $('line-modal-qty'), baseIn = $('line-modal-base'), discIn = $('line-modal-discount');
+  const sampleIn = $('line-modal-sample'), splitOn = $('line-modal-split-toggle'), splitBox = $('line-modal-split');
+  const payBox = $('line-modal-pay'), remainingEl = $('line-modal-pay-remaining'), errorEl = $('line-modal-error');
+  const chips = [...el.querySelectorAll('.qty-chip')], priceBtns = [...el.querySelectorAll('.price-opt')];
+  const splitIns = [...splitBox.querySelectorAll('.line-pay-amount')];
+  let product = null, line = null, kind = '', method = 'cash', sticky = 'cash', prices = {};
+
+  const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const price = (v) => (v != null && v !== '' && isFinite(v)) ? Number(v) : null;
+  const same = (a, b) => a != null && Math.abs(a - b) < 0.001;
+  const eur = (v) => '€' + v.toFixed(2);
+  const qty = () => Math.floor(Number(qtyIn.value) || 0);
+  const unit = () => Math.max(0, (num(baseIn.value) || 0) - (num(discIn.value) || 0));
+  const total = () => unit() * qty();
+  const modal = () => bootstrap.Modal.getOrCreateInstance(el);
+
+  function split() {
+    const out = {};
+    splitIns.forEach((i) => { const v = num(i.value); if (v > 0) out[i.dataset.method] = Number(v.toFixed(2)); });
+    return out;
+  }
+  const sum = (s) => METHODS.reduce((t, m) => t + (s[m] || 0), 0);
+  const largest = (s) => METHODS.filter((m) => s[m] > 0).sort((a, b) => s[b] - s[a])[0];
+
+  function fail(text) { errorEl.textContent = text; errorEl.classList.remove('d-none'); return false; }
+  function render() {
+    const q = qty(), max = options.room ? options.room(product, line) : Infinity;
+    chips.forEach((b) => {
+      const n = Number(b.dataset.qty);
+      b.classList.toggle('active', n === q);
+      b.disabled = n > max;
+    });
+    // Marked only while the typed price is that price.
+    const base = num(baseIn.value);
+    if (!same(prices[kind], base)) kind = ['last', 'retail', 'wholesale'].find((k) => same(prices[k], base)) || '';
+    priceBtns.forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+    payBox.classList.toggle('d-none', splitOn.checked);
+    splitBox.classList.toggle('d-none', !splitOn.checked);
+    payBox.querySelectorAll('.pay-ball').forEach((b) => b.classList.toggle('active', b.dataset.method === method));
+    const left = total() - sum(split()), ok = Math.abs(left) <= 0.01;
+    remainingEl.textContent = ok ? 'Balanced ✓' : (left > 0 ? `Remaining: ${eur(left)}` : `Over by ${eur(-left)}`);
+    remainingEl.className = 'pay-remaining ' + (ok ? 'ok' : 'bad');
+    remainingEl.hidden = !splitOn.checked;
+    $('line-modal-final').textContent = `${q} × ${eur(unit())}`;
+    $('line-modal-linetotal').textContent = eur(total());
+    errorEl.classList.add('d-none');
+  }
+
+  function open(p, current) {
+    product = p;
+    line = current || null;
+    $('lineItemModalTitle').textContent = line ? 'Edit product' : 'Add product';
+    $('line-modal-save').textContent = line ? 'Save changes' : 'Add to cart';
+    $('line-modal-brand').textContent = p.brand || '';
+    $('line-modal-name').textContent = [p.model, p.pname].filter(Boolean).join(' · ') || p.title;
+    $('line-modal-barcode').textContent = [p.barcode, p.spec].filter(Boolean).join(' · ');
+    // Each shop's count; this one first-person, its opened sample noted.
+    $('line-modal-stock').textContent = (p.shops && p.shops.length)
+      ? p.shops.slice().sort((a, b) => b.here - a.here).map((s) => `${s.here ? 'Here' : s.name} ${s.units}${s.sample ? ' (1 sample)' : ''}`).join(' · ')
+      : (p.stock != null ? `In stock ${p.stock}` : '');
+    const thumb = $('line-modal-thumb');
+    if (p.image_url) thumb.src = p.image_url; else thumb.removeAttribute('src');
+    $('line-modal-thumb-wrap').classList.toggle('empty', !p.image_url);
+
+    const last = options.lastPrice ? options.lastPrice(p) : null;
+    prices = { retail: price(p.retail), wholesale: price(p.wholesale), last: last ? price(last.price) : null };
+    priceBtns.forEach((b) => {
+      const v = prices[b.dataset.kind];
+      b.disabled = v == null;
+      b.querySelector('span').textContent = v == null ? '€—' : eur(v);
+      if (b.dataset.kind === 'last') b.classList.toggle('d-none', v == null);
+    });
+    $('line-modal-last-date').textContent = (last && last.date) || '';
+
+    // A new line starts at what this customer last paid, when they have bought it before.
+    const base = line ? price(line.base) : (prices.last ?? prices.retail ?? prices.wholesale);
+    kind = '';
+    baseIn.value = base == null ? '' : base.toFixed(2);
+    discIn.value = line && Number(line.discount) > 0 ? Number(line.discount).toFixed(2) : '';
+    qtyIn.value = line ? line.qty : 1;
+    sampleIn.checked = line ? !!line.sample : !!(options.startsAsSample && options.startsAsSample(p));
+    splitOn.checked = !!(line && line.isSplit);
+    method = (line && !line.isSplit && METHODS.includes(line.payment)) ? line.payment : sticky;
+    const parts = (line && line.isSplit && line.paymentSplit) || {};
+    splitIns.forEach((i) => { const v = Number(parts[i.dataset.method]) || 0; i.value = v > 0 ? v.toFixed(2) : ''; });
+    render();
+    modal().show();
+  }
+
+  function save() {
+    const q = qty(), base = num(baseIn.value), discount = num(discIn.value) || 0;
+    if (q < 1) return fail('Quantity must be at least 1.');
+    if (!(base > 0)) return fail('Enter a valid price.');
+    if (discount < 0) return fail('Discount cannot be negative.');
+    if (base - discount <= 0) return fail('The discount must be below the price.');
+    const refused = options.refuse && options.refuse(product, line, q);
+    if (refused) return fail(refused);
+    let paymentSplit = null, payment = method;
+    if (splitOn.checked) {
+      paymentSplit = split();
+      if (sum(paymentSplit) <= 0) return fail('Enter the split amounts.');
+      if (Math.abs(sum(paymentSplit) - total()) > 0.01) return fail(`The split must add up to ${eur(total())}.`);
+      payment = largest(paymentSplit);
+    }
+    sticky = payment;
+    modal().hide();
+    options.onSave({ qty: q, base, discount, payment, isSplit: splitOn.checked, paymentSplit, sample: sampleIn.checked }, product, line);
+    return true;
+  }
+
+  chips.forEach((b) => b.addEventListener('click', () => { qtyIn.value = b.dataset.qty; render(); }));
+  priceBtns.forEach((b) => b.addEventListener('click', () => {
+    kind = b.dataset.kind;
+    baseIn.value = prices[kind].toFixed(2);
+    render();
+  }));
+  qtyIn.addEventListener('input', () => { qtyIn.value = qtyIn.value.replace(/\D/g, ''); render(); });
+  [baseIn, discIn, ...splitIns].forEach((i) => i.addEventListener('input', () => { i.value = i.value.replace(/[^\d.,]/g, ''); render(); }));
+  // Typing replaces what is there, as on a till.
+  [qtyIn, baseIn, discIn, ...splitIns].forEach((i) => i.addEventListener('focus', () => i.select()));
+  payBox.querySelectorAll('.pay-ball').forEach((b) => b.addEventListener('click', () => { method = b.dataset.method; render(); }));
+  splitOn.addEventListener('change', () => {
+    if (splitOn.checked) splitIns.forEach((i) => { i.value = (i.dataset.method === method && total() > 0) ? total().toFixed(2) : ''; });
+    else method = largest(split()) || method;
+    render();
+  });
+  $('line-modal-save').addEventListener('click', save);
+
+  return {
+    open,
+    // A barcode scanned while the dialog is open: the same product is one more.
+    scanned(code) {
+      if (!product || code !== product.barcode) { fail('Finish this product, then scan the next one.'); return; }
+      const more = qty() + 1, refused = options.refuse && options.refuse(product, line, more);
+      if (refused) { fail(refused); return; }
+      qtyIn.value = more;
+      render();
+    },
+    // The payment a new line starts with.
+    get method() { return sticky; },
+    set method(m) { if (METHODS.includes(m)) sticky = m; },
+  };
+};
+</script>

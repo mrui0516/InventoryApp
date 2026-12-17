@@ -565,6 +565,24 @@
       document.addEventListener('hidden.bs.modal', function () { if (!typing()) body.classList.remove('tabbar-away'); });
     })();
   </script>
+  <script>
+    // While a dialog is open, the part of the screen the keyboard leaves free
+    // (app.css, Dialogs): its buttons stay above the keyboard. Not while zoomed.
+    (function () {
+      var view = window.visualViewport, root = document.documentElement.style;
+      if (!view) return;
+      function fit() {
+        if (!document.body.classList.contains('modal-open') || view.scale > 1.01) return clear();
+        root.setProperty('--vv-h', view.height + 'px');
+        root.setProperty('--vv-top', view.offsetTop + 'px');
+      }
+      function clear() { root.removeProperty('--vv-h'); root.removeProperty('--vv-top'); }
+      view.addEventListener('resize', fit);
+      view.addEventListener('scroll', fit);
+      document.addEventListener('shown.bs.modal', fit);
+      document.addEventListener('hidden.bs.modal', fit);
+    })();
+  </script>
   <script src="{% static_v 'js/popper.min.js' %}"></script>
   <script src="{% static_v 'js/bootstrap.min.js' %}"></script>
 </body>

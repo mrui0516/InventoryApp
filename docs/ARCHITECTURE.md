@@ -289,6 +289,13 @@ has_admin_access(user)          → is_superuser only
 - **提交契约**：`items_json=[{barcode,qty,price(折后),discount,payment}]`（`payment`=该行主方式 `linePrimaryMethod()`）+ `payments_json=[{method,amount}]`（全单按方式汇总，**含运费/费用**）+ `charges_json=[{label,amount,payment}]`（运费/费用，`services/order_charges.parse_charges` 校验）+ 可选 `pedido_draft_id`（从 Pedido 草稿卖出；同一事务内以 `filter(status=open).update(status=sold)` 标记，影响 0 行即回滚）。校验 付款总额 = 货 + 费用。错误页经 `_sell_error()` 渲染，草稿购物车会被重新装回。
 - **统计口径**：`order_tender_amounts()`（services/dashboard.py）在整单可见时返回完整付款（货 + 费用），按品类过滤时按比例缩到过滤后的货值；调用方须 prefetch `payments` 与 `charges`。销售额/利润只来自 `Sale`，因此天然不含费用。`outbound_view` 于单一 `transaction.atomic` 内 FIFO 扣减（`consume_stock_fifo`）、创建 `Sale`（`payment_method`=该行主方式）与 `SaleOrderPayment`（按方式汇总）。**向后兼容**：`outbound_view` 同时接受订单级 `payments_json`（按其汇总并校验总额一致）；缺省时回退按行 `payment` 聚合。
 
+### 5.8a 录入页的共用部件（2026-12-17）
+- `stock/templates/stock/_line_modal.html`：Sell 与 Correct order 唯一的行弹窗，`lineDialog({onSave, room, refuse, lastPrice, startsAsSample})` 返回 `{open(product, line), scanned(code), method}`。弹窗只管输入和校验，不知道购物车；库存上限、上次售价由页面回答。
+- `stock/static/js/entry.js`：
+  - `scanGuard({own, onScan, dialogs})`：捕获阶段监听按键，8 位以上数字、间隔 ≤50ms、以回车或 Tab 结束即判定为扫码，还原输入框并交给页面；没有登记处理的弹窗里，文本框照常收下扫码（如 Quick import 搜索）。
+  - `entryDraft(name)`：`sessionStorage` 草稿。提交时标记 `sent`；**只有服务器渲染了错误页（`error`）才会恢复已标记的草稿**，否则丢弃，避免同一单记两次。
+- `_photo_modal.html`：全站唯一的大图弹窗。
+
 ### 5.9 多店铺（Multi-store）
 - **模型**：`Store`（core：`name`/`code`/`is_active`/`is_default`）+ `StoreProfile`（用户→home store 的 OneToOne）。`SaleOrder`/`Sale`/`ARInvoice` 新增可空 `store` FK（迁移 0028），迁移 0029 播种默认店铺（`code='MAIN'`）并回填全部历史销售/AR + 为所有已有用户建 `StoreProfile`。
 - **共享 vs 按店铺**：库存按店铺分开（2026-11-01，见 5.9c）；入库单（`InboundOrder`）、供应商、产品档案**全店共享**；销售、AR、员工、报表**按店铺**。客户档案全局共享（NIF 全局唯一），但"该店铺客户"由销售归属派生（决策：shared customers, per-store sales）。
