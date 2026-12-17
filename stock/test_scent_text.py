@@ -275,7 +275,7 @@ class IncompleteInfoTests(ScentFixture):
         html = self.client.get(reverse("product_list"), {"info": "incomplete"}).content.decode()
         self.assertIn(gap.barcode, html)
         self.assertNotIn("6290000095017", html)
-        self.assertIn("Missing description, notes, families", html)
+        self.assertIn("No description, notes, families", html)
         self.assertIn("Missing scent info", html)
 
     def test_no_warning_when_all_is_complete_or_for_staff(self):

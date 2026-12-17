@@ -1,0 +1,4 @@
+{% comment %}The stock corner of a Products row: the pill, under it (or left of it on a phone) the other
+shop and what is on the way. Everything is right-aligned and "on the way" is the leftmost part, so it
+never moves the rest of the row.{% endcomment %}
+<div class="stock-cell">{% include "stock/_stock_badge.html" %}{% if product.in_transit %}<span class="transit-pill" title="{{ product.in_transit }} on the way - on an inbound order not received yet" aria-label="{{ product.in_transit }} on the way"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v11H1z"/><path d="M14 8h4l3 3v4h-7z"/><circle cx="5.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>+{{ product.in_transit }}</span>{% endif %}</div>

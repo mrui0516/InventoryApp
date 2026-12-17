@@ -1246,10 +1246,23 @@ class ProductArchitectureTests(TestCase):
         response = self.client.get(reverse("product_list"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<th class="num">Wholesale</th>')
+        # small type under retail, not a column of its own
+        self.assertNotContains(response, "Wholesale</th>")
+        self.assertContains(response, '<b>€29.00</b><span class="sub">Whs €17.00</span>', count=2)
         self.assertContains(response, "€29.00")
         self.assertContains(response, "€17.00")
         self.assertNotContains(response, "Best selling")
+
+    def test_product_rows_keep_their_lines_when_something_is_missing(self):
+        """No wholesale price, no sales: the line stays, so every row is the same size."""
+        Product.objects.create(name="No Wholesale", barcode="1234509876511", category=self.category,
+                               default_price=Decimal("9.00"), wholesale_price=None)
+        self.client.login(username="product_admin", password="pw123456")
+        html = self.client.get(reverse("product_list")).content.decode()
+        self.assertIn('<b>€9.00</b><span class="sub">Whs &mdash;</span>', html)
+        self.assertIn("no sales yet", html)
+        self.assertNotIn("pl-table has-missing", html)
+        self.assertIn("pl-table has-missing", self.client.get(reverse("product_list"), {"info": "incomplete"}).content.decode())
 
     def test_product_list_shows_shopify_export_for_manager(self):
         self.client.login(username="product_admin", password="pw123456")
