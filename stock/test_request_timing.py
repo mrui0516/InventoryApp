@@ -4,7 +4,9 @@ code, SQLite, or waiting on something else."""
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from unittest import mock
+
+from django.test import TestCase, TransactionTestCase, override_settings
 
 LINE = re.compile(r'^timing (GET|POST) (\S+) (\d{3}) total=(\d+) cpu=(\d+) db=(\d+) q=(\d+)$')
 
@@ -52,3 +54,25 @@ class PersistentConnectionTests(TestCase):
         db = settings.DATABASES['default']
         self.assertGreaterEqual(db['CONN_MAX_AGE'], 60)
         self.assertTrue(db['CONN_HEALTH_CHECKS'])
+
+
+class CommitTimeTests(TransactionTestCase):
+    """Committing (SQLite waits there for readers to let go and syncs the
+    file) and opening the connection count as database time too: the live
+    site showed seconds outside both CPU and queries (2026-12-22)."""
+    serialized_rollback = True      # the seeded rows come back for the tests after it
+
+    def test_a_slow_commit_counts_as_database_time(self):
+        import time
+        from django.db.backends.sqlite3.base import DatabaseWrapper
+        get_user_model().objects.create_user('commits', password='pw-Commits-2026', is_staff=True)
+        real = DatabaseWrapper._commit
+
+        def slow(self):
+            time.sleep(0.25)
+            return real(self)
+
+        with mock.patch.object(DatabaseWrapper, '_commit', slow), self.assertLogs('inventory.timing', 'INFO') as logs:
+            self.client.post('/login/', {'username': 'commits', 'password': 'pw-Commits-2026'})
+        db = int(LINE.match(logs.records[0].getMessage()).group(6))
+        self.assertGreaterEqual(db, 250)

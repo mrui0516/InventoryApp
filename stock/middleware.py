@@ -10,7 +10,7 @@ import time
 
 from django.conf import settings
 from django.contrib.auth import logout
-from django.db import connection
+from django.db import DEFAULT_DB_ALIAS, connection, connections
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
@@ -64,8 +64,10 @@ class RequestTiming:
     """One line per request in the host's error log (stderr):
     ``timing GET /sale-orders/N/ 200 total=812 cpu=95 db=640 q=18`` (ms).
 
+    db is the time in the database: queries, commits (SQLite waits there for
+    readers to let go, then syncs the file) and opening the connection.
     total - cpu - db is time spent waiting on anything else (a network call,
-    a file, a lock outside SQLite). Numbers in the path become N and the query
+    a file, a host too busy to run the worker). Numbers in the path become N and the query
     string is left out, so no ids or search words are written. Static files
     are skipped. Off with REQUEST_TIMING_LOG=False (2026-12-22: the live site
     was 10-30x slower than the same code locally, and the access log could not
@@ -89,9 +91,25 @@ class RequestTiming:
                 spent['db'] += time.perf_counter() - start
                 spent['q'] += 1
 
+        def clocked(method):
+            def run(*args, **kwargs):
+                start = time.perf_counter()
+                try:
+                    return method(*args, **kwargs)
+                finally:
+                    spent['db'] += time.perf_counter() - start
+            return run
+
+        # Commits and connecting do not pass through execute_wrapper: clock
+        # them on this connection for the length of the request.
+        db = connections[DEFAULT_DB_ALIAS]
+        db._commit, db.connect = clocked(db._commit), clocked(db.connect)
         wall, cpu = time.perf_counter(), time.thread_time()
-        with connection.execute_wrapper(timed):
-            response = self.get_response(request)
+        try:
+            with connection.execute_wrapper(timed):
+                response = self.get_response(request)
+        finally:
+            del db._commit, db.connect          # back to the class's own methods
         total, cpu = time.perf_counter() - wall, time.thread_time() - cpu
         path = re.sub(r'\d+', 'N', request.path)
         timing_log.info('timing %s %s %s total=%d cpu=%d db=%d q=%d', request.method, path, response.status_code,
