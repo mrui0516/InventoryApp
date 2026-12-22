@@ -119,6 +119,8 @@ LOGGING = {
 # Sessions: written when they change, and every SESSION_REFRESH_SECONDS at
 # most to slide the idle logout (SessionRefresh), never on every request.
 SESSION_SAVE_EVERY_REQUEST = False
+# Warm a new worker up when it loads (stock/startup.py); never in tests.
+WARM_UP_ON_START = (not TESTING) and os.environ.get('WARM_UP_ON_START', 'True') == 'True'
 SESSION_REFRESH_SECONDS = int(os.environ.get('SESSION_REFRESH_SECONDS', '300'))
 REQUEST_TIMING_LOG = os.environ.get('REQUEST_TIMING_LOG', 'True') == 'True'
 
@@ -171,6 +173,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Imports every view and compiles every template when the app loads, then
+    # drops out of the chain (stock/startup.py).
+    'stock.startup.WarmUp',
     # First, so its time covers every other middleware too (stock/middleware.py).
     'stock.middleware.RequestTiming',
     'django.middleware.security.SecurityMiddleware',

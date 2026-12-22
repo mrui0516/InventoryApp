@@ -574,7 +574,8 @@ PDF 的 `_brand_logo` 文件缺失时跳过。`empty_brands` 默认不包括有 
 ### 5.13y1f 客户账号（`services/portal.py`、`middleware.py`，2026-11-07）
 
 - `CustomerAccount`（User 一对一、Customer PROTECT、规范化手机号唯一、状态）和 `AccountLink`（一次性链接，只存 SHA-256 摘要）。设计见 `docs/superpowers/specs/2026-11-07-customer-portal-design.md`。
-- `RequestTiming` 中间件（`middleware.py`，排在最前，2026-12-22）：每个请求往 stderr（PA 上落在服务器日志 server.log）写一行 `timing GET /path/N/ 200 total= cpu= db= q=`（毫秒；路径里的数字换成 N，不带查询参数，跳过静态文件），只走 `inventory.timing` logger 的 StreamHandler，不写数据库；`pa_deploy.sh stats` 汇总。`.env` 设 `REQUEST_TIMING_LOG=False` 关闭。SQLite 在进程内执行，它的计算也算进 cpu：cpu 接近 total 是算得慢，远低于 total 是在等（磁盘、锁、网络或主机抢不到 CPU）。
+- `RequestTiming` 中间件（`middleware.py`，排在最前，2026-12-22）：每个请求往 stderr（PA 上落在服务器日志 server.log）写一行 `timing GET /path/N/ 200 total= cpu= db= q=`（毫秒；路径里的数字换成 N，不带查询参数，跳过静态文件），只走 `inventory.timing` logger 的 StreamHandler，不写数据库；`pa_deploy.sh stats` 汇总。`.env` 设 `REQUEST_TIMING_LOG=False` 关闭。db 包括查询、提交（SQLite 在这里等读者放锁并同步文件）和建立连接（2026-12-22 起，在请求期间临时包住连接的 `_commit` / `connect`）。SQLite 在进程内执行，它的计算也算进 cpu：cpu 接近 total 是算得慢，远低于 total 是在等（磁盘、锁、网络或主机抢不到 CPU）。
+- `stock/startup.py` 的 `WarmUp`（MIDDLEWARE 第一项，2026-12-22）：应用加载时导入全部视图（经 URL 表）并把全部模板编进缓存加载器，然后抛 `MiddlewareNotUsed` 退出请求链；每个进程一次，测试里关闭，`.env` 设 `WARM_UP_ON_START=False` 关闭。写一行 `timing GET /(warm-up)/ 200 total= cpu= db=0 q=<模板数>`，`stats` 把它当一个页面列出。任何错误只记警告，不影响启动。原因：重载后第一个请求等了 40 秒（从网络盘读代码和模板）。
 - `SessionRefresh` 中间件（紧跟 SessionMiddleware，2026-12-22）：有数据的会话最多每 `SESSION_REFRESH_SECONDS`（默认 300）写一次，用会话里的 `_refreshed` 时间戳判断，12 小时闲置登出照样顺延；登录时由 `signals.stamp_session_on_login` 先盖戳。`SESSION_SAVE_EVERY_REQUEST=False`：以前每个登录请求都写一次 SQLite，网络盘上慢，还会让其他 worker 缓存的页全部作废。
 - `PortalGuard` 中间件默认拒绝：客户账号只能打开 `CUSTOMER_PAGES` 里的页面名称。新增给客户用的页面必须加进这个集合，否则客户打不开；内部页面什么都不用做。
 - 目录视图用 `@catalog_access`：客户账号（且 `may_enter`）直接进，其他人仍走 `login_required` + `manager_required`。`wholesale_views._customer` 对客户返回账号绑定的客户，忽略 Ver como。
