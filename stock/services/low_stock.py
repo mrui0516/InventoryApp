@@ -98,7 +98,9 @@ def low_stock_data(category_ids=()):
                      ever_bought=Exists(Purchase.objects.filter(product=OuterRef('pk'))))
            .filter(stock__lt=alert_below())
            .filter(Q(ever_bought=True) | Q(sold__gt=0))
-           .only('id', 'brand', 'model', 'name', 'category')
+           # Whole rows: the display name and the photo read more fields than
+           # any short list kept up to date, and each one left out cost a
+           # query per product (2026-12-22: 725 queries for 160 products).
            .prefetch_related('images'))
 
     items = []
