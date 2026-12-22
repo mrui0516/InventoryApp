@@ -101,12 +101,24 @@ do_deploy() {
     sleep 5
     # A reload can take a while to answer (2026-12-22: 000 six times, then 200
     # in 3-6 s): wait longer, and say how long each try took and why it failed.
+    # Exit 7 is "could not connect" from this server, before the site is even
+    # asked (2026-12-22: ten times in 2 ms while the site answered from
+    # outside): three of those in a row means this server cannot check it.
+    local refused=0
     for i in 1 2 3 4 5 6 7 8 9 10; do
         code="$(curl -s -L -o /dev/null -m 30 -w '%{http_code} %{time_total}s' "$URL")" || code="$code (curl exit $?)"
         say "HTTP $code"
         if [ "${code%% *}" = 200 ]; then ok=1; break; fi
+        case "$code" in *"curl exit 7)") refused=$((refused + 1)) ;; *) refused=0 ;; esac
+        [ "$refused" -lt 3 ] || break
         sleep 5
     done
+    if [ "$ok" != 1 ] && [ "$refused" -ge 3 ]; then
+        trap - ERR
+        git rev-parse HEAD > "$STATE"
+        say "DEPLOYED, SITE NOT CHECKED: this server cannot connect to $URL; check it from outside."
+        exit 3
+    fi
     [ "$ok" = 1 ] || failed
     git rev-parse HEAD > "$STATE"
     say "DEPLOY OK: $(git log -1 --format='%h %s')"
@@ -118,6 +130,10 @@ do_deploy() {
 LOGS="/var/log/scentory.eu.pythonanywhere.com"
 RT='{t=0; for(i=NF;i>0;i--) if($i ~ /^response-time=/){t=substr($i,15)+0; break}}'
 PAGE='{p=$7; sub(/\?.*/,"",p); gsub(/[0-9]+/,"N",p)}'
+# RequestTiming's lines. PA puts the app's stderr in the server log (2026-12-22),
+# so both logs are read; matched by shape, whatever the host puts in front.
+TIMING=' timing (GET|POST|HEAD|PUT|PATCH|DELETE|OPTIONS) /'
+timing_lines() { cat "$LOGS".server.log "$LOGS".error.log 2>/dev/null | grep -E "$TIMING"; }
 
 do_stats() {
     trap - ERR
@@ -151,7 +167,7 @@ do_stats() {
         | awk "$RT"'{n++; s+=t; if(t>1)k++} END{if(n) printf "n=%d  avg=%.2fs  >1s=%d\n", n, s/n, k}'
 
     step "error log by day"
-    zcat -f "$LOGS".error.log* 2>/dev/null | grep -v ': timing ' \
+    zcat -f "$LOGS".error.log* 2>/dev/null | grep -Ev "$TIMING" \
         | awk '/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] /{d=$1; n[d]++}
             /database is locked/{l[d]++} /Traceback/{e[d]++}
             END{for(d in n) printf "%s  lines=%6d  tracebacks=%5d  db-locked=%5d\n", d, n[d], e[d], l[d]}' \
@@ -160,22 +176,22 @@ do_stats() {
     # The app's own timing lines (stock/middleware.py RequestTiming), in ms.
     # cpu close to total: computing. cpu far below total: waiting - the disk,
     # a lock, the network, or a host too busy to give the worker its turn.
-    step "app timing, current error log (avg ms)"
-    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+    step "app timing, current logs (avg ms)"
+    timing_lines \
         | awk '{split($(NF-3),a,"="); split($(NF-2),b,"="); split($(NF-1),c,"="); n++; t+=a[2]; u+=b[2]; d+=c[2]; if(a[2]>1000)k++}
             END{if(n) printf "n=%d  total=%d  cpu=%d  db=%d  wait=%d  >1s=%d%%\n", n, t/n, u/n, d/n, (t-u)/n, 100*k/n; else print "no timing lines yet"}'
     step "app timing by page (avg ms)"
-    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+    timing_lines \
         | awk '{p=$(NF-6)" "$(NF-5); split($(NF-3),a,"="); split($(NF-2),b,"="); split($(NF-1),c,"="); split($NF,q,"=");
                 n[p]++; T[p]+=a[2]; U[p]+=b[2]; D[p]+=c[2]; Q[p]+=q[2]}
             END{for(p in n) printf "sum %8d  n=%5d  total=%6d cpu=%6d db=%6d q=%4d  %s\n", T[p], n[p], T[p]/n[p], U[p]/n[p], D[p]/n[p], Q[p]/n[p], p}' \
         | sort -k2 -rn | head -n 25
     step "app timing, slowest requests"
-    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+    timing_lines \
         | awk '{split($(NF-3),a,"="); print a[2], $0}' | sort -rn | head -n 15 | cut -d' ' -f2-
 
     step "server log by day (worker starts, harakiri, memory)"
-    zcat -f "$LOGS".server.log* 2>/dev/null \
+    zcat -f "$LOGS".server.log* 2>/dev/null | grep -Ev "$TIMING" \
         | awk '/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] /{d=$1; n[d]++}
             /spawned uWSGI worker|respawned/{w[d]++} /HARAKIRI|harakiri/{h[d]++} /MEMORY|memory/{m[d]++}
             END{for(d in n) printf "%s  lines=%6d  worker-starts=%4d  harakiri=%4d  memory=%4d\n", d, n[d], w[d], h[d], m[d]}' \
