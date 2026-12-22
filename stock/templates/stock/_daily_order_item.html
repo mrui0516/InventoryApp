@@ -15,5 +15,6 @@
       {% if not brief %}<span class="ord-pay">{{ item.payment_label }}</span>{% endif %}
     {% endif %}
     {% if show_profit and not brief %}<span class="ord-profit {% if item.line_profit < 0 %}neg{% endif %}">{{ item.line_profit|eur }}</span>{% endif %}
+    {% if show_profit and brief %}<span class="ord-profit{% if item.line_profit < 0 %} neg{% endif %}">{{ item.line_profit|eur }}{% if item.line_margin is not None %} &middot; {{ item.line_margin }}%{% endif %}</span>{% endif %}
   </div>
 </div>

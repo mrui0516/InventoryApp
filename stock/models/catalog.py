@@ -471,6 +471,24 @@ class Product(models.Model):
         purchases = self.purchase_set.filter(remaining__gt=0).order_by('date')
         return purchases.first().cost_price if purchases.exists() else self.last_known_cost_price()
 
+    @staticmethod
+    def fifo_cost_prices(product_ids):
+        """``{id: current_fifo_cost_price()}`` for many products in two queries
+        instead of two or three per product (Prices page, 50 rows)."""
+        from .inventory import Purchase
+        ids = list(product_ids)
+        costs = {}
+        rows = (Purchase.objects.filter(product_id__in=ids, remaining__gt=0)
+                .order_by('date', 'id').values_list('product_id', 'cost_price'))
+        for product_id, cost in rows:
+            costs.setdefault(product_id, cost)
+        rest = [i for i in ids if i not in costs]
+        if rest:
+            for product_id, cost in (Purchase.objects.filter(product_id__in=rest)
+                                     .order_by('date', 'id').values_list('product_id', 'cost_price')):
+                costs[product_id] = cost            # the last one by date wins
+        return {i: costs.get(i, Decimal('0.00')) for i in ids}
+
     def total_stock(self):
         result = self.purchase_set.aggregate(total=Sum('remaining'))
         return result['total'] or 0

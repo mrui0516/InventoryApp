@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils.timezone import make_naive
 
 from ..models import Purchase, Sale
+from .days import on_days
 
 BACKFILL_MARGIN = Decimal("0.50")  # no-stock backfill orders book a flat 50% profit margin
 
@@ -25,7 +26,7 @@ def sale_profit_map_for_sale_ids(sale_ids):
 def unit_costs_returned(until):
     """``{sale id: cost per unit}`` of the return lines up to ``until``."""
     return {pk: cost / quantity for pk, quantity, cost in
-            Sale.objects.filter(quantity__lt=0, date__date__lte=until, cost_basis__isnull=False)
+            Sale.objects.filter(quantity__lt=0, cost_basis__isnull=False, **on_days('date', last=until))
             .values_list("id", "quantity", "cost_basis")}
 
 
@@ -36,7 +37,7 @@ def _gross_profit_map(sale_ids):
 
     relevant_sales = list(
         Sale.objects.filter(id__in=relevant_sale_ids)
-        .only("id", "date", "quantity", "unit_price", "cost_basis")
+        .only("id", "date", "product_id", "quantity", "unit_price", "cost_basis")
     )
     if not relevant_sales:
         return {}
@@ -59,21 +60,24 @@ def _gross_profit_map(sale_ids):
 
     relevant_sale_ids = reconstruct_ids
     end_day = max(make_naive(s.date).date() for s in relevant_sales if s.id in reconstruct_ids)
+    # FIFO runs per product, so only these lines' products are replayed - not
+    # every purchase and sale the shop ever made (Orders for a month: ~0.3 s).
+    products = {s.product_id for s in relevant_sales if s.id in reconstruct_ids}
 
     no_stock_sale_ids = set(
-        Sale.objects.filter(order__affects_stock=False, date__date__lte=end_day)
+        Sale.objects.filter(order__affects_stock=False, product_id__in=products, **on_days('date', last=end_day))
         .values_list("id", flat=True)
     )
 
     purchase_events = [
         ("in", make_naive(p.date), p.product_id, p.quantity, p.cost_price, p.id)
-        for p in Purchase.objects.filter(date__date__lte=end_day).only(
+        for p in Purchase.objects.filter(product_id__in=products, **on_days('date', last=end_day)).only(
             "id", "date", "product_id", "quantity", "cost_price"
         )
     ]
     sale_events = [
         ("out", make_naive(s.date), s.product_id, s.quantity, s.unit_price, s.id)
-        for s in Sale.objects.filter(date__date__lte=end_day).only(
+        for s in Sale.objects.filter(product_id__in=products, **on_days('date', last=end_day)).only(
             "id", "date", "product_id", "quantity", "unit_price"
         )
     ]

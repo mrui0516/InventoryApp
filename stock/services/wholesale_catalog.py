@@ -149,7 +149,7 @@ def _line_key(product):
 def catalog_rows(query='', brand='', kind='', gender='', show_all=False, viewer=None, customer=None):
     """The list, in order: sold out last, then by brand and type, each type's
     best-selling lines first. A brand stays together whatever its stock levels."""
-    products = (Product.objects.select_related('brand_master')
+    products = (Product.objects.select_related('brand_master', 'concentration', 'category')
                 .select_related('scent_source')
                 .prefetch_related('images', 'contents__linked', 'fragrance_families',
                                   'scent_source__fragrance_families'))

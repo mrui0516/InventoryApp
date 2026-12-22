@@ -12,6 +12,7 @@ from ..models import (ARInvoice, BusinessSettings, Expense, Purchase, Sale, Sale
 from . import finance
 from .profit import sale_profit_map_for_sale_ids
 from .store_stock import active_stores, transfer_margins
+from .days import day_start, on_days
 
 ZERO = finance.ZERO
 MONTHS = 6
@@ -42,7 +43,7 @@ def month_trend(until, store=None, months=MONTHS):
 
     sales = dict(finance._in_shop(Sale.objects, store)
                  .annotate(at=Coalesce('order__created_at', 'date'))
-                 .filter(at__date__gte=begin, at__date__lte=until).values_list('id', 'at'))
+                 .filter(**on_days('at', begin, until)).values_list('id', 'at'))
     for sale_id, row in sale_profit_map_for_sale_ids(list(sales)).items():
         month = rows[_first(timezone.localtime(sales[sale_id]).date())]
         month['sales'] += row['revenue']
@@ -55,13 +56,13 @@ def month_trend(until, store=None, months=MONTHS):
                 rows[_first(day)]['gross'] += amount
 
     charges = finance._in_shop(SaleOrderCharge.objects.filter(
-        order__created_at__date__gte=begin, order__created_at__date__lte=until), store, 'order__store')
+        **on_days('order__created_at', begin, until)), store, 'order__store')
     for at, amount in charges.values_list('order__created_at', 'amount'):
         rows[_first(timezone.localtime(at).date())]['charges'] += amount
     expenses = finance._in_shop(Expense.objects.filter(period__gte=begin, period__lte=until), store)
     for period, total in expenses.order_by().values_list('period').annotate(total=Sum('amount')):
         rows[_first(period)]['expenses'] += total
-    batches = finance._in_shop(Purchase.objects.filter(date__date__gte=begin, date__date__lte=until),
+    batches = finance._in_shop(Purchase.objects.filter(**on_days('date', begin, until)),
                                store, 'received_store')
     for at, quantity, cost in batches.values_list('date', 'quantity', 'cost_price'):
         rows[_first(timezone.localtime(at).date())]['received'] += (cost or ZERO) * quantity
@@ -141,10 +142,10 @@ def stock_money(trend, store=None, today=None):
     pace = sum(full, ZERO) / len(full) if full else ZERO
 
     since = today - timedelta(days=IDLE_DAYS)
-    old = dict(held.order_by().values_list('product').annotate(first=Min('date')).filter(first__date__lt=since)
+    old = dict(held.order_by().values_list('product').annotate(first=Min('date')).filter(first__lt=day_start(since))
                .values_list('product', 'first'))
     sold = set(finance._in_shop(Sale.objects, store).annotate(at=Coalesce('order__created_at', 'date'))
-               .filter(at__date__gte=since, quantity__gt=0).values_list('product_id', flat=True))
+               .filter(quantity__gt=0, **on_days('at', since)).values_list('product_id', flat=True))
     idle_ids = set(old) - sold
     idle = sum((value or ZERO for product_id, value in
                 held.order_by().values_list('product').annotate(total=Sum(COST)) if product_id in idle_ids), ZERO)

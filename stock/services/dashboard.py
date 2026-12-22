@@ -7,6 +7,7 @@ from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Q, 
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from .days import on_days
 from ..models import ARInvoice, ARPayment, Purchase, Sale, SalesTarget
 from .profit import sale_profit_map_for_sale_ids
 from .sell_through import sell_through
@@ -58,6 +59,16 @@ def _apply_customer_channel(queryset, channel, field="customer"):
     if channel == "retail":
         return queryset.exclude(**{f"{field}__kind": "revenda"})
     return queryset
+
+
+def sales_in_channel(sales_qs, channel):
+    """Sale lines of one channel (``''`` = both), for other pages (Today)."""
+    return _apply_channel(sales_qs, channel)
+
+
+def orders_in_channel(orders_qs, channel):
+    """SaleOrders of one channel (``''`` = both): a walk-in order is retail."""
+    return _apply_customer_channel(orders_qs, channel)
 
 
 def payment_rows(totals):
@@ -180,7 +191,7 @@ def compute_period_headline(month_start, period_end, selected_category_ids=None,
     sales_qs = (
         Sale.objects
         .annotate(business_at=Coalesce("order__created_at", "date"))
-        .filter(business_at__date__gte=month_start, business_at__date__lte=period_end)
+        .filter(**on_days('business_at', month_start, period_end))
     )
     sales_qs = _apply_channel(_apply_store(sales_qs, store), channel)
     if selected_category_ids:
@@ -326,7 +337,7 @@ def build_yearly_sales_overview(year, today, selected_category_ids=None, show_pr
         _apply_store(
             Sale.objects
             .annotate(business_at=Coalesce("order__created_at", "date"))
-            .filter(business_at__date__gte=year_start, business_at__date__lte=period_end),
+            .filter(**on_days('business_at', year_start, period_end)),
             store,
         )
         .filter(**({"product__category_id__in": selected_category_ids} if selected_category_ids else {}))
@@ -426,7 +437,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
     sales_qs = (
         Sale.objects
         .annotate(business_at=Coalesce("order__created_at", "date"))
-        .filter(business_at__date__gte=month_start, business_at__date__lte=period_end)
+        .filter(**on_days('business_at', month_start, period_end))
         .select_related("order__customer", "customer", "product", "store")
         .prefetch_related("product__images")
         .order_by("business_at", "id")
@@ -684,7 +695,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
 
     purchases_qs = (
         Purchase.objects
-        .filter(date__date__gte=month_start, date__date__lte=period_end)
+        .filter(**on_days('date', month_start, period_end))
         .select_related("supplier")
         .order_by("date", "id")
     )
@@ -730,7 +741,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
 
     invoices = _apply_customer_channel(_apply_store(ARInvoice.objects.all(), store), channel)
     payments = _apply_customer_channel(
-        ARPayment.objects.filter(created_at__date__gte=month_start, created_at__date__lte=period_end),
+        ARPayment.objects.filter(**on_days('created_at', month_start, period_end)),
         channel, field="invoice__customer")
     if store is not None:
         payments = payments.filter(invoice__store=store)
@@ -827,8 +838,7 @@ def build_monthly_dashboard_snapshot(month_start, period_end, selected_category_
                 .annotate(business_at=Coalesce("order__created_at", "date"))
                 .filter(
                     product_id__in=inventory_product_ids,
-                    business_at__date__gte=rolling_window_start,
-                    business_at__date__lte=period_end,
+                    **on_days('business_at', rolling_window_start, period_end),
                 )
                 .values("product_id")
                 .annotate(qty=Sum("quantity"))

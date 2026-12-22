@@ -13,13 +13,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from .services.days import on_days
 from .models import Category, Customer, Product, Purchase, Sale, SaleOrder
 from .permissions import (
     has_manager_access, has_order_reconciliation_access, has_sales_sensitive_access, manager_required,
 )
 from .services.dashboard import (
     build_monthly_dashboard_snapshot, build_period_comparison, build_target_progress, normalise_channel,
-    order_tender_amounts, payment_rows, resolve_dashboard_month,
+    order_tender_amounts, orders_in_channel, payment_rows, resolve_dashboard_month, sales_in_channel,
 )
 from .services.low_stock import low_stock_data
 from .services.product_display import build_product_label, get_product_image_url
@@ -156,7 +157,7 @@ def dashboard_view(request):
     if not isManger:
         orders_qs = (
             SaleOrder.objects
-            .filter(created_at__date=today)
+            .filter(**on_days('created_at', today, today))
             .select_related('customer')
             .prefetch_related('items__product', 'items__product__images', 'payments', 'charges')
             .order_by('-created_at')
@@ -280,6 +281,14 @@ def export_sales_purchases_pdf(request):
     return export_report(request)
 
 
+def _margin(profit, revenue):
+    """Profit as a whole percent of the revenue, or None with no revenue (a
+    free sample, a return)."""
+    if not revenue or revenue <= 0:
+        return None
+    return round(profit / revenue * 100)
+
+
 @login_required
 @manager_required
 def daily_summary_view(request):
@@ -294,20 +303,26 @@ def daily_summary_view(request):
     day = parse_date((request.GET.get('date') or '').strip()) or today
     if day > today:
         day = today
+    # All / Retail / Revenda: everything below but the stock received is that channel's
+    channel = normalise_channel(request.GET.get('ch'))
 
-    orders_qs = scope_sales_by_store(
+    def day_url(on_day=None, ch=channel):
+        params = {k: v for k, v in (('ch', ch), ('date', on_day.isoformat() if on_day else '')) if v}
+        return reverse('daily_summary') + (f'?{urlencode(params)}' if params else '')
+
+    orders_qs = orders_in_channel(scope_sales_by_store(
         SaleOrder.objects
-        .filter(created_at__date=day)
+        .filter(**on_days('created_at', day, day))
         .select_related('customer', 'store')
         .prefetch_related('items__product', 'items__product__images', 'payments', 'charges'),
         active_store, store_is_all,
-    ).order_by('-created_at', '-id')  # most recent sale first
+    ), channel).order_by('-created_at', '-id')  # most recent sale first
 
     profit_map = {}
     if show_profit:
-        sale_ids_qs = scope_sales_by_store(
-            Sale.objects.filter(order__created_at__date=day), active_store, store_is_all,
-        )
+        sale_ids_qs = sales_in_channel(scope_sales_by_store(
+            Sale.objects.filter(**on_days('order__created_at', day, day)), active_store, store_is_all,
+        ), channel)
         profit_map = sale_profit_map_for_sale_ids(sale_ids_qs.values_list('id', flat=True))
 
     total_amount = Decimal('0.00')
@@ -332,16 +347,18 @@ def daily_summary_view(request):
             item.line_total = (item.unit_price or Decimal('0.00')) * item.quantity
             item.payment_label = payment_labels.get(item.payment_method, (item.payment_method or 'Other').title())
             item.line_profit = profit_map.get(item.id, {}).get('profit', Decimal('0.00')) if show_profit else Decimal('0.00')
+            item.line_margin = _margin(item.line_profit, item.line_total) if show_profit else None
             order_total += item.line_total
             order_qty += item.quantity
             order_profit += item.line_profit
 
             stats = product_stats.setdefault(item.product_id, {
                 'product': item.product, 'name': item.display_name,
-                'qty': 0, 'revenue': Decimal('0.00'),
+                'qty': 0, 'revenue': Decimal('0.00'), 'profit': Decimal('0.00'),
             })
             stats['qty'] += item.quantity
             stats['revenue'] += item.line_total
+            stats['profit'] += item.line_profit
 
         # Payment mix from the authoritative order-level tender (SaleOrderPayment)
         # so split payments (card + cash) are shown, not just the primary method.
@@ -377,17 +394,20 @@ def daily_summary_view(request):
         bucket['qty'] += order_qty
 
     order_count = sum(not order.is_return for order in orders)
-    day_url = f"{reverse('sales_records')}?start_date={day.isoformat()}&end_date={day.isoformat()}"
-    channel_rows = [dict(channel_totals[kind], kind=kind, label=label, url=f"{day_url}&ch={kind}")
-                    for kind, label in (('retail', 'Retail'), ('revenda', 'Revenda'))]
+    records_url = f"{reverse('sales_records')}?start_date={day.isoformat()}&end_date={day.isoformat()}"
+    channel_rows = [dict(channel_totals[kind], kind=kind, label=label, url=f"{records_url}&ch={kind}")
+                    for kind, label in (('retail', 'Retail'), ('revenda', 'Revenda'))
+                    if channel in ('', kind)]
+    channel_tabs = [{'value': value, 'label': label, 'on': value == channel, 'url': day_url(day if day != today else None, ch=value)}
+                    for value, label in (('', 'All'), ('retail', 'Retail'), ('revenda', 'Revenda'))]
     avg_order = (total_amount / order_count) if order_count else Decimal('0.00')
 
     # The two weeks up to this day, and the same weekday a week earlier - only up
     # to the same hour while the day is still running.
-    shop_sales = scope_sales_by_store(Sale.objects.all(), active_store, store_is_all)
+    shop_sales = sales_in_channel(scope_sales_by_store(Sale.objects.all(), active_store, store_is_all), channel)
     trend = by_day(shop_sales, day, money=show_order_financials)
     week_ago = day - timedelta(days=7)
-    before = shop_sales.filter(order__created_at__date=week_ago)
+    before = shop_sales.filter(**on_days('order__created_at', week_ago, week_ago))
     if day == today:
         before = before.filter(order__created_at__lte=timezone.now() - timedelta(days=7))
     last_week = before.aggregate(s=Sum(F('unit_price') * F('quantity')))['s'] or Decimal('0.00')
@@ -398,6 +418,7 @@ def daily_summary_view(request):
     top_products = [
         {
             'product': s['product'], 'name': s['name'], 'qty': s['qty'], 'revenue': s['revenue'],
+            'profit': s['profit'], 'margin': _margin(s['profit'], s['revenue']) if show_profit else None,
             'bar': round(float(s['revenue']) / float(max_revenue) * 100, 1) if max_revenue else 0,
         }
         for s in stats_list[:8]
@@ -409,7 +430,7 @@ def daily_summary_view(request):
     # that shop, so moving goods afterwards changes nothing here.
     from .services.store_stock import active_stores
     shops = active_stores()
-    received = Purchase.objects.filter(date__date=day)
+    received = Purchase.objects.filter(**on_days('date', day, day))
     if not store_is_all and active_store is not None:
         received = received.filter(received_store=active_store)
     by_shop = {s.id: {'label': s.name.split()[0], 'units': 0, 'cost': Decimal('0.00')} for s in shops}
@@ -434,10 +455,13 @@ def daily_summary_view(request):
     return render(request, 'stock/daily_summary.html', {
         'day': day,
         'is_today': day == today,
-        'prev_day_url': f"{reverse('daily_summary')}?date={(day - timedelta(days=1)).isoformat()}",
-        'next_day_url': f"{reverse('daily_summary')}?date={next_day.isoformat()}" if next_day <= today else '',
-        'today_url': reverse('daily_summary'),
-        'full_records_url': f"{reverse('sales_records')}?start_date={day.isoformat()}&end_date={day.isoformat()}",
+        'prev_day_url': day_url(day - timedelta(days=1)),
+        'next_day_url': day_url(next_day) if next_day <= today else '',
+        'today_url': day_url(),
+        'bars_base': day_url() + ('&' if channel else '?') + 'date=',
+        'channel': channel,
+        'channel_tabs': channel_tabs,
+        'full_records_url': records_url + (f'&ch={channel}' if channel else ''),
         'orders': orders,
         'order_count': order_count,
         'total_amount': total_amount,
@@ -487,7 +511,7 @@ def _employee_sales_day_view(request):
 
     orders_qs = (
         SaleOrder.objects
-        .filter(created_at__date=day)
+        .filter(**on_days('created_at', day, day))
         .select_related('customer')
         .prefetch_related('items', 'payments')
         .order_by('-created_at', '-id')

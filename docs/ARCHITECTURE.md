@@ -11,7 +11,7 @@
 | 层 | 技术 |
 |---|---|
 | 后端框架 | Django 5.2.4（单体应用，无 DRF / 无前后端分离） |
-| 数据库 | SQLite（`db.sqlite3`，单文件）；`OPTIONS`: `transaction_mode="IMMEDIATE"`、`timeout=20`（2026-11-22，见 5.0 并发写入）；`CONN_MAX_AGE=600` + `CONN_HEALTH_CHECKS`（2026-12-22，每个 worker 复用连接） |
+| 数据库 | SQLite（`db.sqlite3`，单文件）；`OPTIONS`: `transaction_mode="IMMEDIATE"`、`timeout=20`（2026-11-22，见 5.0 并发写入）；`CONN_MAX_AGE=600` + `CONN_HEALTH_CHECKS`（2026-12-22，每个 worker 复用连接）；`init_command`: `PRAGMA cache_size=-65536`（`SQLITE_CACHE_KB`）+ `temp_store=MEMORY`（2026-12-22） |
 | 前端 | Django Template + Bootstrap 5（本地静态资源，非 CDN）+ `django-widget-tweaks` |
 | 扫码 | `html5-qrcode.min.js`（浏览器端摄像头扫码） |
 | 图表 | Chart.js（jsDelivr CDN，未锁定版本；调色板经 `window.CHART_PALETTE` 读 CSS 令牌） |
@@ -200,7 +200,9 @@ PrintProfile       —— 单例配置表（固定 pk=1）
 - `Purchase` 表中的每条记录代表一个"入库批次"，`remaining` 字段随销售/调整递减。
 - 出货（`outbound_view`）、库存调整（`api_adjust_total_stock`）、订单修正（`order_corrections.py`）均按 `Purchase.date` 升序（最早批次优先）扣减/归还 `remaining`。
 - `Product.current_fifo_cost_price()` 取最早一条 `remaining > 0` 的批次成本价；若无库存则回退到 `last_known_cost_price()`（最近一条历史批次）。
-- 利润计算（`services/profit.py::sale_profit_map_for_sale_ids`）对全量 `Purchase`+`Sale` 按时间顺序重放，逐笔还原每个 `Sale` 当时消耗的批次成本 → `profit = revenue - cost`。**这是全量重放，随数据量增长需关注性能**（见 STATUS.md）。
+- `Product.fifo_cost_prices(ids)`（2026-12-22）：同样的结果，一次给多个产品，两条查询；Prices 页 50 行用它（以前每行 2–3 条，共 154 条查询，现在 15 条）。
+- 利润计算（`services/profit.py::sale_profit_map_for_sale_ids`）：有 `cost_basis` 的行直接用；没有的按时间顺序重放 `Purchase`+`Sale`，逐笔还原每个 `Sale` 当时消耗的批次成本 → `profit = revenue - cost`。2026-12-22 起只重放这些行涉及的商品（FIFO 按商品分开算，结果不变；本地 4541 条无成本行、51 天逐行对比相同），以前每次读开店以来所有商品。
+- **按日期筛选用 `services/days.py`**（2026-12-22）：`on_days(field, first, last)` 给出 `field__gte=当天 0 点, field__lt=次日 0 点`（本地时区，`day_start`）。`field__date=…` 在 SQLite 里对每一行调用一次 Python 函数、用不上 `created_at` / `date` 的索引（一天的销售 22 ms → 0.7 ms）。Today、Orders、Dashboard、Finance、日汇总、利润已改；其余 `__date` 写法（供应商、团队、修正等页面）还没改，新代码一律用 `on_days`。测试 `test_days.py` 在午夜和夏令时切换日与 `__date` 逐行对比。
 - **并发安全的批次更新**（`services/stock_ops.py::consume_stock_fifo` / `restore_stock_fifo`）：扣减/归还均通过 `Purchase.objects.filter(pk=..., remaining__gte=/lte=...).update(remaining=F('remaining') ± n)` 的条件更新实现乐观并发控制；若 `update()` 影响行数为 0，说明该批次自读取后已被并发修改，抛出 `StockConflictError`（`ValidationError` 子类，fail-fast，要求调用方提示用户重试）。`outbound_view` 与 `order_corrections.py` 的 `_consume_current_stock`/`_restore_current_stock` 均委托给这两个函数。**不依赖 `select_for_update()`**——该方法在本项目使用的 SQLite 后端上是 no-op（`has_select_for_update = False`），不会加行锁。
 
 ### 5.1b 香水自动定价（Perfume auto-pricing，`services/pricing.py`）
@@ -304,7 +306,7 @@ has_admin_access(user)          → is_superuser only
 - **活动店铺解析**（`stock/stores.py`）：会话键 `active_store_id`。员工（非经理）**锁定**在 `StoreProfile.store`；经理/管理员可切换任意在营店铺或 **All stores**（聚合），未显式选择时**默认 All stores**。`resolve_active_store(request) -> (store|None, is_all)`；`store_for_new_sale(request)` 返回落账的具体店铺（All 时回退 home/默认店）；`scope_sales_by_store(qs, store, is_all)` 过滤（All 或 store 为 None 时不过滤）。
 - **注入**：`stock/context_processors.py::store_context` 向所有模板暴露 `active_store`/`active_store_is_all`/`store_can_switch`/`available_stores`（在 settings 注册）；`base.html` 侧栏渲染店铺切换下拉（经理）或只读店名（员工）。切换端点 `set_active_store`（`stores/switch/`，仅经理，写会话后回退来源页）。
 - **落账/过滤点**：出货 `outbound_view` 与订单修正 `save_sale_order_correction(store=...)` 写 `SaleOrder.store`+`Sale.store`（修正编辑时**保留原店铺**）；`ar_new_view` 写 `ARInvoice.store`。读侧按活动店铺过滤：销售记录 `record_view`（销售侧）、`ar_list_view`、员工列表 `employee_list_view`（按 `store_profile__store`），新建员工自动分配 `StoreProfile`。
-- **读侧全量过滤（Phase 2 已完成）**：**仪表盘** `dashboard_view` + `services/dashboard.py`（`compute_period_headline`/`build_period_comparison`/`build_monthly_dashboard_snapshot`/`build_yearly_sales_overview` 均加 `store=None` 参数，经 `_apply_store()` 过滤销售与 AR；库存/采购/滞销分析保持全店共享；快照缓存键加入 store 维度）；**销售趋势**（并入 `record_view` 的无区间态）；**订单修正中心** `sale_order_correction_center_view` 列表；**客户详情** `customer_detail_view`（该客户的订单与 AR 按店铺）；**客户列表** `customer_search_view`（统计子查询按店铺 + 指定店铺时仅显示"本店客户"）；**考勤** `attendance_view` 团队区（按 `user__store_profile__store`）。所有过滤 All stores 时不生效。
+- **读侧全量过滤（Phase 2 已完成）**：**仪表盘** `dashboard_view` + `services/dashboard.py`（`compute_period_headline`/`build_period_comparison`/`build_monthly_dashboard_snapshot`/`build_yearly_sales_overview` 均加 `store=None` 参数，经 `_apply_store()` 过滤销售与 AR；库存/采购/滞销分析保持全店共享；快照缓存键加入 store 维度）；**销售趋势**（并入 `record_view` 的无区间态）；**订单修正中心** `sale_order_correction_center_view` 列表；**客户详情** `customer_detail_view`（该客户的订单与 AR 按店铺）；**客户列表** `customer_search_view`（统计子查询按店铺 + 指定店铺时仅显示"本店客户"；2026-12-22 起每个客户的四个统计——单数、消费、欠款、最后下单——只在一条查询里算一次，类型 / 状态计数、筛选、排序、分页在 Python 里做，`_customer_in_status` / `_sort_customers` 与原来的 SQL 顺序一致：以前同样的子查询要跑 5–6 遍，线上一页约 3 秒；1803 种筛选 / 排序 / 翻页组合新旧结果相同）；**考勤** `attendance_view` 团队区（按 `user__store_profile__store`）。所有过滤 All stores 时不生效。
 - **店铺管理页**（Admin）：`store_list_view`/`store_create_view`/`store_edit_view`/`store_delete_view`（`/stores/*`，`@admin_required`）+ `StoreForm`，模板 `store_list.html`/`store_form.html`，侧栏 Admin 分组入口。保存时强制"恰有一个默认店铺"；删除仅在店铺无销售/发票/员工且非默认时允许。`Store`/`StoreProfile` 亦注册进 Django Admin。
 - **打印小票抬头按店铺**：`PrintProfile` 加 `store` OneToOne（迁移 0030/0031：原单例抬头挂到默认店铺，其余店铺各建一份，从默认抬头 + 店名播种）。`PrintProfile.get_for_store(store)` 按店铺取/建；`get_solo()` 退化为默认店铺抬头。小票（`sale_order_detail`）用**该订单店铺**的抬头；抬头编辑页（`print_profile_edit_view`）编辑**当前活动店铺**的抬头（All stores 时编辑默认店铺）。
 - **仍待接入**：员工创建/编辑表单增加显式店铺选择（当前新建按活动/默认店铺自动分配）。
@@ -368,6 +370,7 @@ Orders → Purchases（`orders_views.load_purchases`）、供应商页、产品�
 
 **销售渠道**（2026-11-02）：`orders_views.resolve_params` 读 `?ch=`（`dashboard.normalise_channel`），`load_orders` 给每单
 `kind`（客户类型 revenda / retail），`filter_channel` 在 Sales 列表和 Export PDF 里筛；Today 页模板直接看 `order.customer.kind`。
+Today 的 `?ch=`（2026-12-22）：`daily_summary_view` 用 `services/dashboard.orders_in_channel`（SaleOrder，按订单客户）和 `sales_in_channel`（Sale，同 `_apply_channel`）筛订单、利润、14 天柱、上周同日；入库不筛。`day_url()` 让前后一天、日期框、柱子、Full records 都带 `ch`。每行 `line_margin`、Top 产品的 `profit` / `margin` 由 `_margin(profit, revenue)` 算（收入 ≤ 0 为 None），只在 `is_superuser` 时填。
 看板选了一家店时库存部分（库存总量、Capital locked、Slow movers、香水库存）只算这家店。
 
 **Shopify 不变**：推送的仍是两店合计（`shopify_sync._inventory_targets`，有分装的 100ml 款 = 合计 − `DECANT_RESERVE`(2)，
@@ -543,6 +546,8 @@ PDF 的 `_brand_logo` 文件缺失时跳过。`empty_brands` 默认不包括有 
 `catalog_rows()` 返回白名单字典：没有件数、成本、零售价，页面拿不到就泄露不了。这个模块不能 import `stock.views`，
 所以 `customer_catalog_case` 移到了 `services/names.py`，`LOW_STOCK_BELOW` 移到了 `services/availability.py`。
 
+`catalog_rows()` 取产品时 `select_related('brand_master', 'concentration', 'category')`（2026-12-22）：名称里的浓度（EDP）以前每个产品一条查询，127 个产品 153 条，现在 26 条；测试 `ListQueryCountTests` 固定 Catalog / Prices / Products 的查询数不随产品数增长。
+
 可售量 `sellable_units()`：有效门店逐店扣样品，加未分配门店的批次；停用门店不算。客户只看到 `availability()` 的三种状态，在途不算第四种。
 
 型号顺序：`units_sold()` 取累计销量，同一品牌、同一 Type 内按型号合计排序，PDF 和目录规则相同。销量只用来排序，不输出。
@@ -649,6 +654,7 @@ PDF 的 `_brand_logo` 文件缺失时跳过。`empty_brands` 默认不包括有 
 SQLite 同时只有一个写入者。默认 DEFERRED 事务"先读后写"时，遇到另一个连接正在写会**立即** `database is locked`（死锁检测，不等 `timeout`）。线上同时写库的有：两家店的收银、每笔销售后被唤醒的 Shopify 目录后台线程（`SHOPIFY_CATALOG_AUTOMATION=1`）、PA 定时 / 常驻任务。
 - `settings.DATABASES.OPTIONS`：`transaction_mode="IMMEDIATE"`（每个 `atomic()` 在 BEGIN 就拿写锁，排队等待）+ `timeout=20`。不开 WAL：PA 的网络文件系统无法安全共享 `-shm`。
 - `CONN_MAX_AGE=600`（`.env` 可改，0 = 每个请求新开连接）+ `CONN_HEALTH_CHECKS=True`（2026-12-22）：新连接要从文件重读表结构和用到的每一页，PA 网络盘上一个新连接的单条查询 100–170 ms（本地约 1 ms）。重载会关掉连接，所以恢复备份 + Reload 照常有效。
+- `init_command`（2026-12-22）：`PRAGMA cache_size=-<SQLITE_CACHE_KB>`（默认 65536 KB，`.env` 设 0 = SQLite 自己的 2 MB）+ `PRAGMA temp_store=MEMORY`。库文件约 6 MB，默认缓存放不下，订单多的页面每条查询又从网络盘读一遍；缓存只长到实际读过的大小，别的连接写库后照样清空，所以不会读到旧数据。
 - 副作用：`TestCase` 的外层事务从一开始就是写事务，在同一连接上做 SQLite 在线备份会一直 SQLITE_LOCKED，所以 `BackupDbCommandTests`、`DownloadDbBackupViewTests` 用 `TransactionTestCase`。线上 `backup_db` 和下载备份都在 autocommit 下运行，不受影响。
 - 提交后的回调不得抛回请求：日汇总见 5.3；`outbound_view` 的兜底 `except` 走 `_sell_failed`：令牌已被认领 = 已入账 → 警告并跳转，否则 `OperationalError` → "NOT recorded"；`_sale_order_correction_view` 捕获 `OperationalError` → 表单错误，不再 500。
 - `system_log`：同一条 WARNING（指纹相同）60 秒内只写一次库，期间的次数在下一次写入时补上；ERROR、`stock.auth`（失败登录）、`django.security` 不节流。跳过前先查这一行是否还在（回滚后会不在）。

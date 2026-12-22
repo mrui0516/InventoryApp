@@ -265,7 +265,7 @@ def get_filtered_product_list_state(*, show_sales_sensitive, query, selected_cat
         )
     products_qs = (
         products_qs
-        .select_related('category', 'brand_master', 'series_master', 'scent_source')
+        .select_related('category', 'brand_master', 'series_master', 'scent_source', 'concentration')
         .prefetch_related('images')
     )
 
@@ -956,10 +956,11 @@ def product_prices_view(request):
         products = products.filter(product_search_q(query))
     if brand:
         products = products.filter(brand__iexact=brand)
-    products = products.order_by('brand', 'model', 'name', 'id')
+    products = products.select_related('concentration').order_by('brand', 'model', 'name', 'id')
     page_obj = Paginator(products, 50).get_page(request.GET.get('page'))
+    costs = Product.fifo_cost_prices(p.id for p in page_obj)
     for product in page_obj:
-        product.current_cost = product.current_fifo_cost_price()
+        product.current_cost = costs[product.id]
     brands = sorted({b for b in Product.objects.values_list('brand', flat=True) if b}, key=str.lower)
     return render(request, 'stock/product_prices.html', {'page_obj': page_obj, 'query': query, 'brand': brand,
                                                          'brands': brands, 'errors': errors})

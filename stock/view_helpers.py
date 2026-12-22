@@ -52,10 +52,12 @@ def group_purchases_by_recorded_second(purchases):
 
 def page_with_focus(request, queryset, per_page):
     """The page to show: the one holding ``?focus=<id>`` (Back from a record
-    lands on its row), else ``?page``."""
+    lands on its row), else ``?page``. ``queryset`` may also be a list of
+    records already in order."""
     focus = (request.GET.get('focus') or '').strip()
     if focus.isdigit() and not request.GET.get('page'):
-        ids = list(queryset.values_list('id', flat=True))
+        ids = ([r.id for r in queryset] if isinstance(queryset, list)
+               else list(queryset.values_list('id', flat=True)))
         if int(focus) in ids:
             return ids.index(int(focus)) // per_page + 1
     return request.GET.get('page')

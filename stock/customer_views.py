@@ -208,18 +208,35 @@ CUSTOMER_SORTS = {
 CUSTOMER_SENSITIVE_SORTS = {'spent', 'balance'}
 
 
-def _customer_status_q(status, cutoff):
+def _customer_in_status(customer, status, cutoff):
     """The same three activity states the rows show, plus open balance."""
+    last = customer.last_order_at
     if status == 'active':
-        return Q(last_order_at__gte=cutoff)
+        return last is not None and last >= cutoff
     if status == 'quiet':
-        return (Q(total_orders__gt=0)
-                & (Q(last_order_at__lt=cutoff) | Q(last_order_at__isnull=True)))
+        return customer.total_orders > 0 and (last is None or last < cutoff)
     if status == 'new':
-        return Q(total_orders=0)
+        return customer.total_orders == 0
     if status == 'debt':
-        return Q(balance_due__gt=0)
-    return Q()
+        return customer.balance_due > 0
+    return True
+
+
+def _sort_customers(customers, sort_key, descending):
+    """In place, in the order the list always had: the column (no last order
+    always at the end), then by last order the newest customer first, by any
+    other column name and id A-Z."""
+    sign = -1 if descending else 1
+    if sort_key == 'name':
+        customers.sort(key=lambda c: c.id)
+        customers.sort(key=lambda c: c.name or '', reverse=descending)   # stable: ties keep id A-Z
+    elif sort_key == 'last':
+        customers.sort(key=lambda c: (c.last_order_at is None,
+                                      sign * c.last_order_at.timestamp() if c.last_order_at else 0,
+                                      -c.id))
+    else:
+        field = CUSTOMER_SORTS[sort_key]
+        customers.sort(key=lambda c: (sign * getattr(c, field), c.name or '', c.id))
 
 
 @login_required
@@ -324,45 +341,38 @@ def customer_search_view(request):
     if not store_is_all and active_store is not None and not query:
         base_qs = base_qs.filter(Q(total_orders__gt=0) | Q(bought_anywhere=False))
 
-    kind_q = Q(kind=kind_filter) if kind_filter else Q()
-    status_q = _customer_status_q(status_filter, recent_cutoff)
+    # The four per-customer figures are correlated subqueries over every order:
+    # worked out once, in this one query, and counted, filtered and sorted
+    # below in Python. Counting each set in SQL ran them five or six times, and
+    # on PythonAnywhere's disk that was ~3 s a page (2026-12-22).
+    everyone = list(base_qs)
+    in_kind = [c for c in everyone if not kind_filter or c.kind == kind_filter]
+    in_status = [c for c in everyone if _customer_in_status(c, status_filter, recent_cutoff)]
 
     # Each set of counts is taken before its own filter and after the other, so
     # the numbers on screen always match what clicking them would show. Counted
     # the other way round, picking "Revenda" would leave every status reading 0.
-    kind_counts = base_qs.filter(status_q).aggregate(
-        all_count=Count('id'),
-        retail_count=Count('id', filter=Q(kind=Customer.RETAIL)),
-        revenda_count=Count('id', filter=Q(kind=Customer.REVENDA)),
-    )
-    status_counts = base_qs.filter(kind_q).aggregate(
-        all_count=Count('id'),
-        active_count=Count('id', filter=_customer_status_q('active', recent_cutoff)),
-        quiet_count=Count('id', filter=_customer_status_q('quiet', recent_cutoff)),
-        new_count=Count('id', filter=_customer_status_q('new', recent_cutoff)),
-        debt_count=Count('id', filter=_customer_status_q('debt', recent_cutoff)),
-    )
+    kind_counts = {
+        'all_count': len(in_status),
+        'retail_count': sum(c.kind == Customer.RETAIL for c in in_status),
+        'revenda_count': sum(c.kind == Customer.REVENDA for c in in_status),
+    }
+    status_counts = {'all_count': len(in_kind)}
+    for status in ('active', 'quiet', 'new', 'debt'):
+        status_counts[f'{status}_count'] = sum(_customer_in_status(c, status, recent_cutoff) for c in in_kind)
 
-    customers_qs = base_qs.filter(kind_q).filter(status_q)
+    customers_list = [c for c in in_kind if _customer_in_status(c, status_filter, recent_cutoff)]
+    _sort_customers(customers_list, sort_key, sort_dir == 'desc')
 
-    sort_field = CUSTOMER_SORTS[sort_key]
-    order = F(sort_field).asc(nulls_last=True) if sort_dir == 'asc' \
-        else F(sort_field).desc(nulls_last=True)
-    # A second key so equal rows keep a stable order between pages. By last
-    # order, the customers who never ordered come after, the newest first.
-    customers_qs = customers_qs.order_by(order, *(('-id',) if sort_key == 'last' else ('name', 'id')))
-
-    customer_summary = customers_qs.aggregate(
-        customer_count=Count('id'),
-        active_count=Count('id', filter=Q(last_order_at__gte=recent_cutoff)),
-        with_orders_count=Count('id', filter=Q(total_orders__gt=0)),
-        open_balance_count=Count('id', filter=Q(balance_due__gt=0)),
-        open_balance_total=Coalesce(Sum('balance_due'), Value(Decimal('0.00'))),
-    )
-    customer_summary['new_count'] = max(
-        0,
-        (customer_summary['customer_count'] or 0) - (customer_summary['with_orders_count'] or 0),
-    )
+    with_orders = sum(c.total_orders > 0 for c in customers_list)
+    customer_summary = {
+        'customer_count': len(customers_list),
+        'active_count': sum(_customer_in_status(c, 'active', recent_cutoff) for c in customers_list),
+        'with_orders_count': with_orders,
+        'open_balance_count': sum(c.balance_due > 0 for c in customers_list),
+        'open_balance_total': sum((c.balance_due for c in customers_list), Decimal('0.00')),
+        'new_count': len(customers_list) - with_orders,
+    }
 
     # Which direction a header should ask for when clicked, and the arrow it
     # wears now. Worked out here because a template cannot flip a value without
@@ -377,8 +387,8 @@ def customer_search_view(request):
             sort_next[key] = key_default
             sort_arrow[key] = ''
 
-    paginator = Paginator(customers_qs, 40)
-    page_obj = paginator.get_page(page_with_focus(request, customers_qs, 40))
+    paginator = Paginator(customers_list, 40)
+    page_obj = paginator.get_page(page_with_focus(request, customers_list, 40))
     customers = []
     for customer in page_obj.object_list:
         balance_due = customer.balance_due or Decimal('0.00')

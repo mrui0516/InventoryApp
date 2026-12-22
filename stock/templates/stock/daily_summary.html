@@ -23,6 +23,9 @@
   .tp-row a:hover{ color:var(--app-accent-ink); text-decoration:underline; }
   .tp-row .m{ text-align:right; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .tp-row .m small{ font-size:.86rem; font-weight:600; color:var(--app-muted); }
+  .tp-row .tp-profit{ display:block; font-size:.85rem; font-weight:700; color:var(--app-muted); }
+  .tp-row .tp-profit.neg{ color:var(--app-danger); }
+  .td-ch{ height:38px; }
   .tp-row .bar{ grid-column:1 / -1; height:4px; border-radius:4px; background:var(--app-surface-2); overflow:hidden; }
   .tp-row .bar span{ display:block; height:100%; background:#8bbbde; border-radius:4px; }
   .td-empty{ color:var(--app-muted); padding:.3rem 0; }
@@ -48,6 +51,8 @@
     .td-head h1{ flex:1 1 100%; }
     .td-nav{ width:100%; }
     .td-nav input{ flex:1 1 auto; }
+    .td-ch{ width:100%; }
+    .td-ch a{ flex:1 1 0; justify-content:center; padding:0 .4rem; }
     .ord-fig{ flex-direction:column; align-items:flex-end; gap:.05rem; }
   }
   @media print{ .erp-sidebar,.erp-topbar,.no-print{ display:none !important; } .erp-content{ margin-left:0; } }
@@ -55,12 +60,16 @@
 
 <div class="rec-page">
   <div class="td-head">
-    <h1>{{ day|date:"l, j M Y" }}<small>{% if active_store_is_all %}All stores{% elif active_store %}{{ active_store.name }}{% endif %}</small></h1>
+    <h1>{{ day|date:"l, j M Y" }}<small>{% if active_store_is_all %}All stores{% elif active_store %}{{ active_store.name }}{% endif %}{% if channel %} &middot; {% if channel == 'revenda' %}Revenda{% else %}Retail{% endif %}{% endif %}</small></h1>
     <form method="get" class="td-nav no-print">
+      {% if channel %}<input type="hidden" name="ch" value="{{ channel }}">{% endif %}
       <a href="{{ prev_day_url }}" aria-label="Day before">&lsaquo;</a>
       <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" aria-label="Day" onchange="if(this.value)this.form.submit()">
       {% if next_day_url %}<a href="{{ next_day_url }}" aria-label="Day after">&rsaquo;</a>{% else %}<span class="off" aria-hidden="true">&rsaquo;</span>{% endif %}
     </form>
+    <nav class="mb-ch td-ch no-print" aria-label="Channel">
+      {% for t in channel_tabs %}<a href="{{ t.url }}" class="{% if t.value %}{{ t.value }}{% else %}all{% endif %}{% if t.on %} on{% endif %}"{% if t.on %} aria-current="true"{% endif %}>{% if t.value %}<i aria-hidden="true"></i>{% endif %}{{ t.label }}</a>{% endfor %}
+    </nav>
     <div class="td-acts no-print">
       {% if not active_store_is_all %}
       <a class="btn btn-primary" href="{% url 'outbound' %}">Sell</a>
@@ -89,7 +98,7 @@
   <div class="td-row even">
     <section class="rec-card">
       <h2>{% if show_order_financials %}Sales{% else %}Items sold{% endif %}, 14 days <small>average {% if show_order_financials %}{{ trend.average|eur }}{% else %}{{ trend.average }}{% endif %}</small></h2>
-      {% url 'daily_summary' as day_base %}{% with base=day_base|add:"?date=" %}
+      {% with base=bars_base %}
       {% if show_order_financials %}{% include "stock/_bars.html" with bars=trend unit="money" %}{% else %}{% include "stock/_bars.html" with bars=trend unit="units" %}{% endif %}
       {% endwith %}
     </section>
@@ -159,7 +168,7 @@
       {% for tp in top_products %}
         <div class="tp-row">
           {% if tp.product %}<a href="{% url 'product_detail' tp.product.id %}">{{ tp.name }}</a>{% else %}<span class="n">{{ tp.name }}</span>{% endif %}
-          <span class="m">{% if show_order_financials %}<small>{{ tp.qty }} &times;</small> {{ tp.revenue|eur }}{% else %}{{ tp.qty }} sold{% endif %}</span>
+          <span class="m">{% if show_order_financials %}<small>{{ tp.qty }} &times;</small> {{ tp.revenue|eur }}{% else %}{{ tp.qty }} sold{% endif %}{% if show_profit %}<span class="tp-profit{% if tp.profit < 0 %} neg{% endif %}">{{ tp.profit|eur }}{% if tp.margin is not None %} &middot; {{ tp.margin }}%{% endif %}</span>{% endif %}</span>
           <span class="bar"><span style="width:{{ tp.bar|stringformat:'.1f' }}%"></span></span>
         </div>
       {% endfor %}

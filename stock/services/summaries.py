@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils.timezone import make_naive
 
 from ..models import DailySalesSummary, Purchase, Sale
+from .days import on_days
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ def _sold_on(day):
     that day: replaying just those gives the same totals as replaying
     everything (2026-12-22: the full replay read every purchase and sale ever,
     inside the till's request, and a sale took ~5 s live)."""
-    return list(Sale.objects.filter(date__date=day).values_list("product_id", flat=True).distinct())
+    return list(Sale.objects.filter(**on_days('date', day, day)).values_list("product_id", flat=True).distinct())
 
 
 def recalc_summary_for_date(day: date):
@@ -27,11 +28,11 @@ def recalc_summary_for_date(day: date):
         return None
     purchase_events = [
         ("in", make_naive(p.date), p.product_id, p.quantity, p.cost_price, p.id)
-        for p in Purchase.objects.filter(product_id__in=sold, date__date__lte=day).only("id", "date", "product_id", "quantity", "cost_price")
+        for p in Purchase.objects.filter(product_id__in=sold, **on_days('date', last=day)).only("id", "date", "product_id", "quantity", "cost_price")
     ]
     sale_events = [
         ("out", make_naive(s.date), s.product_id, s.quantity, s.unit_price, s.id)
-        for s in Sale.objects.filter(product_id__in=sold, date__date__lte=day).only("id", "date", "product_id", "quantity", "unit_price")
+        for s in Sale.objects.filter(product_id__in=sold, **on_days('date', last=day)).only("id", "date", "product_id", "quantity", "unit_price")
     ]
 
     if not any(event[1].date() == day for event in sale_events):

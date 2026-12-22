@@ -224,6 +224,7 @@ WSGI_APPLICATION = 'inventory_system.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+SQLITE_CACHE_KB = int(os.environ.get('SQLITE_CACHE_KB', '65536'))
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -238,6 +239,15 @@ DATABASES = {
         'OPTIONS': {
             'transaction_mode': 'IMMEDIATE',
             'timeout': 20,
+            # SQLite keeps 2 MB of the file in memory by default; the file is
+            # ~6 MB, so pages with many orders read the rest again from the
+            # network disk on every query. The cache only grows to what is
+            # read, and another connection's write still empties it. Sorts
+            # and groupings stay in memory instead of temporary files.
+            # SQLITE_CACHE_KB=0 in .env keeps SQLite's own default.
+            'init_command': ';'.join(
+                ([f'PRAGMA cache_size=-{SQLITE_CACHE_KB}'] if SQLITE_CACHE_KB > 0 else [])
+                + ['PRAGMA temp_store=MEMORY']),
         },
         # Each worker keeps its connection between requests instead of opening
         # one per request: a new connection re-reads the schema and every page

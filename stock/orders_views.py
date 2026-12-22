@@ -38,6 +38,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
+from .services.days import on_days
 from .models import InboundOrder, PrintProfile, Purchase, Sale, SaleOrder, Store
 from .permissions import (has_admin_access, has_manager_access,
                           has_order_reconciliation_access,
@@ -195,8 +196,8 @@ def load_orders(start, end, *, active_store, store_is_all, show_profit):
     lines = list(scope_sales_by_store(
         Sale.objects
         .annotate(business_at=Coalesce('order__created_at', 'date'))
-        .filter(Q(order__created_at__date__gte=start, order__created_at__date__lte=end)
-                | Q(order__isnull=True, date__date__gte=start, date__date__lte=end))
+        .filter(Q(**on_days('order__created_at', start, end))
+                | Q(order__isnull=True, **on_days('date', start, end)))
         .select_related('order__customer', 'order__store', 'order__created_by', 'product', 'customer')
         .prefetch_related('product__images', 'order__payments', 'order__charges', 'order__returns')
         .order_by('-business_at', '-order_id', '-id'),
@@ -492,7 +493,7 @@ def _owing_order_ids(cut_off, store=None):
     three queries, however many orders."""
     tracked = Q(payments__isnull=False)
     if cut_off:
-        tracked |= Q(created_at__date__gte=cut_off)
+        tracked |= Q(**on_days('created_at', cut_off))
     orders = (InboundOrder.objects.filter(tracked).distinct()
               .prefetch_related('items', 'pending_items', 'payments'))
     return [order.id for order in orders if finance.owes(order, store)]
@@ -543,9 +544,9 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
         # their payments and costs alone, so no paid order has its lines built
         inbound = inbound.filter(pk__in=_owing_order_ids(cut_off, store))
     elif by == 'paid':
-        inbound = inbound.filter(created_at__date__gte=start, created_at__date__lte=end)
+        inbound = inbound.filter(**on_days('created_at', start, end))
     else:
-        inbound = inbound.filter(items__date__date__gte=start, items__date__date__lte=end).distinct()
+        inbound = inbound.filter(**on_days('items__date', start, end)).distinct()
     for order in inbound:
         batches = list(order.items.all())
         pending = not batches and order.status == 'pending_receipt'
@@ -623,7 +624,7 @@ def load_purchases(start, end, q, next_url, store=None, by='received', with_paym
     # A stock-in without an order has no payment record: never "unpaid".
     direct = Purchase.objects.none() if unpaid_only else (
         Purchase.objects
-        .filter(inbound_order__isnull=True, date__date__gte=start, date__date__lte=end)
+        .filter(inbound_order__isnull=True, **on_days('date', start, end))
         .select_related('product', 'supplier')
         .prefetch_related('product__images')
         .order_by('date', 'id'))

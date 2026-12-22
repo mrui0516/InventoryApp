@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_date
 from ..models import (ARInvoice, ARPayment, BusinessSettings, Expense, ExpenseTemplate, ExpenseTemplateSkip,
                       FinanceLog, InboundOrder, OwnerFunding, Purchase, Sale, SaleOrder, SaleOrderCharge,
                       SaleOrderPayment, Store, StoreSettlement, SupplierPayment)
+from .days import on_days
 from .dashboard import compute_period_headline
 from ..models.expenses import PAID_METHODS, SHOP_METHODS
 
@@ -333,7 +334,7 @@ def received_by_shop(start, end, store=None):
     from .store_stock import active_stores
     shops = [store] if store is not None else active_stores()
     rows = {shop.id: {'label': shop.name.split()[0], 'units': 0, 'cost': ZERO} for shop in shops}
-    batches = Purchase.objects.filter(date__date__gte=start, date__date__lte=end, received_store__in=rows)
+    batches = Purchase.objects.filter(received_store__in=rows, **on_days('date', start, end))
     for batch in batches.only('quantity', 'cost_price', 'received_store_id'):
         row = rows[batch.received_store_id]
         row['units'] += batch.quantity
@@ -455,7 +456,7 @@ def payables(store=None):
     cut_off = BusinessSettings.get().payables_from
     if cut_off is None:
         return []
-    orders = (InboundOrder.objects.filter(created_at__date__gte=cut_off)
+    orders = (InboundOrder.objects.filter(**on_days('created_at', cut_off))
               .select_related('supplier').prefetch_related('items', 'pending_items', 'payments__store'))
     groups, labels, today = {}, shop_labels(), timezone.localdate()
     for order in orders:
@@ -622,8 +623,7 @@ def month_profit(start, end, store=None):
     never appear: the goods reach gross profit as cost of sale.
     """
     gross = compute_period_headline(start, end, [], True, store)['profit']
-    charges = _sum(_in_shop(SaleOrderCharge.objects.filter(order__created_at__date__gte=start,
-                                                           order__created_at__date__lte=end), store, 'order__store'))
+    charges = _sum(_in_shop(SaleOrderCharge.objects.filter(**on_days('order__created_at', start, end)), store, 'order__store'))
     now = _spent_by_category(start, end, store)
     prior_start = previous_month(start)
     before = _spent_by_category(prior_start, start - timedelta(days=1), store)
@@ -648,8 +648,7 @@ def month_cash(start, end, store=None):
     def line(label, cash=ZERO, bank=ZERO):
         lines.append({'label': label, 'cash': cash, 'bank': bank})
 
-    tenders = (_in_shop(SaleOrderPayment.objects.filter(order__created_at__date__gte=start,
-                                                        order__created_at__date__lte=end), store, 'order__store')
+    tenders = (_in_shop(SaleOrderPayment.objects.filter(**on_days('order__created_at', start, end)), store, 'order__store')
                .values('method', 'order__is_return').annotate(total=Sum('amount')))
     sales = {'cash': ZERO, 'bank': ZERO}
     refunds = {'cash': ZERO, 'bank': ZERO}
@@ -658,7 +657,7 @@ def month_cash(start, end, store=None):
     # orders from before payments were recorded, and sales with no order
     legacy = (_in_shop(Sale.objects.filter(order__payments__isnull=True), store)
               .annotate(at=Coalesce('order__created_at', 'date'))
-              .filter(at__date__gte=start, at__date__lte=end))
+              .filter(**on_days('at', start, end)))
     for sale in legacy.only('unit_price', 'quantity', 'payment_method'):
         sales['cash' if sale.payment_method == 'cash' else 'bank'] += sale.unit_price * sale.quantity
     line('Sales', sales['cash'], sales['bank'])
@@ -666,14 +665,14 @@ def month_cash(start, end, store=None):
         line('Refunds', refunds['cash'], refunds['bank'])
 
     collected = {'cash': ZERO, 'bank': ZERO}
-    payments = _in_shop(ARPayment.objects.filter(created_at__date__gte=start, created_at__date__lte=end),
+    payments = _in_shop(ARPayment.objects.filter(**on_days('created_at', start, end)),
                         store, 'invoice__store')
     for row in payments.values('method').annotate(total=Sum('amount')):
         collected['cash' if row['method'] == 'cash' else 'bank'] += row['total']
     if any(collected.values()):
         line('IOU collected', collected['cash'], collected['bank'])
 
-    fees = _sum(_in_shop(SaleOrder.objects.filter(created_at__date__gte=start, created_at__date__lte=end), store),
+    fees = _sum(_in_shop(SaleOrder.objects.filter(**on_days('created_at', start, end)), store),
                 'card_fee')
     if fees:
         line('Card fees', ZERO, -fees)
@@ -801,7 +800,6 @@ def profit_to_date(until, store=None):
         return ZERO
     start = start.replace(day=1)
     gross = compute_period_headline(start, until, [], True, store)['profit']
-    charges = _sum(_in_shop(SaleOrderCharge.objects.filter(order__created_at__date__gte=start,
-                                                           order__created_at__date__lte=until), store, 'order__store'))
+    charges = _sum(_in_shop(SaleOrderCharge.objects.filter(**on_days('order__created_at', start, until)), store, 'order__store'))
     spent = _sum(_in_shop(Expense.objects.filter(period__gte=start, period__lte=until), store))
     return gross + charges - spent

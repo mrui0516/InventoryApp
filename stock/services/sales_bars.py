@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.db.models import F, Sum
 from django.db.models.functions import Coalesce, TruncDate
+from .days import on_days
 
 
 def _bars(rows):
@@ -20,7 +21,7 @@ def by_day(sales, day, *, money=True, days=14):
     shop: ``{'rows': [{day, value, h, on}], 'average', 'avg'}``. Euros of goods, or units."""
     first = day - timedelta(days=days - 1)
     what = Sum(F('unit_price') * F('quantity')) if money else Sum('quantity')
-    found = dict(sales.filter(order__created_at__date__range=(first, day))
+    found = dict(sales.filter(**on_days('order__created_at', first, day))
                  .annotate(on_day=TruncDate('order__created_at')).order_by()
                  .values_list('on_day').annotate(value=what))
     rows = [{'day': d, 'value': found.get(d) or 0, 'on': d == day}
