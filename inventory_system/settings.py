@@ -116,6 +116,10 @@ LOGGING = {
     },
 }
 # REQUEST_TIMING_LOG=False in .env turns the timing lines off.
+# Sessions: written when they change, and every SESSION_REFRESH_SECONDS at
+# most to slide the idle logout (SessionRefresh), never on every request.
+SESSION_SAVE_EVERY_REQUEST = False
+SESSION_REFRESH_SECONDS = int(os.environ.get('SESSION_REFRESH_SECONDS', '300'))
 REQUEST_TIMING_LOG = os.environ.get('REQUEST_TIMING_LOG', 'True') == 'True'
 
 
@@ -148,8 +152,8 @@ if not DEBUG:
     X_FRAME_OPTIONS = 'DENY'
     # Auto-logout: expire the session after a period of inactivity (sliding), so a
     # forgotten login on a shared/personal device doesn't stay open forever.
+    # The expiry slides every few minutes (SessionRefresh, below), not per request.
     SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '43200'))  # 12h
-    SESSION_SAVE_EVERY_REQUEST = True
 
 
 # Application definition
@@ -174,6 +178,9 @@ MIDDLEWARE = [
     # right after SecurityMiddleware. Harmless when DEBUG=True.
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # Slides the idle logout every few minutes instead of writing the session
+    # on every request (stock/middleware.py). Must come after SessionMiddleware.
+    'stock.middleware.SessionRefresh',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',

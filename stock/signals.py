@@ -240,6 +240,17 @@ def enqueue_catalog_image(sender, instance, origin=None, **kwargs):
 
 
 @receiver(user_logged_in)
+def stamp_session_on_login(sender, request, user, **kwargs):
+    """Signing in writes the session anyway: stamp it there, so the first page
+    after signing in does not write it again (middleware.SessionRefresh)."""
+    import time
+    from .middleware import SessionRefresh
+    session = getattr(request, 'session', None)
+    if session is not None:
+        session[SessionRefresh.KEY] = int(time.time())
+
+
+@receiver(user_logged_in)
 def open_attendance_on_login(sender, request, user, **kwargs):
     """Employees: opening a shift on login. Reuse today's open shift; close a
     stale previous-day open shift first."""

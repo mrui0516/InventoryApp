@@ -97,3 +97,26 @@ class RequestTiming:
         timing_log.info('timing %s %s %s total=%d cpu=%d db=%d q=%d', request.method, path, response.status_code,
                         total * 1000, cpu * 1000, spent['db'] * 1000, spent['q'])
         return response
+
+
+class SessionRefresh:
+    """Slides a signed-in session's expiry at most every SESSION_REFRESH_SECONDS
+    instead of writing the session on every request (SESSION_SAVE_EVERY_REQUEST
+    did that until 2026-12-22): each write is a SQLite write on the network
+    disk and throws away every other worker's cached pages. The idle logout
+    (SESSION_COOKIE_AGE) still slides, so it comes within those few minutes of
+    the full time. Sessions without data (visitors) are left alone."""
+
+    KEY = '_refreshed'
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        session = getattr(request, 'session', None)
+        if session is not None and not session.is_empty():
+            now = int(time.time())
+            if now - int(session.get(self.KEY, 0)) >= getattr(settings, 'SESSION_REFRESH_SECONDS', 300):
+                session[self.KEY] = now          # marks it modified: saved, cookie renewed
+        return response

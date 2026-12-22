@@ -11,7 +11,7 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2133 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 自动化测试 | ✅ 2138 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
 | 数据库迁移 | ✅ 最新 `0104_company_settings`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2133 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2138 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -71,6 +71,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-22: **铃铛低库存一次查完、会话不再每次都写**（无迁移）：低库存清单用 `.only()` 漏了显示名用到的字段，每个商品多查 4–5 次（本地 160 个商品 725 次查询，线上 175 次），现在固定 5 次，结果与旧版完全相同；登录会话改为最多每 5 分钟写一次，12 小时闲置登出不变。
 - 2026-12-22: **销售后的日汇总只重算当天卖过的商品**（无迁移，数字不变）：以前每笔销售都在收银请求里把开店以来全部进货和销售重放一遍（线上 7290 条销售 + 1566 条进货，每笔销售约 5 秒）；现在只读当天商品的历史。本地 357 天新旧算法逐日对比无差异；本地一笔销售 433 → 135 ms。
 - 2026-12-22: **数据库连接在请求之间复用**（无迁移）：线上计时显示一条简单查询在新连接上要 100–170 ms（CPU 只用 10 ms），主机读库比本机慢约 7 倍；每个 worker 现在保留连接 10 分钟（`CONN_MAX_AGE=600`）。
 - 2026-12-22: **每个请求记一行耗时**（无迁移）：`RequestTiming` 中间件把总耗时、CPU、数据库耗时和查询数写进 PA 错误日志，`stats` 汇总，并测一次主机的 CPU 和读库速度。原因：线上访问日志显示 12-18 起平均 0.9–1.25 秒、19–34% 超过 1 秒（之前 0.2 秒），同样的代码本地快 10–30 倍，要分清是算得慢、等数据库还是主机忙。

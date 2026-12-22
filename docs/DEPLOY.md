@@ -139,7 +139,7 @@ ssh -i ~/.ssh/pa_inventory_deploy -o IdentitiesOnly=yes scentory@ssh.eu.pythonan
 DEBUG=False python manage.py check --deploy
 ```
 - ✅ `https://gestao.scentory.pt` 能打开、锁图标正常、http 自动跳 https。
-- ✅ 登录后 12 小时无操作会自动登出(`SESSION_COOKIE_AGE`)。
+- ✅ 登录后 12 小时无操作会自动登出(`SESSION_COOKIE_AGE`)。过期时间由 `SessionRefresh` 最多每 5 分钟顺延一次(`SESSION_REFRESH_SECONDS`),不再每个请求都写会话(2026-12-22)。
 - ✅ 定时备份任务已配、并已成功下载过一次到本地。
 - ✅ PythonAnywhere 账号、Amen 域名都开了自动续费 / 2FA。
 
