@@ -104,13 +104,19 @@ LOGGING = {
     'handlers': {
         'console': {'class': 'logging.StreamHandler', 'level': 'WARNING'},
         'database': {'class': 'stock.system_log.DatabaseHandler', 'level': 'WARNING'},
+        'timing': {'class': 'logging.StreamHandler', 'level': 'INFO'},
     },
     'loggers': {
         'django.request': {'handlers': ['console', 'database'], 'level': 'ERROR', 'propagate': False},
         'django.security': {'handlers': ['console', 'database'], 'level': 'WARNING', 'propagate': False},
         'stock': {'handlers': ['console', 'database'], 'level': 'WARNING', 'propagate': False},
+        # One line per request, stderr only (never the database): `pa_deploy.sh stats`
+        # sums them up. Quiet in tests; the tests that need it listen with assertLogs.
+        'inventory.timing': {'handlers': ['timing'], 'level': 'CRITICAL' if TESTING else 'INFO', 'propagate': False},
     },
 }
+# REQUEST_TIMING_LOG=False in .env turns the timing lines off.
+REQUEST_TIMING_LOG = os.environ.get('REQUEST_TIMING_LOG', 'True') == 'True'
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +167,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so its time covers every other middleware too (stock/middleware.py).
+    'stock.middleware.RequestTiming',
     'django.middleware.security.SecurityMiddleware',
     # Serves static files when DEBUG=False (runserver stops doing so). Must sit
     # right after SecurityMiddleware. Harmless when DEBUG=True.

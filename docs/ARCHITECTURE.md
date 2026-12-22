@@ -573,6 +573,7 @@ PDF 的 `_brand_logo` 文件缺失时跳过。`empty_brands` 默认不包括有 
 ### 5.13y1f 客户账号（`services/portal.py`、`middleware.py`，2026-11-07）
 
 - `CustomerAccount`（User 一对一、Customer PROTECT、规范化手机号唯一、状态）和 `AccountLink`（一次性链接，只存 SHA-256 摘要）。设计见 `docs/superpowers/specs/2026-11-07-customer-portal-design.md`。
+- `RequestTiming` 中间件（`middleware.py`，排在最前，2026-12-22）：每个请求往 stderr（PA 错误日志）写一行 `timing GET /path/N/ 200 total= cpu= db= q=`（毫秒；路径里的数字换成 N，不带查询参数，跳过静态文件），只走 `inventory.timing` logger 的 StreamHandler，不写数据库；`pa_deploy.sh stats` 汇总。`.env` 设 `REQUEST_TIMING_LOG=False` 关闭。SQLite 在进程内执行，它的计算也算进 cpu：cpu 接近 total 是算得慢，远低于 total 是在等（磁盘、锁、网络或主机抢不到 CPU）。
 - `PortalGuard` 中间件默认拒绝：客户账号只能打开 `CUSTOMER_PAGES` 里的页面名称。新增给客户用的页面必须加进这个集合，否则客户打不开；内部页面什么都不用做。
 - 目录视图用 `@catalog_access`：客户账号（且 `may_enter`）直接进，其他人仍走 `login_required` + `manager_required`。`wholesale_views._customer` 对客户返回账号绑定的客户，忽略 Ver como。
 - 客户页面用 `stock/portal_base.html`（`_shared` 里的 `base_template`），侧边面板在 `stock/_side_panel.html`，两个框架共用。

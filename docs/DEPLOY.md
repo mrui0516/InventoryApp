@@ -114,7 +114,7 @@ python manage.py collectstatic --noinput   # 改了 CSS/JS 时必须;只改模�
 `scripts/pa_deploy.sh` 装在 PA 的 `~/bin/`,由一把专用密钥触发。`authorized_keys` 里的 `restrict,command=` 让这把密钥只能运行它:
 - `check`:列出待部署的提交、新迁移、是否要 pip / collectstatic,不改代码和数据。
 - `deploy <sha>`:只部署这个提交,而且它必须就是 `origin/master`。顺序:备份 → 更新代码 → (pip) → check → migrate → (collectstatic) → reload → 确认网站返回 200(最多试 10 次,每次打印耗时和 curl 退出码)。任何一步失败就停,不再往下走。
-- `stats`(2026-12-22,老板同意):只读。从 PA 的访问 / 错误 / 服务器日志汇总:按天和按小时的请求数、平均耗时、超过 1 秒的比例;按总耗时排的页面和最慢的 20 个请求;每天的 traceback、`database is locked`、worker 重启、harakiri 次数;数据库大小、journal 模式、会话(含过期)和几张主表的行数;cache / backups / media / staticfiles 的文件数和大小;最近的部署记录。只输出数字和去掉查询参数、数字换成 N 的页面路径,不输出 IP 和错误内容。
+- `stats`(2026-12-22,老板同意):只读。从 PA 的访问 / 错误 / 服务器日志汇总:按天和按小时的请求数、平均耗时、超过 1 秒的比例;按总耗时排的页面和最慢的 20 个请求;每天的 traceback、`database is locked`、worker 重启、harakiri 次数;应用自己的计时(`RequestTiming` 写进错误日志的行:平均 total / cpu / db / 等待、按页面、最慢 15 个);数据库大小、journal 模式、会话(含过期)和几张主表的行数;主机测速(CPU 循环的墙钟 vs CPU 时间、20 次打开并读数据库);cache / backups / media / staticfiles 的文件数和大小;最近的部署记录。只输出数字和去掉查询参数、数字换成 N 的页面路径,不输出 IP 和错误内容。
 
 **安装 / 更新脚本**(PA → Bash;改过脚本要重新执行,部署不会更新已安装的那份):
 ```bash

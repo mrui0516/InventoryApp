@@ -151,11 +151,28 @@ do_stats() {
         | awk "$RT"'{n++; s+=t; if(t>1)k++} END{if(n) printf "n=%d  avg=%.2fs  >1s=%d\n", n, s/n, k}'
 
     step "error log by day"
-    zcat -f "$LOGS".error.log* 2>/dev/null \
+    zcat -f "$LOGS".error.log* 2>/dev/null | grep -v ': timing ' \
         | awk '/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] /{d=$1; n[d]++}
             /database is locked/{l[d]++} /Traceback/{e[d]++}
             END{for(d in n) printf "%s  lines=%6d  tracebacks=%5d  db-locked=%5d\n", d, n[d], e[d], l[d]}' \
         | sort | tail -n 14
+
+    # The app's own timing lines (stock/middleware.py RequestTiming), in ms.
+    # cpu close to total: computing. cpu far below total: waiting - the disk,
+    # a lock, the network, or a host too busy to give the worker its turn.
+    step "app timing, current error log (avg ms)"
+    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+        | awk '{split($(NF-3),a,"="); split($(NF-2),b,"="); split($(NF-1),c,"="); n++; t+=a[2]; u+=b[2]; d+=c[2]; if(a[2]>1000)k++}
+            END{if(n) printf "n=%d  total=%d  cpu=%d  db=%d  wait=%d  >1s=%d%%\n", n, t/n, u/n, d/n, (t-u)/n, 100*k/n; else print "no timing lines yet"}'
+    step "app timing by page (avg ms)"
+    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+        | awk '{p=$(NF-6)" "$(NF-5); split($(NF-3),a,"="); split($(NF-2),b,"="); split($(NF-1),c,"="); split($NF,q,"=");
+                n[p]++; T[p]+=a[2]; U[p]+=b[2]; D[p]+=c[2]; Q[p]+=q[2]}
+            END{for(p in n) printf "sum %8d  n=%5d  total=%6d cpu=%6d db=%6d q=%4d  %s\n", T[p], n[p], T[p]/n[p], U[p]/n[p], D[p]/n[p], Q[p]/n[p], p}' \
+        | sort -k2 -rn | head -n 25
+    step "app timing, slowest requests"
+    grep -h ': timing ' "$LOGS".error.log 2>/dev/null \
+        | awk '{split($(NF-3),a,"="); print a[2], $0}' | sort -rn | head -n 15 | cut -d' ' -f2-
 
     step "server log by day (worker starts, harakiri, memory)"
     zcat -f "$LOGS".server.log* 2>/dev/null \
@@ -177,6 +194,18 @@ print('django_session', c.execute('select count(*) from django_session').fetchon
       'expired', c.execute('select count(*) from django_session where expire_date < ?', (now,)).fetchone()[0])
 for table in ('stock_errorlog', 'stock_saleorder', 'stock_sale', 'stock_purchase', 'stock_product'):
     print(table, c.execute(f'select count(*) from {table}').fetchone()[0])
+# How fast this host computes and reads the database file (same disk as the
+# site): wall far above cpu on the loop means the host is short of CPU.
+import time
+w, u = time.perf_counter(), time.process_time()
+sum(i * i for i in range(2_000_000))
+print('probe cpu loop: wall %.0f ms, cpu %.0f ms' % ((time.perf_counter() - w) * 1000, (time.process_time() - u) * 1000))
+w = time.perf_counter()
+for _ in range(20):
+    con = sqlite3.connect('file:db.sqlite3?mode=ro', uri=True, timeout=5)
+    con.execute('select count(*) from stock_product').fetchone()
+    con.close()
+print('probe sqlite: 20 x open + read + close %.0f ms' % ((time.perf_counter() - w) * 1000))
 PYEOF
     for here in cache backups media staticfiles; do
         [ -d "$here" ] && say "$here: $(find "$here" -type f | wc -l) files, $(du -sh "$here" | cut -f1)"
