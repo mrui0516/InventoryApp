@@ -11,7 +11,7 @@
 | 维度 | 状态 | 说明 |
 |---|---|---|
 | 线上运行 | ✅ PythonAnywhere 欧盟区 | `https://scentory.eu.pythonanywhere.com`，两家店（Khan Perfume、Scentory）日常收银、入库都在线上；线上 `db.sqlite3` 是唯一准数据 |
-| 自动化测试 | ✅ 2121 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
+| 自动化测试 | ✅ 2125 个全部通过 | `python manage.py test stock restock_alerts`，在隔离工作区跑 |
 | 数据库迁移 | ✅ 最新 `0104_company_settings`，无待生成迁移 | `makemigrations --check --dry-run` → "No changes detected" |
 | 生产配置 | ✅ `DEBUG=False`，密钥只在服务器 `.env` | `settings.py` 的 `if not DEBUG` 块：强制 HTTPS、安全 Cookie、HSTS、防点击劫持 |
 | 数据备份 | ✅ 每日快照 + 本机拉取 | PA 定时任务 `backup_db --keep 30`，本机 `scripts/pull_backup_from_pa.py` 拉到 U 盘；Settings → Tools 可手动下载。见 [BACKUP.md](./BACKUP.md) |
@@ -35,7 +35,7 @@
 
 ## 3. 测试与质量
 
-- `python manage.py test stock restock_alerts` → **2121 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
+- `python manage.py test stock restock_alerts` → **2125 个测试全部通过**（约 45 秒；测试时用 MD5 密码哈希，生产不变）；`python manage.py check` 无问题。
 - 外部集成（Shopify / Cloudinary）的测试全部 mock，不发真实网络请求。
 - 提交前在 `git archive HEAD` 的干净导出上跑全套：工作区里可能有别的进行中的改动，会让结果失真。
 
@@ -71,6 +71,7 @@
 
 一条一行，最新在前。细节查 `git log`。
 
+- 2026-12-22: **已登录时打开登录页直接转走**（无迁移）：另一个标签页停在登录页后刷新、或登录后按返回键，以前会在侧边栏旁边再显示登录框；现在转到 `?next=` 的页面或首页。外站 `next` 不跟。PRD F2.1.2。同日排查"每页变慢"：本地同一份数据对比 88be5eb 与改版前 66a99b5，服务器耗时、页面加载、主线程长任务、每页请求数都没有差别，原因待线上访问日志确认。
 - 2026-12-17: **Products 列表每行一样高，批发价回到零售价下方**（无迁移，只改模板）：批发价改回小字，不再单独一列；各列宽度固定，在途 `+N` 和缺少的资料不再把行撑高；手机布局用到 767px；手机 107px、平板和电脑 70px 一行，长名字显示完整。PRD F2.1.11。
 - 2026-12-17: **所有弹窗的手机布局统一，录入更稳**（无迁移，改了 CSS/JS）：弹窗贴底、全宽、按钮始终可见；Sell 与 Correct order 共用一个行弹窗，360×640 下不用滚动；扫码不再写进价格或数量框；Sell 和 Inbound 刷新或被拒后内容还在；改过的单价不再显示成 Retail。PRD F2.4.1.1–F2.4.1.1b。
 - 2026-12-16: **常用页面重做，全站样式统一**（无迁移，改了 CSS）：Today、订单、Orders、Products、产品页、Customers、Dashboard 重新排版，加近 14 天 / 近 12 周柱状图、付款占比条、与上周同日比较、库存还能卖几天；所有员工页面的颜色、表单、按钮、标题、金额和日期写法一致，由 `stock/test_ui_consistency.py` 检查。PRD F2.1.10、F2.1.11，UI_COMPONENTS 第 6 节。

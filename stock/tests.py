@@ -10701,3 +10701,32 @@ class BackToTheRecordTests(TestCase):
         body = self.client.get(reverse("product_detail", args=[p.id])).content.decode()
         self.assertIn('class="pdp-bell is-off"', body)
 
+
+
+class SignedInLoginPageTests(TestCase):
+    """A signed-in user who reloads or goes back to the login page (a second tab
+    left on it, the Back button after signing in) is sent on, not shown the
+    sign-in form inside the staff layout."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('loginpage', password='pw-Login-2026', is_staff=True)
+
+    def test_signed_in_user_goes_to_next(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('login') + '?next=/products/')
+        self.assertRedirects(response, '/products/', fetch_redirect_response=False)
+
+    def test_signed_in_user_without_next_goes_home(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('login'))
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+
+    def test_next_to_another_site_is_ignored(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('login') + '?next=https://example.com/')
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+
+    def test_visitor_still_sees_the_form(self):
+        response = self.client.get(reverse('login') + '?next=/products/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="login-username"')

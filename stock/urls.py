@@ -13,7 +13,10 @@ from . import (
 
 
 urlpatterns = [
-    path('login/', auth_views.LoginView.as_view(template_name='stock/login.html'), name='login'),
+    # Signed in already (a second tab left on this page, Back after signing in):
+    # straight on to ?next= or home, not the sign-in form inside the staff layout.
+    path('login/', auth_views.LoginView.as_view(template_name='stock/login.html', redirect_authenticated_user=True),
+         name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
 
     path('dashboard/', dashboard_views.dashboard_view, name='dashboard'),

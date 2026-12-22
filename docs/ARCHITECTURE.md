@@ -137,6 +137,7 @@ InventoryApp/
                      订单修正/打印/IOU/Settings/Audit/JSON API)
   → stock/*_views.py 中对应视图函数
       - 权限装饰器：@login_required / @manager_required / @admin_required
+      - 登录页 `LoginView(redirect_authenticated_user=True)`：已登录者访问 `/login/` 直接转到安全的 `?next=` 或 `home`
       - 读取/写入 stock/models.py
       - 复杂计算委托给 stock/services/*
       - 表单校验委托给 stock/forms.py
