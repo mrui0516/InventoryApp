@@ -11,14 +11,27 @@ from ..models import DailySalesSummary, Purchase, Sale
 logger = logging.getLogger(__name__)
 
 
+def _sold_on(day):
+    """The products sold on ``day`` (empty when nothing was). FIFO runs per
+    product, so a day's cost depends only on the history of the products sold
+    that day: replaying just those gives the same totals as replaying
+    everything (2026-12-22: the full replay read every purchase and sale ever,
+    inside the till's request, and a sale took ~5 s live)."""
+    return list(Sale.objects.filter(date__date=day).values_list("product_id", flat=True).distinct())
+
+
 def recalc_summary_for_date(day: date):
+    sold = _sold_on(day)
+    if not sold:
+        DailySalesSummary.objects.filter(date=day).delete()
+        return None
     purchase_events = [
         ("in", make_naive(p.date), p.product_id, p.quantity, p.cost_price, p.id)
-        for p in Purchase.objects.filter(date__date__lte=day).only("id", "date", "product_id", "quantity", "cost_price")
+        for p in Purchase.objects.filter(product_id__in=sold, date__date__lte=day).only("id", "date", "product_id", "quantity", "cost_price")
     ]
     sale_events = [
         ("out", make_naive(s.date), s.product_id, s.quantity, s.unit_price, s.id)
-        for s in Sale.objects.filter(date__date__lte=day).only("id", "date", "product_id", "quantity", "unit_price")
+        for s in Sale.objects.filter(product_id__in=sold, date__date__lte=day).only("id", "date", "product_id", "quantity", "unit_price")
     ]
 
     if not any(event[1].date() == day for event in sale_events):

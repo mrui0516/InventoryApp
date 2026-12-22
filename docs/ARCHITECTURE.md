@@ -224,6 +224,7 @@ PrintProfile       —— 单例配置表（固定 pk=1）
 - `stock/signals.py` 监听 `Sale` 的 `pre_save`/`post_save`/`post_delete`。
 - `pre_save` 记录变更前的日期，`post_save`/`post_delete` 对比变更前后日期，调用 `services/summaries.py::schedule_summary_recalc()`。
 - `schedule_summary_recalc` 通过 `transaction.on_commit(..., robust=True)` 注册回调，确保**事务成功提交后**才重算 `DailySalesSummary`（避免在回滚的事务中计算出错误汇总）。2026-11-22 起回调是 `_SummaryRecalc` 对象：同一事务里同一天只排一个（检查 `connection.run_on_commit` 里还没执行的同类回调），执行时自己捕获异常并写日志，绝不抛回请求。原因：每行商品各排一次全量重放，其中一次撞上 "database is locked" 就让 Sell 页把已入账的销售报成失败、让手动建单页 500。
+- `recalc_summary_for_date(day)` 只重放**当天卖过的商品**的进货和销售（2026-12-22）：FIFO 按商品各自计算，当天成本只取决于这些商品自己的历史，结果与重放全部历史相同（本地 357 天逐日核对无差异），但不再在收银请求里读出所有历史行（线上每笔销售约 5 秒）。`rebuild_all_daily_summaries` 因此也只按天读当天商品。
 - `rebuild_all_daily_summaries()` + Django Admin 批量 action 提供全量重建能力。
 
 ### 5.4 权限分层（见 `stock/permissions.py`）
