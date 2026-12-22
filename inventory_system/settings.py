@@ -227,6 +227,15 @@ DATABASES = {
             'transaction_mode': 'IMMEDIATE',
             'timeout': 20,
         },
+        # Each worker keeps its connection between requests instead of opening
+        # one per request: a new connection re-reads the schema and every page
+        # it needs from the file, and on PythonAnywhere's network disk one
+        # query on a fresh connection took 100-170 ms (~1 ms locally,
+        # 2026-12-22). A reload drops them, so restoring a backup + Reload
+        # (BACKUP.md) still works. CONN_MAX_AGE=0 in .env goes back to one
+        # connection per request.
+        'CONN_MAX_AGE': int(os.environ.get('CONN_MAX_AGE', '600')),
+        'CONN_HEALTH_CHECKS': True,
     }
 }
 
